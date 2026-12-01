@@ -50,3 +50,39 @@ def get_role_menu(role):
         ],
     }
     return menus.get(role, [])
+
+
+def forbidden_response():
+    if request.path.startswith("/api/") or "application/json" in request.headers.get(
+        "Accept", ""
+    ):
+        return jsonify(error="Forbidden", message="Your role cannot access this resource"), 403
+    abort(403)
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if "user_id" not in session:
+            return redirect(url_for("login", next=request.full_path.rstrip("?")))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def role_required(*allowed_roles):
+    allowed = {normalize_role(role) for role in allowed_roles}
+    allowed.discard(None)
+
+    def decorator(view):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            role = current_role()
+            if role not in allowed:
+                return forbidden_response()
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
