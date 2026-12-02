@@ -31,22 +31,22 @@ def get_role_menu(role):
     role = normalize_role(role)
     menus = {
         "job_seeker": [
-            ("Dashboard", "job_seeker_dashboard"),
-            ("Find Jobs", "root"),
-            ("Applications", "root"),
-            ("Profile", "root"),
+            ("Dashboard", "dashboard.job_seeker_dashboard"),
+            ("Find Jobs", "dashboard.root"),
+            ("Applications", "dashboard.root"),
+            ("Profile", "dashboard.root"),
         ],
         "employer": [
-            ("Dashboard", "employer_dashboard"),
-            ("Post a Job", "root"),
-            ("Applications", "root"),
-            ("Company Profile", "root"),
+            ("Dashboard", "dashboard.employer_dashboard"),
+            ("Post a Job", "dashboard.root"),
+            ("Applications", "dashboard.root"),
+            ("Company Profile", "dashboard.root"),
         ],
         "administrator": [
-            ("Dashboard", "administrator_dashboard"),
-            ("Users", "root"),
-            ("Jobs", "root"),
-            ("Reports", "root"),
+            ("Dashboard", "dashboard.administrator_dashboard"),
+            ("Users", "dashboard.root"),
+            ("Jobs", "dashboard.root"),
+            ("Reports", "dashboard.root"),
         ],
     }
     return menus.get(role, [])
@@ -64,7 +64,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
-            return redirect(url_for("login", next=request.full_path.rstrip("?")))
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
         return view(*args, **kwargs)
 
     return wrapped
