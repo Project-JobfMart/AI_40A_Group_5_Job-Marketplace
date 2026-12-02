@@ -1,8 +1,8 @@
-Miscellaneous
+# Miscellaneous
 *.class
 *.log
 *.pyc
-pycache/
+__pycache__/
 *.swp
 .DS_Store
 .atom/
@@ -14,20 +14,20 @@ pycache/
 migrate_working_dir/
 
 
-IntelliJ related
+# IntelliJ related
 *.iml
 *.ipr
-.iws
+*.iws
 .idea/
 
-The .vscode folder contains launch configuration and tasks you configure in
-VS Code which you may wish to be included in version control, so this line
-is commented out by default.
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
 #.vscode/
 
-Flutter/Dart/Pub related
-/doc/api/
-/ios/Flutter/.last_build_id
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies
 .pub-cache/
@@ -35,22 +35,17 @@ Flutter/Dart/Pub related
 /build/
 /coverage/
 
-Symbolication related
-app..symbols
+# Symbolication related
+app.*.symbols
 
-Obfuscation related
+# Obfuscation related
 app.*.map.json
 
-Android Studio will place build artifacts here
+# Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
 /android/app/release
 
-Widget Preview related
+# Widget Preview related
 .widget_preview/
-
-venv/
-__pycache__/
-.pytest_cache/
-.env
-.DS_Store
+ 

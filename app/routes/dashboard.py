@@ -1,35 +1,50 @@
-from flask import Blueprint, redirect, url_for
+from flask import Blueprint, abort, redirect, render_template, url_for
 
-from app.auth import current_role, login_required
+from app.authz import current_role, login_required, role_required
+
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-def _redirect_for_role():
-    if current_role() == "employer":
-        return redirect(url_for("job.my_jobs"))
-    return redirect(url_for("job.browse_jobs"))
-
-
-@dashboard_bp.route("/dashboard")
+@dashboard_bp.route("/")
 @login_required
 def root():
-    return _redirect_for_role()
+    role = current_role()
+    dashboards = {
+        "job_seeker": "dashboard.job_seeker_dashboard",
+        "employer": "dashboard.employer_dashboard",
+        "administrator": "dashboard.administrator_dashboard",
+    }
+    if role not in dashboards:
+        abort(403)
+    return redirect(url_for(dashboards[role]))
 
 
-@dashboard_bp.route("/dashboard/job-seeker")
-@login_required
+@dashboard_bp.route("/job-seeker/dashboard")
+@role_required("job_seeker")
 def job_seeker_dashboard():
-    return _redirect_for_role()
+    return render_template(
+        "role_dashboard.html",
+        dashboard_title="Job Seeker Dashboard",
+        role="Job Seeker",
+    )
 
 
-@dashboard_bp.route("/dashboard/employer")
-@login_required
+@dashboard_bp.route("/employer/dashboard")
+@role_required("employer")
 def employer_dashboard():
-    return _redirect_for_role()
+    return render_template(
+        "role_dashboard.html",
+        dashboard_title="Employer Dashboard",
+        role="Employer",
+    )
 
 
-@dashboard_bp.route("/dashboard/administrator")
-@login_required
+@dashboard_bp.route("/administrator/dashboard")
+@role_required("administrator")
 def administrator_dashboard():
-    return _redirect_for_role()
+    return render_template(
+        "role_dashboard.html",
+        dashboard_title="Administrator Dashboard",
+        role="Administrator",
+    )
