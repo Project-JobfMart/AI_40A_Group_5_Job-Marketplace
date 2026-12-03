@@ -1,12 +1,12 @@
 from flask import Blueprint, abort, redirect, render_template, url_for
 
-from app.authz import current_role, login_required, role_required
+from app.auth import current_role, login_required, role_required
 
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-@dashboard_bp.route("/dashboard")
+@dashboard_bp.route("/")
 @login_required
 def root():
     role = current_role()
