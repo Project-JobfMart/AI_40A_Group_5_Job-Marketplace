@@ -12,7 +12,7 @@ def create_app():
         "SECRET_KEY",
         "development-only-change-this-secret-key",
     )
-
+ #bbm
     @app.context_processor
     def role_context():
         role = current_role()
