@@ -1,10 +1,5 @@
-{% extends "base.html" %}
-{% block title %}Request denied{% endblock %}
-
-{% block content %}
-<div class="form-container" role="alert">
-    <h2>Request denied</h2>
-    <p>Your request could not be verified. Reload the page and try again.</p>
-    <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Back to sign in</a>
-</div>
-{% endblock %}
+{% extends "errors/base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block code %}403{% endblock %}
+{% block heading %}Access denied{% endblock %}
+{% block message %}You don't have permission to view this page. Check that you're using the right account, or head back to your dashboard.{% endblock %}
