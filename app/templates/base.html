@@ -3,73 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}JobMart Nepal{% endblock %}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>{% block title %}Jobmart Nepal{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <header class="navbar">
-        <div class="nav-inner">
-            <a class="nav-brand" href="{{ url_for('auth.home') }}">
-                <span class="brand-mark">J</span>
-                <span>JobMart</span>
-                <img class="nav-brand-logo" src="{{ url_for('static', filename='auth/jobmart-logo.png') }}" alt="JobMart Nepal">
-            </a>
 
-            <nav class="nav-links" aria-label="Main navigation">
-                {% if session.get('user_id') %}
-                    <a href="{{ url_for('auth.dashboard') }}">Dashboard</a>
-                    <a href="{{ url_for('job.browse_jobs') }}">Browse Jobs</a>
-                    {% if session.get('role') == 'candidate' %}
-                        <a href="{{ url_for('candidate.profile') }}">Profile</a>
-                        <a href="{{ url_for('candidate.skills') }}">Skills</a>
-                    {% if session.get('role') != 'employer' %}
-                        <a href="{{ url_for('job.browse_jobs') }}">Browse Jobs</a>
-                    {% endif %}
-                    {% if session.get('role') == 'candidate' %}
-                        <a href="{{ url_for('candidate.profile') }}">Profile</a>
-                        <a href="{{ url_for('candidate.skills') }}">Skills</a>
-                        <a href="{{ url_for('applications.my_applications') }}">My Applications</a>
-                    {% elif session.get('role') == 'employer' %}
-                        <a href="{{ url_for('company.company') }}">Company</a>
-                        <a href="{{ url_for('job.create_job') }}">Post a Job</a>
-                        <a href="{{ url_for('job.my_jobs') }}">My Jobs</a>
-                        <a href="{{ url_for('applications.applicants') }}">Applicants</a>
-                    {% endif %}
-                    <a href="{{ url_for('auth.change_password') }}">Password</a>
-                    <span class="nav-user">{{ session.get('user_name') }}</span>
-                    <a href="{{ url_for('auth.logout') }}" class="btn btn-small btn-logout">Logout</a>
-                {% else %}
-                    <a href="{{ url_for('auth.home') }}">Home</a>
-                    <a href="{{ url_for('auth.login') }}">Sign in</a>
-                    <a href="{{ url_for('auth.register') }}" class="btn btn-small btn-primary">Create account</a>
-                {% endif %}
-            </nav>
+    <!-- Header -->
+    <nav class="navbar">
+        <div class="nav-brand">Jobmart Nepal</div>
+        <div class="nav-links">
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('auth.change_password') }}">Change password</a>
+            {% else %}
+                <a href="{{ url_for('auth.login') }}">Login</a>
+                <a href="{{ url_for('auth.register') }}">Register</a>
+            {% endif %}
         </div>
-    </header>
+    </nav>
 
-    <main class="main-wrap">
-        {% block full_width %}{% endblock %}
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
 
-        <div class="container">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
-                {% endfor %}
-            {% endwith %}
-
-            {% block content %}{% endblock %}
-        </div>
-    </main>
-
-    <footer class="site-footer">
-        <div class="footer-inner">
-            <span>&copy; JobMart Nepal &mdash; Skills-First Job Marketplace</span>
-            <span>Routes &rarr; Controllers &rarr; Models &rarr; MySQL</span>
-        </div>
-    </footer>
+        {% block content %}{% endblock %}
+    </div>
 
     {% block scripts %}{% endblock %}
 </body>
