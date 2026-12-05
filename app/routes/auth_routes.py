@@ -1,23 +1,26 @@
-"""
-OOP Concept: ENCAPSULATION (Route Registration)
-AuthRoutes bundles the blueprint and its controller; register() wires URLs to controller methods.
-"""
-from flask import Blueprint
 
-from app.auth import login_required
-from app.controllers.auth_controller import AuthController
+from flask import Blueprint, render_template, request, redirect, url_for, session
+from app.controllers.auth_controllers import AuthController
+
+auth_bp = Blueprint("auth", __name__)
 
 
-class AuthRoutes:
-    def __init__(self):
-        self.bp = Blueprint("auth", __name__)
-        self.controller = AuthController()
+@auth_bp.route("/login", methods=["GET", "POST"])
+def login():
 
-    def register(self):
-        # PUBLIC routes (no login needed)
-        self.bp.route("/")(self.controller.home)
-        self.bp.route("/login", methods=["GET", "POST"])(self.controller.login)
-        self.bp.route("/register", methods=["GET", "POST"])(self.controller.register)
-        # PROTECTED routes (login required)
-        self.bp.route("/change-password", methods=["GET", "POST"])(login_required(self.controller.change_password))
-        return self.bp
+    if request.method == "POST":
+
+        result, status = AuthController.login(request.form)
+
+        if status != 200:
+            return render_template(
+                "auth/login.html",
+                error=result["error"]
+            ), status
+
+        session["user_id"] = result["user_id"]
+        session["role"] = result["role"]
+
+        return redirect(url_for("home"))
+
+    return render_template("auth/login.html")
