@@ -1,5 +1,3 @@
-import sqlite3
-
 from flask import flash, redirect, render_template, request, session, url_for
 from pymysql.err import IntegrityError
 
@@ -15,20 +13,8 @@ class AuthController(BaseController):
         return redirect(url_for("auth.login"))
 
     def login(self):
-        if request.method == "POST":
-            email = request.form.get("email", "").strip().lower()
-            password = request.form.get("password", "")
-            user = User.find_by_email(email)
-            if user is None or not User.check_password(user, password):
-                flash("Invalid email or password.", "error")
-                return render_template("auth/login.html", form={"email": email}), 422
-
-            session["user_id"] = user["id"]
-            session["role"] = user["role"]
-            flash("You are now logged in.", "success")
-            return redirect(url_for("auth.change_password"))
-
-        return render_template("auth/login.html")
+        # Rendering only. Real login is a separate user story.
+        return render_template("login.html")
 
     def register(self):
         if request.method == "POST":
@@ -49,7 +35,7 @@ class AuthController(BaseController):
                         role=data["role"],
                         company_name=data["company_name"] if data["role"] == "employer" else None,
                     )
-                except (IntegrityError, sqlite3.IntegrityError):  # concurrent duplicate registration
+                except IntegrityError:  # two people registered the same email at the same moment
                     errors["email"] = "An account with this email already exists."
                     status = 409
                 else:

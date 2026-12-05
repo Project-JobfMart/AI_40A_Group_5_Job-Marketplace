@@ -1,15 +1,6 @@
-from flask import Flask
-
-from app.routes.auth import auth_bp
-from app.routes.dashboard import dashboard_bp
-from app.routes.errors import register_error_handlers
-from app.routes.main import main_bp
-from app.routes.skills import skills_bp
+from app.routes.auth_routes import AuthRoutes
 
 
-def register_routes(app: Flask):
-    app.register_blueprint(main_bp)
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(dashboard_bp)
-    app.register_blueprint(skills_bp)
-    register_error_handlers(app)
+def register_routes(app):
+    """Register application blueprints."""
+    app.register_blueprint(AuthRoutes().register())
