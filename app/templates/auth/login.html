@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Login | JobMart</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- CSS -->
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='login/login.css') }}">
+</head>
+
+<body>
+
+<div class="shell">
+
+    <!-- Left Brand Panel -->
+    <aside class="brand">
+
+        <div class="logo">
+            <span class="logo-icon">J</span>
+            <span>JobMart</span>
+        </div>
+
+        <div class="brand-content">
+
+            <h2>Welcome back to smarter hiring.</h2>
+
+            <p>
+                Pick up where you left off, with your matches,
+                listings and settings in one place.
+            </p>
+
+            <ul class="points">
+                <li>
+                    <span>✓</span>
+                    Your role opens the right workspace
+                </li>
+
+                <li>
+                    <span>✓</span>
+                    You control what employers see
+                </li>
+
+                <li>
+                    <span>✓</span>
+                    Secure sign-in on every device
+                </li>
+            </ul>
+
+        </div>
+
+        <small>© 2026 JobMart. All rights reserved.</small>
+
+    </aside>
+
+
+    <!-- Right Login Panel -->
+    <main class="panel">
+
+        <div class="heading">
+            <h1>Login</h1>
+            <p>Welcome back to your JobMart account.</p>
+        </div>
+
+
+        <!-- Login Form -->
+        <form id="loginForm"
+              action="{{ url_for('auth.login') }}"
+              method="POST"
+              novalidate>
+
+            <!-- Account Role -->
+            <fieldset class="roles">
+
+                <legend>I am logging in as</legend>
+
+                <label class="role">
+                    <input type="radio"
+                           name="role"
+                           value="job_seeker"
+                           checked>
+                    <span>Job Seeker</span>
+                </label>
+
+                <label class="role">
+                    <input type="radio"
+                           name="role"
+                           value="employer">
+                    <span>Employer</span>
+                </label>
+
+                <label class="role">
+                    <input type="radio"
+                           name="role"
+                           value="admin">
+                    <span>Administrator</span>
+                </label>
+
+            </fieldset>
+
+            <p class="role-note">
+                Your selected role opens the right workspace.
+            </p>
+
+
+            <!-- Email -->
+            <div class="field" id="emailField">
+
+                <label for="email">Email Address</label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                    required
+                >
+
+                <small class="error">
+                    Enter a valid email address.
+                </small>
+
+            </div>
+
+
+            <!-- Password -->
+            <div class="field" id="passwordField">
+
+                <label for="password">Password</label>
+
+                <div class="password-box">
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button type="button"
+                            id="togglePassword"
+                            class="eye"
+                            aria-label="Show password">
+
+                        <svg id="eyeIcon"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.8">
+
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                            <circle cx="12" cy="12" r="3"/>
+
+                        </svg>
+
+                    </button>
+
+                </div>
+
+                <small class="error">
+                    Enter your password.
+                </small>
+
+            </div>
+
+
+            <!-- Remember Me and Forgot Password -->
+            <div class="options">
+
+                <label class="remember">
+                    <input type="checkbox" name="remember" id="remember">
+                    <span>Remember me</span>
+                </label>
+
+                <a href="{{ url_for('auth.forgot_password') }}"
+                   class="link">
+                    Forgot password?
+                </a>
+
+            </div>
+
+
+            <!-- Submit Button -->
+            <button type="submit" class="login-btn" id="loginButton">
+                Log in to your account
+            </button>
+
+
+            <!-- Flask Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endwith %}
+
+        </form>
+
+
+        <!-- Divider -->
+        <div class="divider">
+            <span>Or continue with</span>
+        </div>
+
+
+        <!-- Social Login -->
+        <div class="social-buttons">
+
+            <button type="button"
+                    class="social-btn"
+                    data-provider="Google">
+                <span class="google-icon">G</span>
+                Google
+            </button>
+
+            <button type="button"
+                    class="social-btn"
+                    data-provider="LinkedIn">
+                <span class="linkedin-icon">in</span>
+                LinkedIn
+            </button>
+
+        </div>
+
+
+        <!-- Create Account -->
+        <p class="register-text">
+            Don't have an account yet?
+
+            <a href="{{ url_for('auth.register') }}"
+               class="link">
+                Create account
+            </a>
+        </p>
+
+    </main>
+
+</div>
+
+<!-- JavaScript -->
+<script src="{{ url_for('static', filename='login/login.js') }}"></script>
+
+</body>
+</html>
