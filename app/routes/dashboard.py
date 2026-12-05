@@ -6,7 +6,7 @@ from app.authz import current_role, login_required, role_required
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-@dashboard_bp.route("/")
+@dashboard_bp.route("/dashboard")
 @login_required
 def root():
     role = current_role()
