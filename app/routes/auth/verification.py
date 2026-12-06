@@ -1,58 +1,87 @@
-import hmac
+import re
+import secrets
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
-from app.controllers.auth import verification_controller
+from app.controllers.auth import verification_controller as controller
+from app.controllers.auth import verification_repository as repo
 
 verification_bp = Blueprint("verification", __name__)
 
 
-def _require_csrf():
-    token = request.form.get("csrf_token", "")
-    if not token or not hmac.compare_digest(
-        token.encode(), session["csrf_token"].encode()
-    ):
-        abort(403)
+def _render_page(email, error=None, status=200):
+    session.setdefault("verify_csrf", secrets.token_urlsafe(32))
+    return render_template(
+        "auth/verify_email.html",
+        email=email,
+        csrf=session["verify_csrf"],
+        start_url=url_for("verification.start"),
+        verify_url=url_for("verification.verify"),
+        resend_url=url_for("verification.resend"),
+        login_url=url_for("auth.login"),
+        error=error,
+    ), status
 
 
-@verification_bp.route("/verify", methods=["GET", "POST"])
+@verification_bp.before_request
+def check_csrf():
+    if request.method != "POST":
+        return
+    sent = request.headers.get("X-Verify-CSRF", "") or request.form.get("csrf", "")
+    expected = session.get("verify_csrf", "")
+    if not expected or not secrets.compare_digest(sent, expected):
+        abort(400)
+
+
+@verification_bp.route("/verify-email")
 def page():
     email = session.get("verify_email")
-    if not email:
-        flash("Start registration to request a verification code.", "warning")
-        return redirect(url_for("auth.login"))
+    if email and not repo.find_by_email(email):
+        session.pop("verify_email", None)
+        email = None
 
-    error = None
-    status = 200
-    if request.method == "POST":
-        _require_csrf()
-        error = verification_controller.consume_verification(
-            email, request.form.get("code", "").strip()
-        )
-        if error:
-            status = 422
-        else:
-            session.pop("verify_email", None)
-            flash("Your email has been verified. You can now log in.", "success")
-            return redirect(url_for("auth.login"))
-
-    return render_template("auth/verification.html", email=email, error=error), status
+    return _render_page(email)
 
 
-@verification_bp.route("/verify/resend", methods=["GET", "POST"])
-def resend():
+@verification_bp.route("/verify-email/start", methods=["POST"])
+def start():
+    email = request.form.get("email", "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return _render_page(None, "Enter a valid email address.", 400)
+
+    session["verify_email"] = email
+    error = controller.start_verification(email)
+    if error:
+        return _render_page(email, error, 400)
+    return redirect(url_for("verification.page"))
+
+
+@verification_bp.route("/verify-email", methods=["POST"])
+def verify():
+    data = request.get_json(silent=True) or {}
     email = session.get("verify_email", "")
-    if request.method == "POST":
-        _require_csrf()
-        email = request.form.get("email", "").strip().lower()
-        error = verification_controller.start_verification(email)
-        if error:
-            flash(error, "warning")
-        else:
-            session["verify_email"] = email
-            flash("If this account needs verification, a code has been sent.", "info")
-        if session.get("verify_email"):
-            return redirect(url_for("verification.page"))
-        return redirect(url_for("auth.login"))
+    error = controller.verify_code(email, str(data.get("code", "")))
+    if error:
+        return jsonify(error=error), 400
 
-    return render_template("auth/resend_verification.html")
+    session["verified_email"] = email
+    session["email_verified"] = True
+    session.pop("verify_email", None)
+    return jsonify(verified=True)
+
+
+@verification_bp.route("/resend-verification", methods=["POST"])
+def resend():
+    error = controller.resend_verification(session.get("verify_email", ""))
+    if error:
+        return jsonify(error=error), 429
+    return jsonify(sent=True)
