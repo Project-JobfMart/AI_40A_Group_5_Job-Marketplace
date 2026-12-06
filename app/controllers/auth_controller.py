@@ -1,6 +1,7 @@
 from flask import flash, redirect, render_template, request, session, url_for
 from pymysql.err import IntegrityError
 
+from app.auth import normalize_role
 from app.controllers.base_controller import BaseController
 from app.models.user import User
 from app.validation import clean_form, validate_password_change, validate_registration
@@ -13,8 +14,42 @@ class AuthController(BaseController):
         return redirect(url_for("auth.login"))
 
     def login(self):
-        # Rendering only. Real login is a separate user story.
-        return render_template("login.html")
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        selected_role = request.form.get("role", "")
+        error = None
+        status = 200
+
+        if request.method == "POST":
+            role = normalize_role(selected_role)
+            if not email or not password or not selected_role:
+                error = "Email, password and account type are required."
+                status = 400
+            elif role is None:
+                error = "Choose a valid account type."
+                status = 400
+            else:
+                user = User.find_by_email(email)
+                if (
+                    not user
+                    or not User.check_password(user, password)
+                    or normalize_role(user.get("role")) != role
+                ):
+                    error = "Invalid email, password, or account type."
+                    status = 401
+                else:
+                    session.clear()
+                    session["user_id"] = user["id"]
+                    session["role"] = role
+                    session.permanent = request.form.get("remember") == "on"
+                    return redirect(url_for("dashboard.root"))
+
+        return render_template(
+            "auth/login.html",
+            error=error,
+            email=email,
+            selected_role=selected_role,
+        ), status
 
     def register(self):
         if request.method == "POST":
