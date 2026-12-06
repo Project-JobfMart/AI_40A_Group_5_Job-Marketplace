@@ -1,10 +1,11 @@
 
 from functools import wraps
 
-from flask import flash, redirect, session, url_for
+from flask import flash, redirect, request, session, url_for
 
 
 VALID_ROLES = {"job_seeker", "employer", "administrator"}
+ROLES = ("job_seeker", "employer", "admin")
 ROLE_ALIASES = {
     "job seeker": "job_seeker",
     "candidate": "job_seeker",
@@ -66,18 +67,24 @@ def get_role_menu(role):
     return menus.get(normalize_role(role), [])
 
 
-def role_required(required_role):
+def role_required(*required_roles):
     """Allow access only to users with the required role."""
+    allowed_roles = {
+        role for role in (normalize_role(role) for role in required_roles)
+        if role is not None
+    }
 
     def decorator(view):
 
         @wraps(view)
         def wrapped(*args, **kwargs):
             if "user_id" not in session:
+                if request.path.startswith("/api/"):
+                    return "Unauthorized", 401
                 flash("Please log in to continue.", "warning")
                 return redirect(url_for("auth.login"))
 
-            if current_role() != required_role:
+            if current_role() not in allowed_roles:
                 return "Access Forbidden", 403
 
             return view(*args, **kwargs)
