@@ -1,7 +1,7 @@
 import os
 
 # Flask Settings
-SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-to-a-random-secret-key")
+SECRET_KEY = os.environ.get("SECRET_KEY", "9762352227")
 
 # MySQL Database Settings
 MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")
