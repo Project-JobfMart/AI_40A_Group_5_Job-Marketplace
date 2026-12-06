@@ -13,8 +13,20 @@ class AuthController(BaseController):
         return redirect(url_for("auth.login"))
 
     def login(self):
-        # Rendering only. Real login is a separate user story.
-        return render_template("login.html")
+        if request.method == "POST":
+            email = request.form.get("email", "").strip().lower()
+            password = request.form.get("password", "")
+            user = User.find_by_email(email)
+            if user is None or not User.check_password(user, password):
+                flash("Invalid email or password.", "error")
+                return render_template("auth/login.html", form={"email": email}), 422
+
+            session["user_id"] = user["id"]
+            session["role"] = user["role"]
+            flash("You are now logged in.", "success")
+            return redirect(url_for("auth.change_password"))
+
+        return render_template("auth/login.html")
 
     def register(self):
         if request.method == "POST":
