@@ -33,14 +33,17 @@ needs current password (checked against the stored hash), new password that foll
 different from the current one, confirmed. Updates only the logged-in user (a user id sent in the form is ignored).
 302 back to the page on success, 422 on errors, 403 bad CSRF, 302 to `/login` when logged out.
 
-## What Story #6 needs from the Login story
-Change Password only works for a logged-in user. The Login story must set `session["user_id"]` (the id from the
-`users` table) when someone logs in, as in the course's "Key Flask Objects" table. Until that exists, the page can only be
-reached in tests (they put the id in the session directly), so you cannot demo Change Password in a browser yet.
-`/login` here is only the lesson's page that renders the form; it does not log anyone in.
+## Login
+`GET/POST /login` checks the email, password, and selected account type against the `users` table. Successful login sets
+`session["user_id"]` and the normalized role, then redirects to the role dashboard. The remember-me option makes the
+session persistent. Invalid input returns 400, invalid credentials or account type returns 401, and POST requests require
+CSRF protection.
+
+Email verification is not currently enforced when signing in; verification records are not yet linked to user accounts.
 
 ## Not included on purpose
-Login logic, logout, email verification, admin features, dashboard/profile, rate limiting.
+Logout, enforcing email verification at sign-in, forgot-password, social login, admin management, profile features, and
+rate limiting.
 Known gaps: no limit on wrong current-password attempts; changing the password does not sign out other devices.
 Before deploying: change `SECRET_KEY` and the DB password, run with `debug=False`.
 

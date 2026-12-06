@@ -3,15 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in</title>
+  <title>Log in ? JobMart</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='verify/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login/login.css') }}">
 </head>
 <body>
-  <main class="container">
+  <main class="container login-container">
     <section class="card">
-      <h1>Sign in</h1>
-      <p class="subtitle">Email verification is available while account sign-in is being connected.</p>
-      <a class="btn-primary" href="{{ url_for('verification.page') }}">Verify your email</a>
+      <h1>Log in</h1>
+      <p class="subtitle">Sign in to continue to your JobMart dashboard.</p>
+      {% if error %}
+      <p class="error-text" role="alert">{{ error }}</p>
+      {% endif %}
+      <form class="login-form" method="post" action="{{ url_for('auth.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="role">Account type</label>
+        <select id="role" name="role" required>
+          <option value="" disabled {% if not selected_role %}selected{% endif %}>Choose an account type</option>
+          <option value="job_seeker" {% if selected_role == "job_seeker" %}selected{% endif %}>Job seeker</option>
+          <option value="employer" {% if selected_role == "employer" %}selected{% endif %}>Employer</option>
+          <option value="administrator" {% if selected_role == "administrator" %}selected{% endif %}>Administrator</option>
+        </select>
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <label class="remember">
+          <input type="checkbox" name="remember">
+          Remember me
+        </label>
+        <button class="btn-primary" type="submit">Log in</button>
+      </form>
+      <p class="login-links">
+        <a href="{{ url_for('verification.page') }}">Verify your email</a>
+        <span aria-hidden="true">?</span>
+        <a href="{{ url_for('auth.register') }}">Create an account</a>
+      </p>
     </section>
   </main>
 </body>
