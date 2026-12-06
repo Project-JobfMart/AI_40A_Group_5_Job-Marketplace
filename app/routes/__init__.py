@@ -3,9 +3,11 @@ from flask import Flask
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.errors import register_error_handlers
+from app.routes.main import main_bp
 
 
 def register_routes(app: Flask):
+    app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     register_error_handlers(app)
