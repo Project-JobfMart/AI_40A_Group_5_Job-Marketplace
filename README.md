@@ -1,53 +1,122 @@
-# Jobmart Nepal - Sprint 1: User Story #1 (Registration) and User Story #6 (Change Password)
+# JobMart - Job Marketplace
 
-Only these two stories are implemented. Structure follows the ST4005CMD lessons
-(app factory, blueprint + OOP routes, controllers, models, `Database` class on MySQL, manual CSRF).
+JobMart is a Flask-based job marketplace project. It includes a landing page, a MySQL-backed login flow, role-specific dashboards, and an email-verification prototype. The codebase also contains registration and password-change UI/controller work that is not yet fully connected to routes.
 
-## Backlog tasks -> files
-| Task | Story #1 Registration | Story #6 Change Password |
-|---|---|---|
-| Backend (Database & API) | `app/database.py` (users table), `app/models/user.py`, `app/validation.py`, `AuthController.register` | `User.find_by_id` / `User.update_password`, `validate_password_change`, `AuthController.change_password`, `app/auth.py` (`login_required`) |
-| Frontend design | `templates/register.html` | `templates/change_password.html` (+ shared `_form_macros.html`, `static/style.css`) |
-| TDD | `tests/unit/test_validation.py`, `tests/integration/test_register_routes.py` | same unit file, `tests/integration/test_change_password_routes.py` |
-| Frontend integration & state | `static/register.js`, per-field errors, form refill | `static/change_password.js`, per-field errors (shared `static/password_rules.js`) |
-| BDD | `tests/bdd/features/registration.feature` | `tests/bdd/features/change_password.feature` |
+## Features and current status
 
-## Run it
-1. MySQL running, then once: `CREATE DATABASE flask_crud;`
-2. Put your MySQL password in `config.py` (or set `MYSQL_PASSWORD` etc. as environment variables).
-3. ```
-   python -m venv venv
-   venv\Scripts\activate             (Mac/Linux: source venv/bin/activate)
-   pip install -r requirements.txt
-   python run.py                     -> http://127.0.0.1:5000/  (redirects to /login; use Register)
-   ```
-4. Tests: `pip install -r requirements-dev.txt` then `python -m pytest` (82 tests).
-   They use a separate `jobmart_test` database (created if missing). MySQL must be running.
+- **Landing page:** served at `/`.
+- **Login:** checks the submitted email, password, and account type against the `users` table.
+- **Role-based access:** supports job seeker, employer, and administrator roles. The dashboard routes are `/job-seeker/dashboard`, `/employer/dashboard`, and `/administrator/dashboard`.
+- **Email verification prototype:** provides verification pages and SMTP delivery code. Verification records are kept in process memory, are lost when the app restarts, and are not linked to user accounts. The verification POST flow still needs integration with the app-wide CSRF middleware.
+- **Registration prototype:** `/register` currently serves a client-side mock form. It does not submit account details to the backend. A registration controller and validation helpers exist, but are not wired into this route.
+- **Password change:** controller and template code exist, but there is currently no registered password-change route.
 
-## Behaviour
-**Register** `POST /register`: validate -> scrypt-hash -> insert -> flash -> redirect to `/login`.
-302 success, 422 invalid, 409 duplicate email, 403 bad CSRF. Roles: `candidate` or `employer` (employers need a company name); terms must be accepted.
+These authentication-related flows are still under development. In particular, email verification is not required for login.
 
-**Change password** `GET/POST /change-password` (login required):
-needs current password (checked against the stored hash), new password that follows the same rules as registration,
-different from the current one, confirmed. Updates only the logged-in user (a user id sent in the form is ignored).
-302 back to the page on success, 422 on errors, 403 bad CSRF, 302 to `/login` when logged out.
+## Requirements
 
-## Login
-`GET/POST /login` checks the email, password, and selected account type against the `users` table. Successful login sets
-`session["user_id"]` and the normalized role, then redirects to the role dashboard. The remember-me option makes the
-session persistent. Invalid input returns 400, invalid credentials or account type returns 401, and POST requests require
-CSRF protection.
+- Python 3.9 or newer
+- MySQL Server
+- Packages listed in [`requirements.txt`](requirements.txt)
 
-Email verification is not currently enforced when signing in; verification records are not yet linked to user accounts.
+## Setup
 
-## Not included on purpose
-Logout, enforcing email verification at sign-in, forgot-password, social login, admin management, profile features, and
-rate limiting.
-Known gaps: no limit on wrong current-password attempts; changing the password does not sign out other devices.
-Before deploying: change `SECRET_KEY` and the DB password, run with `debug=False`.
+### 1. Create and activate a virtual environment
 
-## Notes
-- `style.css` follows the lesson, but the PDF cuts off the right edge of several lines, so those values were rebuilt.
-  The block at the bottom ("Registration") is extra and used by both pages.
-- `flask-wtf` is in `requirements.txt` as in Lesson 1 but unused: CSRF is the manual `before_request` version.
+On Windows PowerShell:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+On macOS or Linux:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 2. Configure MySQL
+
+Create the database before starting the application. The default database name is `flask_crud`:
+
+```sql
+CREATE DATABASE flask_crud CHARACTER SET utf8mb4;
+```
+
+Database connection settings (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`) are currently set in [`config.py`](config.py). Update them for your local MySQL installation. When the application starts, it creates the `users` table if it does not already exist. There are no database migrations.
+
+### 3. Set a Flask secret key
+
+The default secret key in `config.py` is only suitable for local development. Set a private value in your environment before running the app.
+
+PowerShell:
+
+```powershell
+$env:SECRET_KEY = "replace-with-a-long-random-value"
+```
+
+macOS or Linux:
+
+```bash
+export SECRET_KEY="replace-with-a-long-random-value"
+```
+
+### 4. Start the development server
+
+```bash
+python run.py
+```
+
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). `run.py` enables Flask debug mode; do not use this development server or debug mode in production.
+
+## Email configuration
+
+Email verification uses SMTP with STARTTLS. Configure these environment variables to send mail:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `MAIL_SERVER` | SMTP server hostname | Unset |
+| `MAIL_PORT` | SMTP server port | `587` |
+| `MAIL_USERNAME` | SMTP account and sender address | Unset |
+| `MAIL_PASSWORD` | SMTP account password | Unset |
+
+Without a mail server configured, verification email delivery is unavailable outside debug mode. In debug mode, the generated code is written to the application log for development.
+
+## Tests
+
+Install pytest in the active virtual environment if it is not already installed:
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+The current role-access tests use a small stand-in Flask app and do not require a MySQL database. They cover role constants, access control, redirects, API-style authorization responses, and role-specific dashboard content; they are not integration tests for the real app.
+
+## Project layout
+
+```text
+app/
+  auth.py                 Login and role-access helpers
+  database.py             MySQL connection and table initialization
+  validation.py           Registration and password validation
+  controllers/            Authentication and verification logic
+  models/                 User model and shared model helpers
+  routes/                 Flask blueprints and error handlers
+  static/                 CSS, JavaScript, and images
+  templates/              Jinja templates
+config.py                 Application and database configuration
+run.py                    Development entry point
+tests/                    Pytest tests
+```
+
+## Security and deployment notes
+
+- Replace the default `SECRET_KEY` and protect all database and SMTP credentials.
+- Keep Flask debug mode disabled in any deployed environment; use a production WSGI server.
+- Verification state is process-local, so it is not suitable for multi-worker or production use.
+- Registration currently does not create accounts, and email verification is not integrated with the login flow.
