@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='verify/style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <h1>Sign in</h1>
+      <p class="subtitle">Email verification is available while account sign-in is being connected.</p>
+      <a class="btn-primary" href="{{ url_for('verification.page') }}">Verify your email</a>
+    </section>
+  </main>
+</body>
+</html>
