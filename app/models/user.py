@@ -23,8 +23,8 @@ class User(BaseModel):
     def create(cls, name, email, password, role, company_name=None):
         """Insert a new, unverified user. The password is hashed here, never stored as plain text."""
         cls._execute(
-            "INSERT INTO users (name, email, password, role, company_name) "
-            "VALUES (%s, %s, %s, %s, %s)",
+            "INSERT INTO users (name, email, password, role, company_name, is_verified) "
+            "VALUES (%s, %s, %s, %s, %s, 0)",
             (name, email, generate_password_hash(password), role, company_name),
         )
 

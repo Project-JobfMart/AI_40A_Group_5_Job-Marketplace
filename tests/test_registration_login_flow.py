@@ -4,6 +4,7 @@ import pytest
 import config
 from app import create_app
 from app import database as app_database
+from app.controllers.auth import verification_controller
 
 
 def mysql_unavailable(**kwargs):
@@ -11,7 +12,19 @@ def mysql_unavailable(**kwargs):
 
 
 @pytest.fixture()
-def client(tmp_path, monkeypatch):
+def sent_codes(monkeypatch):
+    codes = {}
+
+    def fake_send_email(email, code, purpose):
+        codes[(email, purpose)] = code
+        return True
+
+    monkeypatch.setattr(verification_controller, "send_email", fake_send_email)
+    return codes
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch, sent_codes):
     monkeypatch.setattr(
         config, "SQLITE_DATABASE", str(tmp_path / "test.db"), raising=False
     )
@@ -28,7 +41,7 @@ def csrf_token(client):
         return session["csrf_token"]
 
 
-def test_job_seeker_can_register_and_log_in(client):
+def test_job_seeker_must_verify_before_login_then_can_access_skills(client, sent_codes):
     token = csrf_token(client)
     registration = client.post(
         "/register",
@@ -44,16 +57,45 @@ def test_job_seeker_can_register_and_log_in(client):
         },
     )
     assert registration.status_code == 302
-    assert registration.headers["Location"].endswith("/login")
+    assert registration.headers["Location"].endswith("/verify-email")
+
+    login_data = {
+        "csrf_token": csrf_token(client),
+        "role": "job_seeker",
+        "email": "new.user@example.com",
+        "password": "SecurePass123",
+    }
+    unverified_login = client.post("/login", data=login_data)
+    assert unverified_login.status_code == 403
+
+    client.get("/verify-email")
+    with client.session_transaction() as session:
+        verify_csrf = session["verify_csrf"]
+    code = sent_codes[("new.user@example.com", "email_verification")]
+    wrong_code = f"{(int(code) + 1) % 1_000_000:06d}"
+    invalid_verification = client.post(
+        "/verify-email",
+        json={"code": wrong_code},
+        headers={"X-Verify-CSRF": verify_csrf},
+    )
+    assert invalid_verification.status_code == 400
+
+    verification = client.post(
+        "/verify-email",
+        json={"code": code},
+        headers={"X-Verify-CSRF": verify_csrf},
+    )
+    assert verification.status_code == 200
+    replayed_verification = client.post(
+        "/verify-email",
+        json={"code": code},
+        headers={"X-Verify-CSRF": verify_csrf},
+    )
+    assert replayed_verification.status_code == 400
 
     login = client.post(
         "/login",
-        data={
-            "csrf_token": token,
-            "role": "job_seeker",
-            "email": "new.user@example.com",
-            "password": "SecurePass123",
-        },
+        data=login_data,
     )
     assert login.status_code == 302
     assert login.headers["Location"].endswith("/dashboard")

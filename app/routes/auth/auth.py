@@ -21,3 +21,8 @@ def register():
 @login_required
 def change_password():
     return AuthController().change_password()
+
+
+@auth_bp.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    return AuthController().reset_password()

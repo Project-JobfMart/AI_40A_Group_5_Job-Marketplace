@@ -43,6 +43,10 @@ class Database:
         else:
             raise ValueError("DATABASE_BACKEND must be 'sqlite' or 'mysql'.")
 
+    @property
+    def is_sqlite(self):
+        return self.__sqlite
+
     def __prepare(self, query):
         if self.__sqlite:
             return query.replace("%s", "?")
@@ -87,7 +91,9 @@ class Database:
         cursor = self.__connection.cursor()
         cursor.execute(self.__prepare(query), params or ())
         self.__connection.commit()
+        rowcount = cursor.rowcount
         cursor.close()
+        return rowcount
 
     def close(self):
         """Close the database connection."""
@@ -108,7 +114,27 @@ class Database:
                         password      VARCHAR(255)  NOT NULL,
                         role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
                         company_name  VARCHAR(120)  NULL,
+                        is_verified   INTEGER       NOT NULL DEFAULT 1,
                         created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+                user_columns = db.fetch_all("PRAGMA table_info(users)")
+                if not any(column["name"] == "is_verified" for column in user_columns):
+                    db.execute(
+                        "ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 1"
+                    )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS auth_codes (
+                        user_id     INTEGER NOT NULL,
+                        purpose     VARCHAR(32) NOT NULL,
+                        code_hash   VARCHAR(255) NOT NULL,
+                        sent_at     BIGINT NOT NULL,
+                        expires_at  BIGINT NOT NULL,
+                        attempts    INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (user_id, purpose),
+                        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                     )
                     """
                 )
@@ -122,8 +148,29 @@ class Database:
                         password      VARCHAR(255)  NOT NULL,
                         role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
                         company_name  VARCHAR(120)  NULL,
+                        is_verified   TINYINT(1)    NOT NULL DEFAULT 1,
                         created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         UNIQUE KEY ux_users_email (email)
+                    )
+                    """
+                )
+                user_columns = db.fetch_all("SHOW COLUMNS FROM users")
+                if not any(column["Field"] == "is_verified" for column in user_columns):
+                    db.execute(
+                        "ALTER TABLE users ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1"
+                    )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS auth_codes (
+                        user_id     INT NOT NULL,
+                        purpose     VARCHAR(32) NOT NULL,
+                        code_hash   VARCHAR(255) NOT NULL,
+                        sent_at     BIGINT NOT NULL,
+                        expires_at  BIGINT NOT NULL,
+                        attempts    INT NOT NULL DEFAULT 0,
+                        PRIMARY KEY (user_id, purpose),
+                        CONSTRAINT fk_auth_codes_user
+                            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                     )
                     """
                 )

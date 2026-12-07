@@ -13,7 +13,7 @@ from flask import (
 )
 
 from app.controllers.auth import verification_controller as controller
-from app.controllers.auth import verification_repository as repo
+from app.models.user import User
 
 verification_bp = Blueprint("verification", __name__)
 
@@ -45,7 +45,8 @@ def check_csrf():
 @verification_bp.route("/verify-email")
 def page():
     email = session.get("verify_email")
-    if email and not repo.find_by_email(email):
+    user = User.find_by_email(email) if email else None
+    if email and (not user or user["is_verified"]):
         session.pop("verify_email", None)
         email = None
 
@@ -73,8 +74,6 @@ def verify():
     if error:
         return jsonify(error=error), 400
 
-    session["verified_email"] = email
-    session["email_verified"] = True
     session.pop("verify_email", None)
     return jsonify(verified=True)
 
