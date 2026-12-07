@@ -3,25 +3,16 @@
 Uses the real create_app() with a temporary SQLite database, like test/test_app.py.
 Run with:  python -m pytest tests/test_skills.py -v
 """
-import pymysql
 import pytest
 
-import config
 from app import create_app
-from app import database as app_database
 from app.models.skill import Skill
-
-
-def mysql_unavailable(**kwargs):
-    raise pymysql.OperationalError("SQLite test")
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        config, "SQLITE_DATABASE", str(tmp_path / "test.db"), raising=False
-    )
-    monkeypatch.setattr(app_database.pymysql, "connect", mysql_unavailable)
+    monkeypatch.setenv("DATABASE_BACKEND", "sqlite")
+    monkeypatch.setenv("SQLITE_DATABASE", str(tmp_path / "test.db"))
     app = create_app()
     app.config.update(TESTING=True)
     assert "skills" in app.blueprints

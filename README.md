@@ -1,18 +1,18 @@
 # JobMart - Job Marketplace
 
-JobMart is a Flask-based job marketplace project. It includes a landing page, a MySQL-backed login flow, role-specific dashboards, and an email-verification prototype. The codebase also contains registration and password-change UI/controller work that is not yet fully connected to routes.
+JobMart is a Flask-based job marketplace project. It includes a landing page, login and registration flows, role-specific dashboards, password change, skills management, and an email-verification prototype.
 
 ## Features and current status
 
 - **Landing page:** served at `/`.
 - **Login:** checks the submitted email, password, and account type against the `users` table.
 - **Role-based access:** supports job seeker, employer, and administrator roles. The dashboard routes are `/job-seeker/dashboard`, `/employer/dashboard`, and `/administrator/dashboard`.
-- **Skills management:** job seekers can add, edit, and remove up to 30 personal skills at `/job-seeker/skills`. The app creates the skills table on first use.
 - **Email verification prototype:** provides verification pages and SMTP delivery code. Verification records are kept in process memory, are lost when the app restarts, and are not linked to user accounts. The verification POST flow still needs integration with the app-wide CSRF middleware.
-- **Registration:** `/register` creates validated job-seeker and employer accounts, which can then sign in at `/login`.
-- **Password change:** controller and template code exist, but there is currently no registered password-change route.
+- **Registration:** `/register` validates and creates job-seeker and employer accounts.
+- **Password change:** signed-in users can change their password at `/change-password`.
+- **Skills management:** job seekers can add, edit, and remove up to 30 personal skills at `/job-seeker/skills`.
 
-These authentication-related flows are still under development. In particular, email verification is not required for login.
+Email verification remains a prototype and is not required for login.
 
 ## Requirements
 
@@ -96,7 +96,7 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-The role-access tests use a small stand-in Flask app and do not require a MySQL database. The registration/login and skills tests exercise the real app with a temporary SQLite database.
+The role-access tests use a stand-in Flask app. Registration/login and skills tests exercise the real app with temporary SQLite databases.
 
 ## Project layout
 
@@ -120,4 +120,4 @@ tests/                    Pytest tests
 - Replace the default `SECRET_KEY` and protect all database and SMTP credentials.
 - Keep Flask debug mode disabled in any deployed environment; use a production WSGI server.
 - Verification state is process-local, so it is not suitable for multi-worker or production use.
-- Registration currently does not create accounts, and email verification is not integrated with the login flow.
+- Email verification is not integrated with the login flow.
