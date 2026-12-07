@@ -38,6 +38,12 @@ Logout, email verification, admin features, dashboard/profile, rate limiting.
 Known gaps: no limit on wrong current-password attempts; changing the password does not sign out other devices.
 Before deploying: change `SECRET_KEY` and the DB password, run with `debug=False`.
 
+## Skills management
+Job seekers can add, edit, and remove up to 30 skills at `/job-seeker/skills`.
+The skills page is available after signing in and is linked from the job-seeker menu.
+Run the app with `python run.py`; run the skills and registration flow tests with
+`python -m pytest tests/test_skills.py tests/test_auth_flow.py`.
+
 ## Notes
 - `style.css` follows the lesson, but the PDF cuts off the right edge of several lines, so those values were rebuilt.
   The block at the bottom ("Registration") is extra and used by both pages.

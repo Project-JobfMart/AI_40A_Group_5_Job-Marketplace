@@ -1,3 +1,5 @@
+import sqlite3
+
 from flask import flash, redirect, render_template, request, session, url_for
 from pymysql.err import IntegrityError
 
@@ -47,7 +49,7 @@ class AuthController(BaseController):
                         role=data["role"],
                         company_name=data["company_name"] if data["role"] == "employer" else None,
                     )
-                except IntegrityError:  # two people registered the same email at the same moment
+                except (IntegrityError, sqlite3.IntegrityError):  # concurrent duplicate registration
                     errors["email"] = "An account with this email already exists."
                     status = 409
                 else:
