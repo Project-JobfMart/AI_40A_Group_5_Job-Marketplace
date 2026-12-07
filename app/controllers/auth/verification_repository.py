@@ -1,45 +1,83 @@
-"""Temporary process-local storage for email verification codes."""
+"""Persistence helpers for one-time email verification and password reset codes."""
 
-import threading
-
-
-_records = {}
-_lock = threading.Lock()
+from app.database import Database
 
 
-def create_pending_email(email):
-    email = email.strip().lower()
-    with _lock:
-        return _records.setdefault(
-            email,
-            {
-                "email": email,
-                "code_hash": None,
-                "code_sent_at": None,
-                "code_attempts": 0,
-                "is_verified": False,
-            },
-        ).copy()
+def find_code_for_email(email, purpose):
+    db = Database()
+    try:
+        return db.fetch_one(
+            """
+            SELECT u.id AS user_id, u.email, u.is_verified,
+                   c.code_hash, c.sent_at, c.expires_at, c.attempts
+            FROM users u
+            LEFT JOIN auth_codes c
+                ON c.user_id = u.id AND c.purpose = %s
+            WHERE u.email = %s
+            """,
+            (purpose, email.strip().lower()),
+        )
+    finally:
+        db.close()
 
 
-def find_by_email(email):
-    with _lock:
-        record = _records.get(email.strip().lower())
-        return record.copy() if record else None
+def save_code(user_id, purpose, code_hash, sent_at, expires_at):
+    db = Database()
+    try:
+        if db.is_sqlite:
+            query = """
+                INSERT INTO auth_codes
+                    (user_id, purpose, code_hash, sent_at, expires_at, attempts)
+                VALUES (%s, %s, %s, %s, %s, 0)
+                ON CONFLICT(user_id, purpose) DO UPDATE SET
+                    code_hash = excluded.code_hash,
+                    sent_at = excluded.sent_at,
+                    expires_at = excluded.expires_at,
+                    attempts = 0
+            """
+        else:
+            query = """
+                INSERT INTO auth_codes
+                    (user_id, purpose, code_hash, sent_at, expires_at, attempts)
+                VALUES (%s, %s, %s, %s, %s, 0)
+                ON DUPLICATE KEY UPDATE
+                    code_hash = VALUES(code_hash),
+                    sent_at = VALUES(sent_at),
+                    expires_at = VALUES(expires_at),
+                    attempts = 0
+            """
+        db.execute(query, (user_id, purpose, code_hash, sent_at, expires_at))
+    finally:
+        db.close()
 
 
-def save_code(email, code_hash, sent_at):
-    with _lock:
-        record = _records[email.strip().lower()]
-        record.update(code_hash=code_hash, code_sent_at=sent_at, code_attempts=0)
+def add_attempt(user_id, purpose):
+    db = Database()
+    try:
+        db.execute(
+            "UPDATE auth_codes SET attempts = attempts + 1 "
+            "WHERE user_id = %s AND purpose = %s",
+            (user_id, purpose),
+        )
+    finally:
+        db.close()
 
 
-def add_attempt(email):
-    with _lock:
-        _records[email.strip().lower()]["code_attempts"] += 1
+def consume_code(user_id, purpose, code_hash):
+    db = Database()
+    try:
+        return db.execute(
+            "DELETE FROM auth_codes "
+            "WHERE user_id = %s AND purpose = %s AND code_hash = %s",
+            (user_id, purpose, code_hash),
+        ) == 1
+    finally:
+        db.close()
 
 
-def mark_verified(email):
-    with _lock:
-        record = _records[email.strip().lower()]
-        record.update(is_verified=True, code_hash=None, code_attempts=0)
+def mark_email_verified(user_id):
+    db = Database()
+    try:
+        db.execute("UPDATE users SET is_verified = 1 WHERE id = %s", (user_id,))
+    finally:
+        db.close()

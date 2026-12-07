@@ -6,7 +6,15 @@ from pymysql.err import IntegrityError
 from app.auth import normalize_role
 from app.controllers.base_controller import BaseController
 from app.models.user import User
-from app.validation import clean_form, validate_password_change, validate_registration
+from app.validation import (
+    clean_form,
+    password_error_message,
+    password_failures,
+    valid_email_address,
+    validate_password_change,
+    validate_registration,
+)
+from app.controllers.auth import verification_controller
 
 FIELDS = ("role", "name", "company_name", "email", "password", "confirm_password", "accepted_terms")
 
@@ -39,6 +47,9 @@ class AuthController(BaseController):
                 ):
                     error = "Invalid email, password, or account type."
                     status = 401
+                elif not user["is_verified"]:
+                    error = "Verify your email address before logging in."
+                    status = 403
                 else:
                     session.clear()
                     session["user_id"] = user["id"]
@@ -76,8 +87,18 @@ class AuthController(BaseController):
                     errors["email"] = "An account with this email already exists."
                     status = 409
                 else:
-                    flash(f"Account created for {data['email']}. You can now log in.", "success")
-                    return redirect(url_for("auth.login"))
+                    session.clear()
+                    session["verify_email"] = data["email"]
+                    flash(
+                        "Account created. Check your email for a verification code.",
+                        "success",
+                    )
+                    delivery_error = verification_controller.start_verification(
+                        data["email"]
+                    )
+                    if delivery_error:
+                        flash(delivery_error, "warning")
+                    return redirect(url_for("verification.page"))
 
             # Re-show the form with errors. Passwords are never sent back to the browser.
             form = {k: data[k] for k in ("role", "name", "company_name", "email")}
@@ -105,3 +126,56 @@ class AuthController(BaseController):
             return render_template("change_password.html", errors=errors, email=user["email"]), 422
 
         return render_template("change_password.html", errors={}, email=user["email"])
+
+    def reset_password(self):
+        email = request.form.get("email", "").strip().lower()
+        errors = {}
+        status = 200
+
+        if request.method == "POST":
+            action = request.form.get("action")
+            if action == "send_code":
+                if not valid_email_address(email):
+                    errors["email"] = "Enter a valid email address."
+                    status = 422
+                else:
+                    verification_controller.start_password_reset(email)
+                    flash(
+                        "If a verified account exists for this address, a reset code was sent.",
+                        "info",
+                    )
+                    return render_template(
+                        "auth/reset_password.html", email=email, errors={}
+                    )
+            elif action == "reset":
+                code = request.form.get("code", "").strip()
+                new_password = request.form.get("new_password", "")
+                confirm_password = request.form.get("confirm_password", "")
+                if not valid_email_address(email):
+                    errors["email"] = "Enter a valid email address."
+                failed = password_failures(new_password, email)
+                if failed:
+                    errors["new_password"] = password_error_message(failed)
+                if confirm_password != new_password:
+                    errors["confirm_password"] = "Passwords don't match."
+
+                if not errors:
+                    user, code_error = verification_controller.consume_password_reset(
+                        email, code
+                    )
+                    if code_error:
+                        errors["code"] = code_error
+                        status = 422
+                    else:
+                        User.update_password(user["user_id"], new_password)
+                        session.clear()
+                        flash("Your password has been reset. You can now log in.", "success")
+                        return redirect(url_for("auth.login"))
+            else:
+                errors["action"] = "Choose whether to request a code or reset your password."
+                status = 400
+
+        return (
+            render_template("auth/reset_password.html", email=email, errors=errors),
+            status,
+        )

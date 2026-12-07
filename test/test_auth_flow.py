@@ -1,6 +1,7 @@
 import pytest
 
 from app import create_app
+from app.controllers.auth import verification_repository
 from app.models.user import User
 
 
@@ -20,6 +21,9 @@ def test_password_change_route_works_after_login(client):
         email="test@example.com",
         password="ValidPass123",
         role="candidate",
+    )
+    verification_repository.mark_email_verified(
+        User.find_by_email("test@example.com")["id"]
     )
     client.get("/login")
     with client.session_transaction() as session:

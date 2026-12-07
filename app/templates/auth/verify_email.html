@@ -15,6 +15,11 @@
     data-login-url="{{ login_url }}"
   >
     <section class="card">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+      <p class="{{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+      {% endwith %}
       {% if not email %}
       <div id="start-view">
         <div class="icon-circle" aria-hidden="true">@</div>

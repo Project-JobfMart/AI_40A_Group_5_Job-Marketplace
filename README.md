@@ -1,18 +1,19 @@
 # JobMart - Job Marketplace
 
-JobMart is a Flask-based job marketplace project. It includes a landing page, login and registration flows, role-specific dashboards, password change, skills management, and an email-verification prototype.
+JobMart is a Flask-based job marketplace project. It includes a landing page, account registration and email verification, login, password reset and change, role-specific dashboards, and skills management.
 
 ## Features and current status
 
 - **Landing page:** served at `/`.
-- **Login:** checks the submitted email, password, and account type against the `users` table.
+- **Login:** checks the submitted email, password, account type, and verified status against the `users` table.
 - **Role-based access:** supports job seeker, employer, and administrator roles. The dashboard routes are `/job-seeker/dashboard`, `/employer/dashboard`, and `/administrator/dashboard`.
-- **Email verification prototype:** provides verification pages and SMTP delivery code. Verification records are kept in process memory, are lost when the app restarts, and are not linked to user accounts. The verification POST flow still needs integration with the app-wide CSRF middleware.
-- **Registration:** `/register` validates and creates job-seeker and employer accounts.
-- **Password change:** signed-in users can change their password at `/change-password`.
+- **Email verification:** registration creates an unverified account and emails a one-time code. Login is blocked until the code is confirmed. Codes are hashed and persisted with an expiry, resend delay, and attempt limit.
+- **Password reset:** `/reset-password` emails a one-time code to a verified account and accepts a new password after confirmation.
+- **Registration:** `/register` validates and creates job-seeker and employer accounts; administrator accounts are not self-registered.
+- **Password change:** signed-in users must provide their current password at `/change-password`.
 - **Skills management:** job seekers can add, edit, and remove up to 30 personal skills at `/job-seeker/skills`.
 
-Email verification remains a prototype and is not required for login.
+The authentication flows require SMTP configuration outside debug mode. In local debug mode, codes are written to the application log for development.
 
 ## Requirements
 
@@ -48,7 +49,7 @@ Create the database before starting the application. The default database name i
 CREATE DATABASE flask_crud CHARACTER SET utf8mb4;
 ```
 
-Database connection settings (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`) are currently set in [`config.py`](config.py). Update them for your local MySQL installation. When the application starts, it creates the `users` table if it does not already exist. There are no database migrations.
+Database connection settings (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`) are currently set in [`config.py`](config.py). Update them for your local MySQL installation. When the application starts, it creates the required authentication tables and adds the verification column to an existing `users` table if needed. Existing accounts are kept verified during this upgrade.
 
 ### 3. Set a Flask secret key
 
@@ -76,7 +77,7 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000). `run.py` enables Flask debu
 
 ## Email configuration
 
-Email verification uses SMTP with STARTTLS. Configure these environment variables to send mail:
+Email verification and password reset use SMTP with STARTTLS. Configure these environment variables to send mail:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
@@ -96,7 +97,7 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-The role-access tests use a stand-in Flask app. Registration/login and skills tests exercise the real app with temporary SQLite databases.
+Authentication and registration tests exercise the real app with temporary SQLite databases. Role-access tests also cover the real role-specific dashboard routes.
 
 ## Project layout
 
@@ -119,5 +120,5 @@ tests/                    Pytest tests
 
 - Replace the default `SECRET_KEY` and protect all database and SMTP credentials.
 - Keep Flask debug mode disabled in any deployed environment; use a production WSGI server.
-- Verification state is process-local, so it is not suitable for multi-worker or production use.
-- Email verification is not integrated with the login flow.
+- Configure SMTP and a strong `SECRET_KEY` before deploying; do not rely on debug-mode code logging in production.
+- One-time email codes are persisted in the application database, expire after 10 minutes, and are limited to five verification attempts.

@@ -18,6 +18,7 @@ class AuthRoutes:
         self.bp.route("/")(self.controller.home)
         self.bp.route("/login", methods=["GET", "POST"])(self.controller.login)
         self.bp.route("/register", methods=["GET", "POST"])(self.controller.register)
+        self.bp.route("/reset-password", methods=["GET", "POST"])(self.controller.reset_password)
         # PROTECTED routes (login required)
         self.bp.route("/change-password", methods=["GET", "POST"])(login_required(self.controller.change_password))
         return self.bp
