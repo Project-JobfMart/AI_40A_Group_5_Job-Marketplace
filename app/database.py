@@ -138,6 +138,21 @@ class Database:
                     )
                     """
                 )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS company_profiles (
+                        user_id     INTEGER PRIMARY KEY,
+                        name        VARCHAR(100) NOT NULL,
+                        industry    VARCHAR(100) NOT NULL,
+                        size        VARCHAR(20) NOT NULL,
+                        location    VARCHAR(150) NOT NULL,
+                        website     VARCHAR(255) NOT NULL DEFAULT '',
+                        description TEXT NOT NULL,
+                        updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (user_id) REFERENCES users(id)
+                    )
+                    """
+                )
             else:
                 db.execute(
                     """
@@ -171,6 +186,21 @@ class Database:
                         PRIMARY KEY (user_id, purpose),
                         CONSTRAINT fk_auth_codes_user
                             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                    )
+                    """
+                )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS company_profiles (
+                        user_id     INT PRIMARY KEY,
+                        name        VARCHAR(100) NOT NULL,
+                        industry    VARCHAR(100) NOT NULL,
+                        size        VARCHAR(20) NOT NULL,
+                        location    VARCHAR(150) NOT NULL,
+                        website     VARCHAR(255) NOT NULL DEFAULT '',
+                        description TEXT NOT NULL,
+                        updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        FOREIGN KEY (user_id) REFERENCES users(id)
                     )
                     """
                 )
