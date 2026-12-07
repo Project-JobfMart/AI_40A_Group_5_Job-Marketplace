@@ -1,12 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>403 Forbidden</title>
-</head>
-<body>
-    <h1>403 Forbidden</h1>
-    <p>You do not have permission to access this page.</p>
-</body>
-</html>
+{% extends "errors/base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block code %}403{% endblock %}
+{% block heading %}Access denied{% endblock %}
+{% block message %}You don't have permission to view this page. Check that you're using the right account, or head back to your dashboard.{% endblock %}

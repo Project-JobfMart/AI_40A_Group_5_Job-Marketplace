@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, abort, render_template, request, session
 
+from app.auth import current_role, get_role_menu
 import config
 from app.database import Database
 
@@ -14,6 +15,14 @@ def create_app():
     app.secret_key = config.SECRET_KEY
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+    @app.context_processor
+    def role_context():
+        role = current_role()
+        return {
+            "current_role": role,
+            "role_menu": get_role_menu(role),
+        }
 
     # Initialize database
     with app.app_context():
