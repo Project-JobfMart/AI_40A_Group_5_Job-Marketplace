@@ -7,8 +7,9 @@ JobMart is a Flask-based job marketplace project. It includes a landing page, a 
 - **Landing page:** served at `/`.
 - **Login:** checks the submitted email, password, and account type against the `users` table.
 - **Role-based access:** supports job seeker, employer, and administrator roles. The dashboard routes are `/job-seeker/dashboard`, `/employer/dashboard`, and `/administrator/dashboard`.
+- **Skills management:** job seekers can add, edit, and remove up to 30 personal skills at `/job-seeker/skills`. The app creates the skills table on first use.
 - **Email verification prototype:** provides verification pages and SMTP delivery code. Verification records are kept in process memory, are lost when the app restarts, and are not linked to user accounts. The verification POST flow still needs integration with the app-wide CSRF middleware.
-- **Registration prototype:** `/register` currently serves a client-side mock form. It does not submit account details to the backend. A registration controller and validation helpers exist, but are not wired into this route.
+- **Registration:** `/register` creates validated job-seeker and employer accounts, which can then sign in at `/login`.
 - **Password change:** controller and template code exist, but there is currently no registered password-change route.
 
 These authentication-related flows are still under development. In particular, email verification is not required for login.
@@ -95,7 +96,7 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-The current role-access tests use a small stand-in Flask app and do not require a MySQL database. They cover role constants, access control, redirects, API-style authorization responses, and role-specific dashboard content; they are not integration tests for the real app.
+The role-access tests use a small stand-in Flask app and do not require a MySQL database. The registration/login and skills tests exercise the real app with a temporary SQLite database.
 
 ## Project layout
 

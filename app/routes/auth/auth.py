@@ -1,5 +1,5 @@
 
-from flask import Blueprint, render_template
+from flask import Blueprint
 
 from app.controllers.auth_controller import AuthController
 
@@ -11,6 +11,6 @@ def login():
     return AuthController().login()
 
 
-@auth_bp.route("/register")
+@auth_bp.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("auth/register.html")
+    return AuthController().register()
