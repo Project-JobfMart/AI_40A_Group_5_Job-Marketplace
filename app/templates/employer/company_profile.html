@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf" content="{{ csrf }}">
+  <title>Company Profile - JobMart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='company/company.css') }}">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </span>
+        <span class="brand-name">JobMart</span>
+        <span class="role-pill">Employer</span>
+      </div>
+      
+      <nav class="menu">
+        <a href="/dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          Overview
+        </a>
+        <a href="{{ url_for('company_profile.page') }}" class="active" aria-current="page">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+          Company Profile
+        </a>
+        <a href="#">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+          Post a Job
+        </a>
+        <a href="#">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+          My Jobs
+        </a>
+        <a href="#">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Applicants
+        </a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header class="page-header">
+        <h1>Company Profile</h1>
+        <p>Manage how your organisation appears to job seekers.</p>
+      </header>
+
+      <section class="card">
+        <div class="card-top">
+          <div class="identity">
+            <div class="avatar" id="avatar">{{ initials }}</div>
+            <div>
+              <h2 id="profile-title">{{ profile.name if profile else "Your company" }}</h2>
+              <p class="muted" id="profile-subtitle">
+                {% if profile %}{{ profile.industry }} &bull; {{ profile.size }} employees{% else %}Fill in the details below{% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" id="edit-btn" class="btn btn-light" {% if not profile %}hidden{% endif %}>Edit</button>
+            <button type="submit" form="company-form" id="save-btn" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+
+        <p id="form-message" class="message" role="status" hidden></p>
+
+        <form id="company-form" novalidate data-has-profile="{{ 'true' if profile else 'false' }}">
+          <div class="grid">
+            <div class="field">
+              <label for="name">Company Name</label>
+              <input id="name" name="name" type="text" maxlength="100" value="{{ profile.name if profile else '' }}" autocomplete="organization">
+              <p class="field-error" data-error-for="name"></p>
+            </div>
+
+            <div class="field">
+              <label for="industry">Industry</label>
+              <input id="industry" name="industry" type="text" maxlength="100" value="{{ profile.industry if profile else '' }}">
+              <p class="field-error" data-error-for="industry"></p>
+            </div>
+
+            <div class="field">
+              <label for="size">Company Size</label>
+              <select id="size" name="size">
+                <option value="" {% if not profile %}selected{% endif %} disabled>Select size</option>
+                {% for option in sizes %}
+                <option value="{{ option }}" {% if profile and profile.size == option %}selected{% endif %}>{{ option }} employees</option>
+                {% endfor %}
+              </select>
+              <p class="field-error" data-error-for="size"></p>
+            </div>
+
+            <div class="field">
+              <label for="location">Location</label>
+              <input id="location" name="location" type="text" maxlength="150" value="{{ profile.location if profile else '' }}">
+              <p class="field-error" data-error-for="location"></p>
+            </div>
+
+            <div class="field full">
+              <label for="website">Website</label>
+              <input id="website" name="website" type="text" maxlength="255" placeholder="https://www.example.com" value="{{ profile.website if profile else '' }}">
+              <p class="field-error" data-error-for="website"></p>
+            </div>
+
+            <div class="field full">
+              <label for="description">Company Description</label>
+              <textarea id="description" name="description" rows="4" maxlength="2000">{{ profile.description if profile else '' }}</textarea>
+              <p class="field-error" data-error-for="description"></p>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='company/company.js') }}"></script>
+</body>
+</html>
