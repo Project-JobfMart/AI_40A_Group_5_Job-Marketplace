@@ -5,6 +5,7 @@ from app.routes.auth.verification import verification_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.errors import register_error_handlers
 from app.routes.main import main_bp
+from app.routes.skills import skills_bp
 
 
 def register_routes(app: Flask):
@@ -12,4 +13,5 @@ def register_routes(app: Flask):
     app.register_blueprint(auth_bp)
     app.register_blueprint(verification_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(skills_bp)
     register_error_handlers(app)
