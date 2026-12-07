@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main class="container">
+    <div class="form-container">
+        <h2>My Profile</h2>
+        <form id="candidate-profile-form"
+              data-url="{{ url_for('candidate_profile.save') }}"
+              data-csrf="{{ csrf }}">
+            {% for field, label in [
+                ("headline", "Headline"),
+                ("education", "Education"),
+                ("experience", "Experience"),
+                ("location", "Location"),
+                ("preferences", "Job preferences")
+            ] %}
+            <div class="form-group">
+                <label for="{{ field }}">{{ label }}</label>
+                <textarea id="{{ field }}" name="{{ field }}" required>{{ profile.get(field, "") }}</textarea>
+                <p class="field-error" data-error-for="{{ field }}"></p>
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary">Save profile</button>
+            <p id="profile-message" role="status" hidden></p>
+        </form>
+    </div>
+</main>
+<script>
+document.getElementById("candidate-profile-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const message = document.getElementById("profile-message");
+    form.querySelectorAll("[data-error-for]").forEach((field) => { field.textContent = ""; });
+    try {
+        const response = await fetch(form.dataset.url, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": form.dataset.csrf
+            },
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            Object.entries(result.errors || {}).forEach(([name, error]) => {
+                const field = form.querySelector(`[data-error-for="${name}"]`);
+                if (field) field.textContent = error;
+            });
+            message.textContent = "Please correct the highlighted fields.";
+        } else {
+            message.textContent = `Profile saved (${result.completeness}% complete).`;
+        }
+        message.hidden = false;
+    } catch (error) {
+        message.textContent = "Could not save your profile. Please try again.";
+        message.hidden = false;
+    }
+});
+</script>
+</body>
+</html>
