@@ -1,6 +1,7 @@
 
-from flask import Blueprint, render_template
+from flask import Blueprint
 
+from app.auth import login_required
 from app.controllers.auth_controller import AuthController
 
 auth_bp = Blueprint("auth", __name__)
@@ -11,6 +12,12 @@ def login():
     return AuthController().login()
 
 
-@auth_bp.route("/register")
+@auth_bp.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("auth/register.html")
+    return AuthController().register()
+
+
+@auth_bp.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    return AuthController().change_password()

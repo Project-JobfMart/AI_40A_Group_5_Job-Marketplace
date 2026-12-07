@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% from "_form_macros.html" import field, password_rules %}
+
+{% block content %}
+<div class="form-container">
+    <h2>Create your account</h2>
+    <form method="POST" action="{{ url_for('auth.register') }}" id="register-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="form-group{% if errors.get('role') %} has-error{% endif %}">
+            <label for="role">I am a</label>
+            <select id="role" name="role">
+                <option value="candidate" {% if form.get('role') != 'employer' %}selected{% endif %}>Job seeker</option>
+                <option value="employer" {% if form.get('role') == 'employer' %}selected{% endif %}>Employer</option>
+            </select>
+            {% if errors.get('role') %}<p class="field-error" role="alert">{{ errors['role'] }}</p>{% endif %}
+        </div>
+
+        {{ field("name", "Full name", errors, form, placeholder="Your full name", autocomplete="name") }}
+
+        <div id="company-field" {% if form.get('role') != 'employer' %}hidden{% endif %}>
+            {{ field("company_name", "Company name", errors, form, placeholder="Your company", autocomplete="organization") }}
+        </div>
+
+        {{ field("email", "Email", errors, form, type="email", placeholder="you@example.com", autocomplete="email") }}
+        {{ field("password", "Password", errors, form, type="password", placeholder="Create a password", autocomplete="new-password") }}
+
+        {{ password_rules() }}
+
+        {{ field("confirm_password", "Confirm password", errors, form, type="password", placeholder="Repeat the password", autocomplete="new-password") }}
+
+        <div class="terms{% if errors.get('accepted_terms') %} has-error{% endif %}">
+            <label>
+                <input type="checkbox" name="accepted_terms" value="yes" {% if form.get('accepted_terms') %}checked{% endif %}>
+                I agree to the Terms of Use and Privacy Policy
+            </label>
+            {% if errors.get('accepted_terms') %}<p class="field-error" role="alert">{{ errors['accepted_terms'] }}</p>{% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+    </form>
+    <p class="form-footer">Already have an account? <a href="{{ url_for('auth.login') }}">Login</a></p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='password_rules.js') }}"></script>
+<script src="{{ url_for('static', filename='register.js') }}"></script>
+{% endblock %}
