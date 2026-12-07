@@ -49,6 +49,7 @@ def get_role_menu(role):
             ("Find Jobs", "dashboard.root"),
             ("Applications", "dashboard.root"),
             ("Profile", "dashboard.root"),
+            ("Skills", "skills.skills_page"),
         ],
         "employer": [
             ("Dashboard", "dashboard.employer_dashboard"),
