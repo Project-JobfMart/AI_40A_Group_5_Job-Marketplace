@@ -1,0 +1,16 @@
+{# Include on job posting pages:  {% include "employer/_company_card.html" %}
+   The page needs a `company` variable from
+   company_profile_controller.get_company_for_employer(job.employer_id)
+   and the stylesheet static/company/company.css. #}
+{% if company %}
+<section class="company-card">
+  <h3>About {{ company.name }}</h3>
+  <p class="company-meta">
+    {{ company.industry }} &bull; {{ company.size }} employees &bull; {{ company.location }}
+  </p>
+  <p>{{ company.description }}</p>
+  {% if company.website %}
+  <a href="{{ company.website }}" target="_blank" rel="noopener noreferrer">{{ company.website }}</a>
+  {% endif %}
+</section>
+{% endif %}
