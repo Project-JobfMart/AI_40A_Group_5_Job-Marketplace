@@ -35,6 +35,8 @@ def create_app():
             session["csrf_token"] = os.urandom(16).hex()
 
         if request.method == "POST":
+            if request.endpoint and request.endpoint.startswith("verification."):
+                return
             token = request.form.get("csrf_token", "")
 
             if not token or not hmac.compare_digest(
