@@ -35,6 +35,16 @@ def password_failures(password, email=""):
     return failed
 
 
+def password_error_message(failed):
+    if not failed:
+        return ""
+    return "Password needs " + ", ".join(_PASSWORD_TEXT[rule] for rule in failed) + "."
+
+
+def valid_email_address(email):
+    return len(email) <= 254 and bool(_EMAIL_RE.fullmatch(email))
+
+
 def clean_form(raw):
     """Normalise raw form values: trim, collapse spaces, lower-case the email."""
     return {
@@ -57,11 +67,11 @@ def validate_registration(data):
         errors["name"] = "Enter your full name (2 to 100 characters)."
     if data["role"] == "employer" and not 2 <= len(data["company_name"]) <= 120:
         errors["company_name"] = "Enter your company name (2 to 120 characters)."
-    if len(data["email"]) > 254 or not _EMAIL_RE.match(data["email"]):
+    if not valid_email_address(data["email"]):
         errors["email"] = "Enter a valid email address."
     failed = password_failures(data["password"], data["email"])
     if failed:
-        errors["password"] = "Password needs " + ", ".join(_PASSWORD_TEXT[r] for r in failed) + "."
+        errors["password"] = password_error_message(failed)
     if data["confirm_password"] != data["password"]:
         errors["confirm_password"] = "Passwords don't match."
     if not data["accepted_terms"]:
@@ -76,7 +86,7 @@ def validate_password_change(current, new, confirm, email=""):
         errors["current_password"] = "Enter your current password."
     failed = password_failures(new, email)
     if failed:
-        errors["new_password"] = "Password needs " + ", ".join(_PASSWORD_TEXT[r] for r in failed) + "."
+        errors["new_password"] = password_error_message(failed)
     elif current and new == current:
         errors["new_password"] = "Your new password must be different from your current password."
     if confirm != new:
