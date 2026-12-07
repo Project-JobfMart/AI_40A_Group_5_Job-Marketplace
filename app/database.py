@@ -1,4 +1,6 @@
 import pymysql
+import sqlite3
+import os
 
 import config
 
@@ -6,34 +8,59 @@ import config
 class Database:
     def __init__(self):
         # Private connection - hidden from outside code
-        self.__connection = pymysql.connect(
-            host=config.MYSQL_HOST,
-            user=config.MYSQL_USER,
-            password=config.MYSQL_PASSWORD,
-            database=config.MYSQL_DATABASE,
-            cursorclass=pymysql.cursors.DictCursor,
-        )
+        self.__sqlite = False
+        try:
+            self.__connection = pymysql.connect(
+                host=config.MYSQL_HOST,
+                user=config.MYSQL_USER,
+                password=config.MYSQL_PASSWORD,
+                database=config.MYSQL_DATABASE,
+                cursorclass=pymysql.cursors.DictCursor,
+                connect_timeout=3,
+            )
+        except pymysql.MySQLError:
+            # Keep local development usable when MySQL is not configured.
+            # Set MYSQL_PASSWORD and create the MySQL database to use MySQL.
+            self.__sqlite = True
+            database_path = os.path.abspath(
+                getattr(config, "SQLITE_DATABASE", "jobmart.db")
+            )
+            os.makedirs(os.path.dirname(database_path), exist_ok=True)
+            self.__connection = sqlite3.connect(database_path)
+            self.__connection.row_factory = sqlite3.Row
+
+    def __prepare(self, query):
+        if self.__sqlite:
+            return query.replace("%s", "?")
+        return query
+
+    def __row(self, row):
+        if self.__sqlite and row is not None:
+            return dict(row)
+        return row
 
     def fetch_one(self, query, params=None):
         """Run a SELECT and return ONE row (or None)."""
         cursor = self.__connection.cursor()
-        cursor.execute(query, params)
+        cursor.execute(self.__prepare(query), params or ())
         result = cursor.fetchone()
         cursor.close()
-        return result
+        return self.__row(result)
 
     def fetch_all(self, query, params=None):
         """Run a SELECT and return ALL rows as a list."""
         cursor = self.__connection.cursor()
-        cursor.execute(query, params)
+        cursor.execute(self.__prepare(query), params or ())
         results = cursor.fetchall()
         cursor.close()
+        if self.__sqlite:
+            return [dict(row) for row in results]
         return results
 
     def execute(self, query, params=None):
         """Run INSERT, UPDATE, or DELETE."""
         cursor = self.__connection.cursor()
-        cursor.execute(query, params)
+        cursor.execute(self.__prepare(query), params or ())
         self.__connection.commit()
         cursor.close()
 
@@ -46,19 +73,34 @@ class Database:
         """Create the users table if it doesn't exist."""
         db = cls()
         try:
-            db.execute(
-                """
-                CREATE TABLE IF NOT EXISTS users (
-                    id            INT AUTO_INCREMENT PRIMARY KEY,
-                    name          VARCHAR(100)  NOT NULL,
-                    email         VARCHAR(254)  NOT NULL,
-                    password      VARCHAR(255)  NOT NULL,
-                    role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
-                    company_name  VARCHAR(120)  NULL,
-                    created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE KEY ux_users_email (email)
+            if db.__sqlite:
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name          VARCHAR(100)  NOT NULL,
+                        email         VARCHAR(254)  NOT NULL UNIQUE,
+                        password      VARCHAR(255)  NOT NULL,
+                        role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
+                        company_name  VARCHAR(120)  NULL,
+                        created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
                 )
-                """
-            )
+            else:
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id            INT AUTO_INCREMENT PRIMARY KEY,
+                        name          VARCHAR(100)  NOT NULL,
+                        email         VARCHAR(254)  NOT NULL,
+                        password      VARCHAR(255)  NOT NULL,
+                        role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
+                        company_name  VARCHAR(120)  NULL,
+                        created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE KEY ux_users_email (email)
+                    )
+                    """
+                )
         finally:
             db.close()
