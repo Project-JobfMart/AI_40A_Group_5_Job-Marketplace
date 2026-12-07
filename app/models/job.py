@@ -1,103 +1,100 @@
-"""Job model (table: jobs) - User Stories #10, #11 and #12."""
+import math
+
+import config
 from app.models.base_model import BaseModel
 
-_FIELDS = ("title", "description", "location", "job_type", "experience_required",
-           "education", "skills_required", "salary_range")
+JOB_TYPES = ("full-time", "part-time", "contract", "internship")
 
 
 class Job(BaseModel):
-    table_name = "jobs"
-    JOB_TYPES = ("Full-time", "Part-time", "Contract", "Internship", "Remote")
+    """Job model: everything the 'Browse Jobs' story needs (read-only)."""
 
-    # ── Post a Job (#10) ────────────────────────────────────
-
-    def create(self, employer_id, data):
-        return self.db.execute(
-            "INSERT INTO jobs (employer_id, title, description, location, job_type, "
-            "experience_required, education, skills_required, salary_range) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (employer_id,) + tuple(data[f] for f in _FIELDS),
-        )
-
-    # ── Manage Postings (#11): always filtered by employer_id ──
-
-    def find_by_employer(self, employer_id):
-        return self.db.fetch_all(
-            "SELECT * FROM jobs WHERE employer_id = %s ORDER BY created_at DESC, id DESC",
-            (employer_id,),
-        )
-
-    def find_owned(self, job_id, employer_id):
-        return self.db.fetch_one(
-            "SELECT * FROM jobs WHERE id = %s AND employer_id = %s", (job_id, employer_id)
-        )
-
-    def count_for_employer(self, employer_id, status):
-        row = self.db.fetch_one(
-            "SELECT COUNT(*) AS total FROM jobs WHERE employer_id = %s AND status = %s",
-            (employer_id, status),
-        )
-        return row["total"]
-
-    def update_owned(self, job_id, employer_id, data):
-        self.db.execute(
-            "UPDATE jobs SET title = %s, description = %s, location = %s, job_type = %s, "
-            "experience_required = %s, education = %s, skills_required = %s, "
-            "salary_range = %s WHERE id = %s AND employer_id = %s",
-            tuple(data[f] for f in _FIELDS) + (job_id, employer_id),
-        )
-
-    def set_status(self, job_id, employer_id, status):
-        self.db.execute(
-            "UPDATE jobs SET status = %s WHERE id = %s AND employer_id = %s",
-            (status, job_id, employer_id),
-        )
-
-    def delete_owned(self, job_id, employer_id):
-        self.db.execute(
-            "DELETE FROM jobs WHERE id = %s AND employer_id = %s", (job_id, employer_id)
-        )
-
-    # ── Browse Jobs (#12) ───────────────────────────────────
+    # ---------- pure rules (no database needed, easy to unit test) ----------
+    @staticmethod
+    def clean_page(raw):
+        """Turn the ?page= value into a safe number (1 or more)."""
+        try:
+            page = int(raw)
+        except (TypeError, ValueError):
+            return 1
+        return page if page >= 1 else 1
 
     @staticmethod
-    def _like(text):
-        """Turn user text into a LIKE pattern (a typed % or _ is not a wildcard)."""
-        text = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return f"%{text}%"
+    def clean_job_type(raw):
+        """Only a known job type is accepted; anything else means 'no filter'."""
+        return raw if raw in JOB_TYPES else ""
 
-    def search_open(self, keyword="", location="", job_type="", page=1, per_page=10):
-        """Return (rows, total) of OPEN jobs matching the filters."""
-        where = ["j.status = 'open'"]
+    @staticmethod
+    def clean_text(raw, max_length=100):
+        """Trim a search box value and cap its length ('' when missing)."""
+        return (raw or "").strip()[:max_length]
+
+    @staticmethod
+    def escape_like(text):
+        """Make % and _ normal characters, so the user cannot write wildcards."""
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+    # ---------- database operations ----------
+    def _build_where(self, q, location, job_type, category):
+        """Return (sql_where_part, params). Values always go in params, never in the SQL."""
+        conditions = ["status = 'open'"]
         params = []
-        if keyword:
-            where.append("(j.title LIKE %s OR j.description LIKE %s OR j.skills_required LIKE %s)")
-            params += [self._like(keyword)] * 3
+        if q:
+            like = "%" + self.escape_like(q) + "%"
+            conditions.append("(title LIKE %s OR company LIKE %s OR description LIKE %s)")
+            params += [like, like, like]
         if location:
-            where.append("j.location LIKE %s")
-            params.append(self._like(location))
+            conditions.append("location LIKE %s")
+            params.append("%" + self.escape_like(location) + "%")
         if job_type:
-            where.append("j.job_type = %s")
+            conditions.append("job_type = %s")
             params.append(job_type)
-        where_sql = " AND ".join(where)
+        if category:
+            conditions.append("category = %s")
+            params.append(category)
+        return " AND ".join(conditions), params
+
+    def search(self, q="", location="", job_type="", category="", page=1,
+               per_page=None):
+        """Return one page of open jobs (newest first) plus paging info."""
+        per_page = per_page or config.JOBS_PER_PAGE
+        where, params = self._build_where(q, location, job_type, category)
 
         total = self.db.fetch_one(
-            f"SELECT COUNT(*) AS total FROM jobs j WHERE {where_sql}", tuple(params)
-        )["total"]
-        rows = self.db.fetch_all(
-            "SELECT j.*, c.company_name FROM jobs j "
-            "LEFT JOIN company_profiles c ON c.user_id = j.employer_id "
-            f"WHERE {where_sql} ORDER BY j.created_at DESC, j.id DESC LIMIT %s OFFSET %s",
-            tuple(params) + (per_page, (page - 1) * per_page),
-        )
-        return rows, total
+            f"SELECT COUNT(*) AS n FROM jobs WHERE {where}", params
+        )["n"]
+        pages = max(1, math.ceil(total / per_page))
+        page = min(max(1, page), pages)  # a page number too high shows the last page
 
-    def find_detail(self, job_id):
-        """One job with its company info (open jobs, or the employer's own)."""
+        jobs = self.db.fetch_all(
+            "SELECT id, title, company, location, category, job_type, salary, "
+            "description, created_at "
+            f"FROM jobs WHERE {where} "
+            "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+            params + [per_page, (page - 1) * per_page],
+        )
+        return {"jobs": jobs, "total": total, "page": page, "pages": pages}
+
+    def find_open_by_id(self, job_id):
+        """One open job, or None (closed jobs are hidden from the public)."""
         return self.db.fetch_one(
-            "SELECT j.*, c.company_name, c.industry, c.company_size, c.website, "
-            "c.location AS company_location, c.description AS company_description "
-            "FROM jobs j LEFT JOIN company_profiles c ON c.user_id = j.employer_id "
-            "WHERE j.id = %s",
+            "SELECT id, title, company, location, category, job_type, salary, "
+            "description, created_at FROM jobs WHERE id = %s AND status = 'open'",
             (job_id,),
+        )
+
+    def list_categories(self):
+        rows = self.db.fetch_all(
+            "SELECT DISTINCT category FROM jobs WHERE status = 'open' ORDER BY category"
+        )
+        return [row["category"] for row in rows]
+
+    def create(self, title, company, location, category, description,
+               job_type="full-time", salary=None, status="open"):
+        # Small helper for tests and the seed script. A future 'Post a job'
+        # story owns the real version (validation, employer, ...).
+        self.db.execute(
+            "INSERT INTO jobs (title, company, location, category, job_type, "
+            "salary, description, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (title, company, location, category, job_type, salary, description, status),
         )
