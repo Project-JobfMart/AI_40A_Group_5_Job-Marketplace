@@ -1,56 +1,51 @@
-from functools import wraps
+import secrets
 
-from flask import Blueprint, abort, jsonify, render_template, request, send_from_directory
-from flask_login import current_user, login_required  # assumed: Flask-Login
+from flask import Blueprint, abort, render_template, request, session
 
-from app.controllers.candidate_profile_controller import CandidateProfileController as C
+from app.auth import role_required
+from app.controllers import candidate_profile_controller as controller
 
-bp = Blueprint("seeker", __name__, url_prefix="/seeker")
+candidate_profile_bp = Blueprint("candidate_profile", __name__)
 
-
-def seeker_only(f):
-    @wraps(f)
-    def wrapper(*a, **k):
-        if getattr(current_user, "role", None) != "seeker":  # adjust to how your User stores roles
-            abort(403)
-        return f(*a, **k)
-    return wrapper
+PROFILE_FIELDS = ("headline", "education", "experience", "location", "preferences")
 
 
-@bp.route("/profile")
-@login_required
-@seeker_only
-def my_profile():
-    return render_template("seeker/my_profile.html", profile=C.to_dict(C.get_or_create(current_user), current_user))
+def _csrf_token():
+    if "candidate_csrf" not in session:
+        session["candidate_csrf"] = secrets.token_urlsafe(32)
+    return session["candidate_csrf"]
 
 
-@bp.route("/api/profile", methods=["GET", "PUT"])
-@login_required
-@seeker_only
-def api_profile():
-    if request.method == "GET":
-        return jsonify(C.to_dict(C.get_or_create(current_user), current_user))
-    profile, errors = C.save(current_user, request.get_json(silent=True))
+@candidate_profile_bp.route("/job-seeker/candidate-profile")
+@role_required("job_seeker")
+def page():
+    profile = controller.get_candidate_for_user(session["user_id"])
+    if profile is None:
+        profile = {field: "" for field in PROFILE_FIELDS}
+    return render_template(
+        "seeker/candidate_profile.html",
+        profile=profile,
+        csrf=_csrf_token(),
+    )
+
+
+@candidate_profile_bp.route("/api/candidate-profile", methods=["PUT"])
+@role_required("job_seeker")
+def save():
+    sent = request.headers.get("X-CSRF-Token", "")
+    expected = session.get("candidate_csrf", "")
+    if not expected or not secrets.compare_digest(sent.encode(), expected.encode()):
+        abort(400)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return {"errors": {"form": "Invalid request."}}, 400
+
+    profile, errors = controller.save_candidate_for_user(session["user_id"], data)
     if errors:
-        return jsonify(errors=errors), 422
-    return jsonify(profile=profile)
+        return {"errors": errors}, 422
 
-
-@bp.route("/api/profile/cv", methods=["POST"])
-@login_required
-@seeker_only
-def api_cv():
-    profile, error = C.save_cv(current_user, request.files.get("cv"))
-    if error:
-        return jsonify(error=error), 400
-    return jsonify(cv=profile["cv"], completeness=profile["completeness"])
-
-
-@bp.route("/profile/cv")
-@login_required
-@seeker_only
-def download_cv():
-    p = C.get_or_create(current_user)
-    if not p.cv_stored:
-        abort(404)
-    return send_from_directory(C.cv_dir(), p.cv_stored, as_attachment=True, download_name=p.cv_name)
+    return {
+        "profile": profile,
+        "completeness": controller.calculate_completeness(profile),
+    }

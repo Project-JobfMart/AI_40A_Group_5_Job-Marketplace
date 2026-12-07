@@ -1,16 +1,60 @@
-from datetime import datetime
-from app.database import db  # assumed: Flask-SQLAlchemy instance
+from app.models.base_model import BaseModel
 
 
-class CandidateProfile(db.Model):
-    __tablename__ = "candidate_profiles"
+class CandidateProfile(BaseModel):
+    table_name = "candidate_profiles"
 
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), unique=True, nullable=False)
-    data = db.Column(db.JSON, nullable=False, default=dict)  # headline, location, experience, education, skills, prefs
-    completeness = db.Column(db.Integer, default=0)
-    cv_stored = db.Column(db.String(255))
-    cv_name = db.Column(db.String(255))
-    cv_size = db.Column(db.Integer)
-    cv_uploaded_at = db.Column(db.DateTime)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    @classmethod
+    def get_by_user(cls, user_id):
+        return cls._fetch_one(
+            """
+            SELECT headline, education, experience, location, preferences
+            FROM candidate_profiles
+            WHERE user_id = %s
+            """,
+            (user_id,),
+        )
+
+    @classmethod
+    def save(cls, user_id, data):
+        if cls.get_by_user(user_id):
+            cls._execute(
+                """
+                UPDATE candidate_profiles
+                SET headline = %s, education = %s, experience = %s,
+                    location = %s, preferences = %s
+                WHERE user_id = %s
+                """,
+                (
+                    data["headline"],
+                    data["education"],
+                    data["experience"],
+                    data["location"],
+                    data["preferences"],
+                    user_id,
+                ),
+            )
+        else:
+            cls._execute(
+                """
+                INSERT INTO candidate_profiles
+                    (user_id, headline, education, experience, location, preferences)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    user_id,
+                    data["headline"],
+                    data["education"],
+                    data["experience"],
+                    data["location"],
+                    data["preferences"],
+                ),
+            )
+
+
+def get_by_user(user_id):
+    return CandidateProfile.get_by_user(user_id)
+
+
+def save(user_id, data):
+    CandidateProfile.save(user_id, data)

@@ -153,6 +153,20 @@ class Database:
                     )
                     """
                 )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS candidate_profiles (
+                        user_id     INTEGER PRIMARY KEY,
+                        headline    VARCHAR(200) NOT NULL,
+                        education   TEXT NOT NULL,
+                        experience  TEXT NOT NULL,
+                        location    VARCHAR(150) NOT NULL,
+                        preferences VARCHAR(500) NOT NULL,
+                        updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (user_id) REFERENCES users(id)
+                    )
+                    """
+                )
             else:
                 db.execute(
                     """
@@ -200,6 +214,21 @@ class Database:
                         website     VARCHAR(255) NOT NULL DEFAULT '',
                         description TEXT NOT NULL,
                         updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        FOREIGN KEY (user_id) REFERENCES users(id)
+                    )
+                    """
+                )
+                db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS candidate_profiles (
+                        user_id     INT PRIMARY KEY,
+                        headline    VARCHAR(200) NOT NULL,
+                        education   TEXT NOT NULL,
+                        experience  TEXT NOT NULL,
+                        location    VARCHAR(150) NOT NULL,
+                        preferences VARCHAR(500) NOT NULL,
+                        updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                            ON UPDATE CURRENT_TIMESTAMP,
                         FOREIGN KEY (user_id) REFERENCES users(id)
                     )
                     """
