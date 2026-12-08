@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}Edit Job{% else %}Post a Job{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-container wide">
+    <h2>{% if editing %}Edit Job{% else %}Post a Job{% endif %}</h2>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+        <div class="form-group">
+            <label>Job Title</label>
+            <input type="text" name="title" value="{{ form.title }}" required maxlength="150" placeholder="e.g. Backend Developer">
+        </div>
+        <div class="form-group">
+            <label>Description</label>
+            <textarea name="description" rows="7" required maxlength="5000">{{ form.description }}</textarea>
+        </div>
+        <div class="form-group">
+            <label>Location</label>
+            <input type="text" name="location" value="{{ form.location }}" required maxlength="100" placeholder="e.g. Kathmandu">
+        </div>
+        <div class="form-group">
+            <label>Job Type</label>
+            <select name="job_type" required>
+                <option value="">Select type</option>
+                {% for t in job_types %}
+                <option value="{{ t }}" {% if form.job_type == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Years of experience required</label>
+            <input type="number" name="experience_required" value="{{ form.experience_required }}" min="0" max="50">
+        </div>
+        <div class="form-group">
+            <label>Education required</label>
+            <input type="text" name="education" value="{{ form.education }}" maxlength="100" placeholder="e.g. Bachelor's degree">
+        </div>
+        <div class="form-group">
+            <label>Skills required <small>(separate with commas)</small></label>
+            <input type="text" name="skills_required" value="{{ form.skills_required }}" maxlength="255" placeholder="Python, Flask, MySQL">
+        </div>
+        <div class="form-group">
+            <label>Salary range <small>(optional)</small></label>
+            <input type="text" name="salary_range" value="{{ form.salary_range }}" maxlength="60" placeholder="e.g. NPR 50,000 - 70,000">
+        </div>
+        <button type="submit" class="btn btn-primary">{% if editing %}Update Job{% else %}Post Job{% endif %}</button>
+        <a href="{{ url_for('job.my_jobs') }}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}
