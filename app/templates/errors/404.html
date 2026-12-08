@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found{% endblock %}
+
+{% block content %}
+<div class="form-container" style="text-align:center;">
+    <h2>404</h2>
+    <p>Page not found.</p>
+    <br>
+    <a href="{{ url_for('auth.dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+</div>
+{% endblock %}
