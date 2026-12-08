@@ -1,70 +1,61 @@
-
+"""
+Application Factory - creates and configures the Flask app (MVC + OOP Blueprints).
+"""
 import hmac
 import os
-import sys
 
 from flask import Flask, abort, render_template, request, session
 import pymysql
 
-from app.auth import current_role, get_role_menu
 import config
 from app.database import Database
 
 
-def create_app():
+def create_app(init_db=True):
+    """Application Factory - creates and configures the Flask app."""
     app = Flask(__name__)
-
     app.secret_key = config.SECRET_KEY
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-    @app.context_processor
-    def role_context():
-        role = current_role()
-        return {
-            "current_role": role,
-            "role_menu": get_role_menu(role),
-        }
-
-    # Initialize database without preventing the web server from starting.
     app.config["DATABASE_READY"] = False
-    with app.app_context():
-        try:
-            Database.create_tables()
-            app.config["DATABASE_READY"] = True
-        except pymysql.MySQLError as exc:
-            print(
-                "WARNING: MySQL is unavailable. Set MYSQL_HOST, MYSQL_USER, "
-                "MYSQL_PASSWORD, and MYSQL_DATABASE. "
-                f"Database error: {exc}",
-                file=sys.stderr,
-            )
+    if init_db:
+        with app.app_context():
+            try:
+                Database.create_tables()
+            except pymysql.MySQLError as error:
+                app.logger.warning(
+                    "MySQL initialization failed. Check MYSQL_HOST, MYSQL_USER, "
+                    "MYSQL_PASSWORD, and MYSQL_DATABASE: %s",
+                    error,
+                )
+            else:
+                app.config["DATABASE_READY"] = True
 
-    # CSRF protection
     @app.before_request
     def csrf_protect():
         if "csrf_token" not in session:
             session["csrf_token"] = os.urandom(16).hex()
 
-        if request.method == "POST":
-            if request.endpoint and request.endpoint.startswith("verification."):
-                return
-            token = request.form.get("csrf_token", "")
-
-            if not token or not hmac.compare_digest(
-                token.encode(), session["csrf_token"].encode()
-            ):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
+            expected = session.get("csrf_token", "")
+            if not token or not expected or not hmac.compare_digest(token, expected):
                 abort(403)
 
     @app.context_processor
-    def inject_csrf_token():
-        return {"csrf_token": session.get("csrf_token", "")}
+    def inject_template_globals():
+        token = session.get("csrf_token", "")
+        return {"csrf_token": token, "csrf": token}
 
-    # Register routes using existing blueprints
-    from app.routes import register_routes
-    register_routes(app)
+    from app.routes.auth_routes import AuthRoutes
+    from app.routes.candidate_routes import CandidateRoutes
+    from app.routes.company_routes import CompanyRoutes
+    from app.routes.job_routes import JobRoutes
 
-    # Error handlers
+    for routes in (AuthRoutes(), CandidateRoutes(), CompanyRoutes(), JobRoutes()):
+        app.register_blueprint(routes.register())
+
     @app.errorhandler(403)
     def forbidden(e):
         return render_template("errors/403.html"), 403
@@ -76,5 +67,10 @@ def create_app():
     @app.errorhandler(500)
     def internal_error(e):
         return render_template("errors/500.html"), 500
+
+    @app.errorhandler(pymysql.MySQLError)
+    def database_error(error):
+        app.logger.error("MySQL request failed: %s", error)
+        return render_template("errors/503.html"), 503
 
     return app

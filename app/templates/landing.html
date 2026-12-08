@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}JobMart Nepal — Skills-First Job Marketplace{% endblock %}
+
+{% block full_width %}
+<section class="hero">
+    <div class="hero-inner">
+        <div>
+            <span class="hero-badge">JobMart Nepal &bull; Skills-First Hiring</span>
+            <h1>Find roles that match what you can actually do.</h1>
+            <p class="lead">
+                One marketplace connecting job seekers and verified employers across Nepal with clear skill profiles, transparent salary ranges, and direct job management.
+            </p>
+
+            <form class="hero-search" method="GET" action="{{ url_for('job.browse_jobs') }}">
+                <input type="text" name="q" placeholder="Job title, skill, or keyword (e.g. Python, Flask)">
+                <input type="text" name="location" placeholder="City or Remote (e.g. Kathmandu)">
+                <button type="submit" class="btn btn-primary">Search Jobs</button>
+            </form>
+
+            <div class="hero-actions">
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('auth.dashboard') }}" class="btn btn-ghost-light">Open Dashboard</a>
+                    <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-ghost-light">Browse All Jobs</a>
+                {% else %}
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Create Free Account</a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-ghost-light">Sign in</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <aside class="hero-panel">
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <strong>{{ stats.open_jobs }}</strong>
+                    <span>Open Jobs</span>
+                </div>
+                <div class="hero-stat">
+                    <strong>{{ stats.companies }}</strong>
+                    <span>Companies</span>
+                </div>
+                <div class="hero-stat">
+                    <strong>{{ stats.candidates }}</strong>
+                    <span>Members</span>
+                </div>
+            </div>
+            <ul class="hero-highlights">
+                <li><span class="dot"></span><span>Build a structured candidate profile with verified skill levels.</span></li>
+                <li><span class="dot"></span><span>Employers create company profiles, post openings, and manage listings.</span></li>
+                <li><span class="dot"></span><span>Filter opportunities by keyword, location, and employment type.</span></li>
+            </ul>
+        </aside>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Latest Open Positions</h2>
+            <p>Fresh opportunities posted by employers on JobMart.</p>
+        </div>
+        <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-outline">View all jobs &rarr;</a>
+    </div>
+
+    {% if featured_jobs %}
+        <div class="job-grid">
+            {% for job in featured_jobs %}
+            <article class="job-card">
+                <div>
+                    <div class="job-card-top">
+                        <div>
+                            <h3>{{ job.title }}</h3>
+                            <div class="job-company">{{ job.company_name or 'Hiring Company' }}</div>
+                        </div>
+                        <span class="badge">{{ job.job_type }}</span>
+                    </div>
+                    <div class="job-meta" style="margin-top: 10px;">
+                        <span>{{ job.location }}</span>
+                        {% if job.salary_range %}
+                            <span>&bull; {{ job.salary_range }}</span>
+                        {% endif %}
+                    </div>
+                    {% if job.skills_required %}
+                        <div class="chip-list">
+                            {% for skill in job.skills_required.split(',')[:4] %}
+                                {% if skill.strip() %}
+                                    <span class="chip">{{ skill.strip() }}</span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="job-card-footer">
+                    <span class="muted">{{ job.experience_required }} yr(s) exp</span>
+                    <a href="{{ url_for('job.job_detail', job_id=job.id) }}" class="btn btn-small btn-outline">View Role</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card">
+            <h3>Ready for your first job listings</h3>
+            <p class="muted" style="margin-bottom: 14px;">
+                No open positions are listed yet. Employers can create a company profile and publish a job in under two minutes.
+            </p>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-small">Get Started</a>
+        </div>
+    {% endif %}
+</section>
+
+<section class="section" style="padding-top: 0;">
+    <div class="role-split">
+        <div class="role-card">
+            <span class="badge badge-candidate">For Job Seekers</span>
+            <h3 style="margin-top: 12px; font-size: 22px;">Showcase your real skills</h3>
+            <ul>
+                <li>Create a complete candidate profile with headline, education, and experience.</li>
+                <li>Add and rate your skills (Beginner, Intermediate, Advanced).</li>
+                <li>Search open jobs by role, location, and work type.</li>
+            </ul>
+            <a href="{{ url_for('candidate.profile') if session.get('role') == 'candidate' else url_for('auth.register') }}" class="btn btn-navy">
+                {{ 'Manage Your Profile' if session.get('role') == 'candidate' else 'Join as Job Seeker' }}
+            </a>
+        </div>
+
+        <div class="role-card employer">
+            <span class="badge badge-employer">For Employers</span>
+            <h3 style="margin-top: 12px; font-size: 22px;">Hire with clarity and speed</h3>
+            <ul>
+                <li>Set up your organization profile so candidates know who you are.</li>
+                <li>Publish detailed job listings with salary range and required skills.</li>
+                <li>Edit, close, reopen, or remove job postings anytime from your dashboard.</li>
+            </ul>
+            <a href="{{ url_for('job.create_job') if session.get('role') == 'employer' else url_for('auth.register') }}" class="btn btn-primary">
+                {{ 'Post a New Job' if session.get('role') == 'employer' else 'Join as Employer' }}
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="padding-top: 0;">
+    <div class="section-head">
+        <div>
+            <h2>How JobMart Works</h2>
+            <p>Built cleanly around roles, skills, and transparent listings.</p>
+        </div>
+    </div>
+    <div class="steps-grid">
+        <div class="step-card">
+            <div class="step-num">1</div>
+            <h3>Create your account</h3>
+            <p class="muted">Register as a Job Seeker or Employer with secure password hashing and role-based access.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-num">2</div>
+            <h3>Build your profile</h3>
+            <p class="muted">Job seekers add skills and background; employers complete their company profile.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-num">3</div>
+            <h3>Connect &amp; manage</h3>
+            <p class="muted">Search open roles with filters or manage active postings from one dashboard.</p>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="padding-top: 0;">
+    <div class="cta-banner">
+        <div>
+            <h2>Ready to take the next step?</h2>
+            <p>Sign in to your dashboard or create a free JobMart account today.</p>
+        </div>
+        <div class="hero-actions">
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Create Account</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-ghost-light">Sign in</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

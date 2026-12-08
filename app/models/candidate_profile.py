@@ -8,7 +8,8 @@ class CandidateProfile(BaseModel):
     def get_by_user(cls, user_id):
         return cls._fetch_one(
             """
-            SELECT headline, education, experience, location, preferences
+            SELECT user_id, headline, phone, location, education,
+                   experience_years, bio, updated_at
             FROM candidate_profiles
             WHERE user_id = %s
             """,
@@ -17,39 +18,29 @@ class CandidateProfile(BaseModel):
 
     @classmethod
     def save(cls, user_id, data):
-        if cls.get_by_user(user_id):
-            cls._execute(
-                """
-                UPDATE candidate_profiles
-                SET headline = %s, education = %s, experience = %s,
-                    location = %s, preferences = %s
-                WHERE user_id = %s
-                """,
-                (
-                    data["headline"],
-                    data["education"],
-                    data["experience"],
-                    data["location"],
-                    data["preferences"],
-                    user_id,
-                ),
-            )
-        else:
-            cls._execute(
-                """
-                INSERT INTO candidate_profiles
-                    (user_id, headline, education, experience, location, preferences)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    user_id,
-                    data["headline"],
-                    data["education"],
-                    data["experience"],
-                    data["location"],
-                    data["preferences"],
-                ),
-            )
+        cls._execute(
+            """
+            INSERT INTO candidate_profiles
+                (user_id, headline, phone, location, education, experience_years, bio)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                headline = VALUES(headline),
+                phone = VALUES(phone),
+                location = VALUES(location),
+                education = VALUES(education),
+                experience_years = VALUES(experience_years),
+                bio = VALUES(bio)
+            """,
+            (
+                user_id,
+                data.get("headline") or None,
+                data.get("phone") or None,
+                data.get("location") or None,
+                data.get("education") or None,
+                int(data.get("experience_years") or 0),
+                data.get("bio") or None,
+            ),
+        )
 
 
 def get_by_user(user_id):
