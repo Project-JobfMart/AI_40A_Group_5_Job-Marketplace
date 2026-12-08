@@ -29,6 +29,11 @@ class User(BaseModel):
         )
 
     @classmethod
+    def update_name(cls, user_id, name):
+        """Change the display name for exactly one user (used by candidate profile)."""
+        cls._execute("UPDATE users SET name = %s WHERE id = %s", (name, user_id))
+
+    @classmethod
     def update_password(cls, user_id, new_password):
         """Store a new hashed password for exactly one user."""
         cls._execute(
