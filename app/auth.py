@@ -1,4 +1,3 @@
-
 from functools import wraps
 
 from flask import flash, redirect, request, session, url_for
@@ -32,7 +31,6 @@ def login_required(view):
         if "user_id" not in session:
             flash("Please log in to continue.", "warning")
             return redirect(url_for("auth.login"))
-
         return view(*args, **kwargs)
 
     return wrapped
@@ -50,7 +48,7 @@ def get_role_menu(role):
             ("Find Jobs", "dashboard.root"),
             ("Applications", "dashboard.root"),
             ("Profile", "dashboard.root"),
-            ("Skills", "skills.skills_page"),
+            
         ],
         "employer": [
             ("Dashboard", "dashboard.employer_dashboard"),
@@ -71,12 +69,11 @@ def get_role_menu(role):
 def role_required(*required_roles):
     """Allow access only to users with the required role."""
     allowed_roles = {
-        role for role in (normalize_role(role) for role in required_roles)
+        role for role in (normalize_role(r) for r in required_roles)
         if role is not None
     }
 
     def decorator(view):
-
         @wraps(view)
         def wrapped(*args, **kwargs):
             if "user_id" not in session:
@@ -93,3 +90,7 @@ def role_required(*required_roles):
         return wrapped
 
     return decorator
+
+
+candidate_required = role_required("job_seeker")
+employer_required = role_required("employer")
