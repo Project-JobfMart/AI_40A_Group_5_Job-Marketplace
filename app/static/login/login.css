@@ -1,0 +1,44 @@
+.login-form {
+  display: grid;
+  gap: .75rem;
+}
+
+.login-form label {
+  margin-bottom: 0;
+}
+
+.login-form input:not([type="checkbox"]),
+.login-form select {
+  width: 100%;
+  margin: 0 0 .4rem;
+  padding: .8rem;
+  border: 1px solid #cbd2df;
+  border-radius: 9px;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+}
+
+.login-form input:focus,
+.login-form select:focus {
+  outline: 3px solid rgb(79 70 229 / 18%);
+  border-color: #4f46e5;
+}
+
+.login-form .remember {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 400;
+}
+
+.login-form .remember input {
+  accent-color: #4f46e5;
+}
+
+.login-links {
+  display: flex;
+  justify-content: center;
+  gap: .6rem;
+  margin: 1.25rem 0 0;
+}
