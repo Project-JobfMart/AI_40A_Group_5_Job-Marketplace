@@ -1,68 +1,57 @@
-from urllib.parse import urlparse
+"""
+Company Controller - company profile for employers (User Story #9).
+Only the "employer" role can reach this page (employer_required).
+"""
+from flask import flash, render_template, request
 
-from app.models import company_profile as store
+from app.controllers.base_controller import BaseController
+from app.models.company_profile import CompanyProfile
 
-SIZES = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"]
-
-LIMITS = {"name": 100, "industry": 100, "location": 150,
-          "website": 255, "description": 2000}
-
-
-def get_profile(user_id):
-    return store.get_by_user(user_id)
+COMPANY_SIZES = ("1-10", "11-50", "51-200", "201-500", "500+")
 
 
-def get_company_for_employer(employer_id):
-    """Use this on job posting pages to show the employer's company details."""
-    return store.get_by_user(employer_id)
+class CompanyController(BaseController):
+    def __init__(self):
+        self.company_model = CompanyProfile()
 
+    def company(self):
+        user_id = self.get_current_user_id()
+        keys = ("company_name", "industry", "company_size", "website", "location", "description")
 
-def save_profile(user_id, clean):
-    store.save(user_id, clean)
-    return clean
+        if request.method == "POST":
+            form = dict(zip(keys, self.get_form_data(*keys)))
+            error = self._check(form)
+            if error:
+                flash(error, "danger")
+                return render_template("company.html", form=form, sizes=COMPANY_SIZES)
 
+            self.company_model.save_for_user(
+                user_id, {key: form[key] or None for key in keys}
+            )
+            return self.flash_and_redirect(
+                "Company profile saved successfully!", "success", "company.company"
+            )
 
-def initials(name):
-    words = (name or "").split()[:2]
-    return "".join(word[0] for word in words).upper() or "?"
+        saved = self.company_model.find_by_user(user_id) or {}
+        form = {key: ("" if saved.get(key) is None else saved.get(key)) for key in keys}
+        return render_template("company.html", form=form, sizes=COMPANY_SIZES)
 
-
-def _clean_website(value):
-    """Return (website, error). An empty website is allowed."""
-    if not value:
-        return "", None
-    if not value.lower().startswith(("http://", "https://")):
-        value = "https://" + value
-    parsed = urlparse(value)
-    host = parsed.hostname or ""
-    if " " in value or "." not in host or len(value) > LIMITS["website"]:
-        return value, "Enter a valid website, such as https://example.com."
-    return value, None
-
-
-def validate(data):
-    """Return (clean_data, errors). errors is empty when everything is valid."""
-    def text(key):
-        value = data.get(key, "")
-        return value.strip() if isinstance(value, str) else ""
-
-    clean = {key: text(key) for key in
-             ("name", "industry", "size", "location", "website", "description")}
-    errors = {}
-
-    labels = {"name": "Company name", "industry": "Industry",
-              "location": "Location", "description": "Company description"}
-    for key, label in labels.items():
-        if not clean[key]:
-            errors[key] = f"{label} is required."
-        elif len(clean[key]) > LIMITS[key]:
-            errors[key] = f"{label} must be at most {LIMITS[key]} characters."
-
-    if clean["size"] not in SIZES:
-        errors["size"] = "Choose a company size."
-
-    clean["website"], website_error = _clean_website(clean["website"])
-    if website_error:
-        errors["website"] = website_error
-
-    return clean, errors
+    def _check(self, form):
+        """Return an error message, or None if the form is fine."""
+        if not form["company_name"]:
+            return "Company name is required."
+        if len(form["company_name"]) > 150:
+            return "Company name must be under 150 characters."
+        if len(form["industry"]) > 100:
+            return "Industry must be under 100 characters."
+        if form["company_size"] and form["company_size"] not in COMPANY_SIZES:
+            return "Invalid company size."
+        # Only http(s) links: stops javascript: links being saved
+        if form["website"] and (len(form["website"]) > 200 or
+                                not form["website"].lower().startswith(("http://", "https://"))):
+            return "Website must start with http:// or https:// (max 200 characters)."
+        if len(form["location"]) > 100:
+            return "Location must be under 100 characters."
+        if len(form["description"]) > 3000:
+            return "Description must be under 3000 characters."
+        return None
