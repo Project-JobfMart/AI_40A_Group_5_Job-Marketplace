@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<h2>Register</h2>
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+    <label>Name</label><input type="text" name="name" required>
+    <label>Email</label><input type="email" name="email" required>
+    <label>Role</label>
+    <select name="role">
+        <option value="candidate">Job Seeker</option>
+        <option value="employer">Employer</option>
+    </select>
+    <label>Password</label><input type="password" name="password" required>
+    <label>Confirm Password</label><input type="password" name="confirm_password" required>
+    <button type="submit">Register</button>
+</form>
+{% endblock %}
