@@ -1,181 +1,279 @@
-import sqlite3
+"""
+Authentication Controller - Stories #1-#6 + Landing Page + Dashboard.
+"""
+from datetime import datetime, timedelta, timezone
+import secrets
 
 from flask import flash, redirect, render_template, request, session, url_for
-from pymysql.err import IntegrityError
 
+import config
 from app.auth import normalize_role
 from app.controllers.base_controller import BaseController
+from app.mailer import Mailer
+from app.models.candidate_profile import CandidateProfile
+from app.models.candidate_skill import CandidateSkill
+from app.models.company_profile import CompanyProfile
+from app.models.job import Job
 from app.models.user import User
 from app.validation import (
     clean_form,
-    password_error_message,
     password_failures,
-    valid_email_address,
+    password_error_message,
     validate_password_change,
     validate_registration,
 )
-from app.controllers.auth import verification_controller
-
-FIELDS = ("role", "name", "company_name", "email", "password", "confirm_password", "accepted_terms")
 
 
 class AuthController(BaseController):
+    """Handles landing page, authentication, password recovery, and dashboard."""
+
+    def __init__(self):
+        self.user_model = User()
+        self.job_model = Job()
+        self.company_model = CompanyProfile()
+        self.skill_model = CandidateSkill()
+
+    def _public_base_url(self):
+        if config.BASE_URL:
+            return config.BASE_URL.rstrip("/")
+        return request.url_root.rstrip("/")
+
+    # ── Landing Page ────────────────────────────────────────
+
     def home(self):
-        return redirect(url_for("auth.login"))
+        featured_jobs = []
+        stats = {"open_jobs": 0, "companies": 0, "candidates": 0}
+        try:
+            featured_jobs, total_open = self.job_model.search_open(page=1, per_page=6)
+            stats["open_jobs"] = total_open
+            stats["companies"] = self.company_model.count_all()
+            stats["candidates"] = self.user_model.count_all()
+        except Exception:
+            pass
+        return render_template("landing.html", featured_jobs=featured_jobs, stats=stats)
 
-    def login(self):
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        selected_role = request.form.get("role", "")
-        error = None
-        status = 200
-
-        if request.method == "POST":
-            role = normalize_role(selected_role)
-            if not email or not password or not selected_role:
-                error = "Email, password and account type are required."
-                status = 400
-            elif role is None:
-                error = "Choose a valid account type."
-                status = 400
-            else:
-                user = User.find_by_email(email)
-                if (
-                    not user
-                    or not User.check_password(user, password)
-                    or normalize_role(user.get("role")) != role
-                ):
-                    error = "Invalid email, password, or account type."
-                    status = 401
-                elif not user["is_verified"]:
-                    error = "Verify your email address before logging in."
-                    status = 403
-                else:
-                    session.clear()
-                    session["user_id"] = user["id"]
-                    session["role"] = role
-                    session.permanent = request.form.get("remember") == "on"
-                    return redirect(url_for("dashboard.root"))
-
-        return render_template(
-            "login.html",
-            error=error,
-            email=email,
-            selected_role=selected_role,
-        ), status
+    # ── Registration (#1) & Verification (#2) ───────────────
 
     def register(self):
+        if self.is_logged_in():
+            return redirect(url_for("auth.dashboard"))
+
         if request.method == "POST":
-            data = clean_form(dict(zip(FIELDS, self.get_form_data(*FIELDS))))
-            errors = validate_registration(data)
-            status = 422
-
-            if not errors and User.email_exists(data["email"]):
+            form = clean_form(request.form)
+            errors = validate_registration(form)
+            if not errors and User.email_exists(form["email"]):
                 errors["email"] = "An account with this email already exists."
-                status = 409
 
-            if not errors:
-                try:
-                    User.create(
-                        name=data["name"],
-                        email=data["email"],
-                        password=data["password"],
-                        role=data["role"],
-                        company_name=data["company_name"] if data["role"] == "employer" else None,
-                    )
-                except (IntegrityError, sqlite3.IntegrityError):  # concurrent duplicate registration
-                    errors["email"] = "An account with this email already exists."
-                    status = 409
-                else:
-                    session.clear()
-                    session["verify_email"] = data["email"]
-                    flash(
-                        "Account created. Check your email for a verification code.",
-                        "success",
-                    )
-                    delivery_error = verification_controller.start_verification(
-                        data["email"]
-                    )
-                    if delivery_error:
-                        flash(delivery_error, "warning")
-                    return redirect(url_for("verification.page"))
+            if errors:
+                return render_template("register.html", form=form, errors=errors)
 
-            # Re-show the form with errors. Passwords are never sent back to the browser.
-            form = {k: data[k] for k in ("role", "name", "company_name", "email")}
-            form["accepted_terms"] = data["accepted_terms"]
-            return render_template("register.html", errors=errors, form=form), status
+            user_id = User.create(
+                name=form["name"],
+                email=form["email"],
+                password=form["password"],
+                role=form["role"],
+                company_name=form["company_name"] if form["role"] == "employer" else None,
+            )
+            token = secrets.token_urlsafe(32)
+            User.set_verify_token(user_id, token)
+            verify_url = f"{self._public_base_url()}{url_for('auth.verify_email', token=token)}"
+            Mailer.send(
+                form["email"],
+                "Verify your JobMart email",
+                f"Hello {form['name']},\n\nConfirm your email address by visiting:\n{verify_url}\n",
+            )
+            return self.flash_and_redirect(
+                "Account created successfully! Sign in to continue.",
+                "success",
+                "auth.login",
+            )
 
-        return render_template("register.html", errors={}, form={"role": "candidate"})
+        return render_template("register.html", form={"role": "candidate"}, errors={})
+
+    def verify_email(self, token):
+        if User.verify_by_token(token):
+            target = "auth.dashboard" if self.is_logged_in() else "auth.login"
+            return self.flash_and_redirect("Email verified successfully.", "success", target)
+        return self.flash_and_redirect(
+            "Verification link is invalid or has already been used.",
+            "danger",
+            "auth.login",
+        )
+
+    def resend_verification(self):
+        if request.method == "POST":
+            (email,) = self.get_form_data("email")
+            email = email.lower()
+            user = User.find_by_email(email) if email else None
+            if user and not user.get("email_verified"):
+                token = secrets.token_urlsafe(32)
+                User.set_verify_token(user["id"], token)
+                verify_url = f"{self._public_base_url()}{url_for('auth.verify_email', token=token)}"
+                Mailer.send(
+                    user["email"],
+                    "Verify your JobMart email",
+                    f"Hello {user['name']},\n\nVerify your account at:\n{verify_url}\n",
+                )
+            return self.flash_and_redirect(
+                "If your account needs verification, a new link has been sent (check the server terminal).",
+                "success",
+                "auth.login",
+            )
+        return render_template("resend_verification.html")
+
+    # ── Login (#3) & Logout ─────────────────────────────────
+
+    def login(self):
+        if self.is_logged_in():
+            return redirect(url_for("auth.dashboard"))
+
+        if request.method == "POST":
+            (email, selected_role) = self.get_form_data("email", "role")
+            password = request.form.get("password", "")
+            email = email.lower()
+
+            if not email or not password:
+                return render_template(
+                    "login.html",
+                    email=email,
+                    selected_role=selected_role,
+                    error="Email and password are required.",
+                )
+
+            user_data = User.find_by_email(email)
+            if not user_data or not User.check_password(user_data, password):
+                return render_template(
+                    "login.html",
+                    email=email,
+                    selected_role=selected_role,
+                    error="Invalid email or password.",
+                )
+
+            if selected_role and normalize_role(selected_role) != normalize_role(user_data["role"]):
+                return render_template(
+                    "login.html",
+                    email=email,
+                    selected_role=selected_role,
+                    error="Selected account type does not match this email.",
+                )
+
+            session["user_id"] = user_data["id"]
+            session["user_name"] = user_data["name"]
+            session["user_email"] = user_data["email"]
+            session["role"] = user_data["role"]
+            return self.flash_and_redirect(
+                f"Welcome back, {user_data['name']}!",
+                "success",
+                "auth.dashboard",
+            )
+
+        return render_template("login.html", email="", selected_role="", error="")
+
+    def logout(self):
+        session.clear()
+        return self.flash_and_redirect("Logged out successfully.", "success", "auth.home")
+
+    # ── Password Reset (#4) & Change Password (#6) ──────────
+
+    def forgot_password(self):
+        if request.method == "POST":
+            (email,) = self.get_form_data("email")
+            email = email.lower()
+            user = User.find_by_email(email) if email else None
+            if user:
+                token = secrets.token_urlsafe(32)
+                expires = (
+                    datetime.now(timezone.utc).replace(tzinfo=None)
+                    + timedelta(hours=config.RESET_TOKEN_HOURS)
+                )
+                User.set_reset_token(user["id"], token, expires)
+                reset_url = f"{self._public_base_url()}{url_for('auth.reset_password', token=token)}"
+                Mailer.send(
+                    user["email"],
+                    "Reset your JobMart password",
+                    f"Hello {user['name']},\n\nReset your password within {config.RESET_TOKEN_HOURS} hour(s):\n{reset_url}\n",
+                )
+            return self.flash_and_redirect(
+                "If that email is registered, a password reset link has been sent (check the server terminal).",
+                "success",
+                "auth.login",
+            )
+        return render_template("forget_password.html", email="")
+
+    def reset_password(self, token):
+        user = User.find_by_reset_token(token)
+        if not user:
+            return self.flash_and_redirect(
+                "This password reset link is invalid or has expired.",
+                "danger",
+                "auth.forgot_password",
+            )
+
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            confirm = request.form.get("confirm_password", "")
+            failed = password_failures(password, user["email"])
+            if failed:
+                flash(password_error_message(failed), "danger")
+                return render_template("reset_password.html", token=token)
+            if password != confirm:
+                flash("Passwords don't match.", "danger")
+                return render_template("reset_password.html", token=token)
+
+            User.update_password(user["id"], password)
+            User.clear_reset_token(user["id"])
+            return self.flash_and_redirect(
+                "Your password has been reset. Please sign in.",
+                "success",
+                "auth.login",
+            )
+
+        return render_template("reset_password.html", token=token)
 
     def change_password(self):
-        user = User.find_by_id(session["user_id"])
-        if user is None:  # the account no longer exists: end this session
-            session.pop("user_id", None)
-            flash("Please log in to continue.", "warning")
-            return redirect(url_for("auth.login"))
-
         if request.method == "POST":
-            current, new, confirm = self.get_form_data("current_password", "new_password", "confirm_new_password")
-            errors = validate_password_change(current, new, confirm, user["email"])
+            current = request.form.get("current_password", "")
+            new_password = request.form.get("new_password", "")
+            confirm = request.form.get("confirm_password", "")
+            user = User.find_by_id(self.get_current_user_id())
+            if not user:
+                session.clear()
+                return redirect(url_for("auth.login"))
+
+            errors = validate_password_change(current, new_password, confirm, user["email"])
             if not errors and not User.check_password(user, current):
-                errors["current_password"] = "Your current password is incorrect."
-            if not errors:
-                User.update_password(user["id"], new)  # always the logged-in user, never an id from the form
-                flash("Your password has been changed.", "success")
-                return redirect(url_for("auth.change_password"))
-            return render_template("change_password.html", errors=errors, email=user["email"]), 422
+                errors["current_password"] = "Current password is incorrect."
 
-        return render_template("change_password.html", errors={}, email=user["email"])
+            if errors:
+                for message in errors.values():
+                    flash(message, "danger")
+                return render_template("change_password.html")
 
-    def reset_password(self):
-        email = request.form.get("email", "").strip().lower()
-        errors = {}
-        status = 200
+            User.update_password(user["id"], new_password)
+            return self.flash_and_redirect(
+                "Password updated successfully.",
+                "success",
+                "auth.dashboard",
+            )
 
-        if request.method == "POST":
-            action = request.form.get("action")
-            if action == "send_code":
-                if not valid_email_address(email):
-                    errors["email"] = "Enter a valid email address."
-                    status = 422
-                else:
-                    verification_controller.start_password_reset(email)
-                    flash(
-                        "If a verified account exists for this address, a reset code was sent.",
-                        "info",
-                    )
-                    return render_template(
-                        "reset_password.html", email=email, errors={}
-                    )
-            elif action == "reset":
-                code = request.form.get("code", "").strip()
-                new_password = request.form.get("new_password", "")
-                confirm_password = request.form.get("confirm_password", "")
-                if not valid_email_address(email):
-                    errors["email"] = "Enter a valid email address."
-                failed = password_failures(new_password, email)
-                if failed:
-                    errors["new_password"] = password_error_message(failed)
-                if confirm_password != new_password:
-                    errors["confirm_password"] = "Passwords don't match."
+        return render_template("change_password.html")
 
-                if not errors:
-                    user, code_error = verification_controller.consume_password_reset(
-                        email, code
-                    )
-                    if code_error:
-                        errors["code"] = code_error
-                        status = 422
-                    else:
-                        User.update_password(user["user_id"], new_password)
-                        session.clear()
-                        flash("Your password has been reset. You can now log in.", "success")
-                        return redirect(url_for("auth.login"))
-            else:
-                errors["action"] = "Choose whether to request a code or reset your password."
-                status = 400
+    # ── Dashboard ───────────────────────────────────────────
 
-        return (
-            render_template("reset_password.html", email=email, errors=errors),
-            status,
-        )
+    def dashboard(self):
+        user_id = self.get_current_user_id()
+        role = self.get_current_role()
+        info = {}
+
+        if role == "admin":
+            info["total_users"] = self.user_model.count_all()
+            info["total_jobs"] = self.job_model.count_all()
+        elif role == "employer":
+            info["open_jobs"] = self.job_model.count_for_employer(user_id, "open")
+            info["closed_jobs"] = self.job_model.count_for_employer(user_id, "closed")
+            info["has_company"] = CompanyProfile.find_by_user(user_id) is not None
+        else:
+            info["skill_count"] = self.skill_model.count_by_user(user_id)
+            info["has_profile"] = CandidateProfile.get_by_user(user_id) is not None
+
+        return render_template("dashboard.html", info=info)

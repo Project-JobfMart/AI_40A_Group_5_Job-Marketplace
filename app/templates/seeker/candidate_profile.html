@@ -1,68 +1,62 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Profile</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-<main class="container">
-    <div class="form-container">
-        <h2>My Profile</h2>
-        <form id="candidate-profile-form"
-              data-url="{{ url_for('candidate_profile.save') }}"
-              data-csrf="{{ csrf }}">
-            {% for field, label in [
-                ("headline", "Headline"),
-                ("education", "Education"),
-                ("experience", "Experience"),
-                ("location", "Location"),
-                ("preferences", "Job preferences")
-            ] %}
-            <div class="form-group">
-                <label for="{{ field }}">{{ label }}</label>
-                <textarea id="{{ field }}" name="{{ field }}" required>{{ profile.get(field, "") }}</textarea>
-                <p class="field-error" data-error-for="{{ field }}"></p>
-            </div>
-            {% endfor %}
-            <button type="submit" class="btn btn-primary">Save profile</button>
-            <p id="profile-message" role="status" hidden></p>
-        </form>
+{% extends "base.html" %}
+{% block title %}Candidate Profile — JobMart{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Candidate Profile</h2>
+        <p class="muted">Keep your background up to date so employers can understand your strengths.</p>
     </div>
-</main>
-<script>
-document.getElementById("candidate-profile-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
-    const message = document.getElementById("profile-message");
-    form.querySelectorAll("[data-error-for]").forEach((field) => { field.textContent = ""; });
-    try {
-        const response = await fetch(form.dataset.url, {
-            method: "PUT",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-Token": form.dataset.csrf
-            },
-            body: JSON.stringify(data)
-        });
-        const result = await response.json();
-        if (!response.ok) {
-            Object.entries(result.errors || {}).forEach(([name, error]) => {
-                const field = form.querySelector(`[data-error-for="${name}"]`);
-                if (field) field.textContent = error;
-            });
-            message.textContent = "Please correct the highlighted fields.";
-        } else {
-            message.textContent = `Profile saved (${result.completeness}% complete).`;
-        }
-        message.hidden = false;
-    } catch (error) {
-        message.textContent = "Could not save your profile. Please try again.";
-        message.hidden = false;
-    }
-});
-</script>
-</body>
-</html>
+    <a href="{{ url_for('candidate.skills') }}" class="btn btn-secondary">Manage Skills ({{ skills|length }})</a>
+</div>
+
+<div class="form-container wide" style="margin-top:0;">
+    <form method="POST" action="{{ url_for('candidate.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input id="name" name="name" type="text" required maxlength="100" value="{{ profile.name }}">
+            </div>
+
+            <div class="form-group">
+                <label for="headline">Professional Headline</label>
+                <input id="headline" name="headline" type="text" maxlength="150"
+                       value="{{ profile.headline }}" placeholder="e.g. Python &amp; Flask Developer">
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Phone</label>
+                <input id="phone" name="phone" type="text" maxlength="30"
+                       value="{{ profile.phone }}" placeholder="e.g. +977 98XXXXXXXX">
+            </div>
+
+            <div class="form-group">
+                <label for="location">Location</label>
+                <input id="location" name="location" type="text" maxlength="100"
+                       value="{{ profile.location }}" placeholder="e.g. Kathmandu">
+            </div>
+
+            <div class="form-group">
+                <label for="education">Education</label>
+                <input id="education" name="education" type="text" maxlength="150"
+                       value="{{ profile.education }}" placeholder="e.g. BSc (Hons) Computing">
+            </div>
+
+            <div class="form-group">
+                <label for="experience_years">Years of Experience</label>
+                <input id="experience_years" name="experience_years" type="number" min="0" max="50"
+                       value="{{ profile.experience_years }}">
+            </div>
+
+            <div class="form-group full">
+                <label for="bio">Bio / Summary</label>
+                <textarea id="bio" name="bio" rows="5" placeholder="Describe your experience, projects, and career goals...">{{ profile.bio }}</textarea>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Profile</button>
+        <a href="{{ url_for('auth.dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+    </form>
+</div>
+{% endblock %}

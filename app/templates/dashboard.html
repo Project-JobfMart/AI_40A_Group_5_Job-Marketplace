@@ -1,33 +1,76 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Dashboard — JobMart{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <h2>Welcome, {{ session.get('user_name') }}!</h2>
+    <div>
+        <h2>Welcome, {{ session.get('user_name') }}!</h2>
+        <p class="muted">Manage your JobMart activity from one place.</p>
+    </div>
     <span class="badge badge-{{ session.get('role') }}">{{ session.get('role') }}</span>
 </div>
 
 {% if session.get('role') == 'admin' %}
-    <div class="card"><h3>{{ info.total_users }}</h3><p>Registered users</p></div>
+    <div class="card-row">
+        <div class="card">
+            <div class="big-number">{{ info.total_users }}</div>
+            <p class="muted">Registered users</p>
+        </div>
+        <div class="card">
+            <div class="big-number">{{ info.total_jobs }}</div>
+            <p class="muted">Total job postings</p>
+        </div>
+    </div>
+    <div class="card">
+        <h3>Admin Tools</h3>
+        <p class="muted" style="margin-bottom:14px;">Browse active job listings or update your account security.</p>
+        <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-primary">Browse Jobs</a>
+        <a href="{{ url_for('auth.change_password') }}" class="btn btn-secondary">Change Password</a>
+    </div>
 
 {% elif session.get('role') == 'employer' %}
     <div class="card-row">
-        <div class="card"><h3>{{ info.open_jobs }}</h3><p>Open postings</p></div>
-        <div class="card"><h3>{{ info.closed_jobs }}</h3><p>Closed postings</p></div>
+        <div class="card">
+            <div class="big-number">{{ info.open_jobs }}</div>
+            <p class="muted">Open postings</p>
+        </div>
+        <div class="card">
+            <div class="big-number">{{ info.closed_jobs }}</div>
+            <p class="muted">Closed postings</p>
+        </div>
     </div>
     {% if not info.has_company %}
-        <div class="alert alert-warning">Set up your <a href="{{ url_for('company.company') }}">company profile</a> before posting a job.</div>
-    {% else %}
+        <div class="alert alert-warning">
+            Set up your <a href="{{ url_for('company.company') }}">company profile</a> before posting a job.
+        </div>
+    {% endif %}
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">Post a Job</a>
         <a href="{{ url_for('job.my_jobs') }}" class="btn btn-secondary">Manage Postings</a>
-    {% endif %}
+        <a href="{{ url_for('company.company') }}" class="btn btn-secondary">Company Profile</a>
+        <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-secondary">Browse Jobs</a>
+    </div>
 
 {% else %}
-    <div class="card"><h3>{{ info.skill_count }}</h3><p>Skills on your profile</p></div>
+    <div class="card-row">
+        <div class="card">
+            <div class="big-number">{{ info.skill_count }}</div>
+            <p class="muted">Skills on your profile</p>
+        </div>
+        <div class="card">
+            <div class="big-number">{{ 'Complete' if info.has_profile else 'Pending' }}</div>
+            <p class="muted">Candidate profile status</p>
+        </div>
+    </div>
     {% if not info.has_profile %}
-        <div class="alert alert-warning">Complete your <a href="{{ url_for('candidate.profile') }}">profile</a> so employers can learn about you.</div>
+        <div class="alert alert-warning">
+            Complete your <a href="{{ url_for('candidate.profile') }}">candidate profile</a> so employers can learn about you.
+        </div>
     {% endif %}
-    <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-primary">Browse Jobs</a>
-    <a href="{{ url_for('candidate.skills') }}" class="btn btn-secondary">Manage Skills</a>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-primary">Browse Jobs</a>
+        <a href="{{ url_for('candidate.profile') }}" class="btn btn-secondary">Edit Profile</a>
+        <a href="{{ url_for('candidate.skills') }}" class="btn btn-secondary">Manage Skills</a>
+    </div>
 {% endif %}
 {% endblock %}
