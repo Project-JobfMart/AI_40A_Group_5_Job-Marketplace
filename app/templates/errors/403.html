@@ -1,10 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Request denied{% endblock %}
-
+{% block title %}Access Forbidden{% endblock %}
 {% block content %}
-<div class="form-container" role="alert">
-    <h2>Request denied</h2>
-    <p>Your request could not be verified. Reload the page and try again.</p>
-    <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Back to sign in</a>
-</div>
+<h1>403</h1>
+<p>You do not have permission to access this page.</p>
+<a href="{{ url_for('auth.home') }}">Return home</a>
 {% endblock %}
