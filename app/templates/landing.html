@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobMart — Find Your Dream Job in Nepal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='landing/landing.css') }}">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="/" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a>
+    <nav class="links">
+      <a class="active" href="#top">Home</a>
+      <a href="#jobs">Find Jobs</a>
+      <a href="#companies">Companies</a>
+      <a href="#why">About Us</a>
+    </nav>
+    <input class="nav-search" id="navSearch" type="search" placeholder="Search jobs or skills..." aria-label="Search jobs or skills">
+    <div class="nav-btns">
+      <a class="btn btn-light" href="{{ url_for('auth.login') }}">Login</a>
+      <!-- Change "/register" if your signup route has a different URL -->
+      <a class="btn btn-blue" href="/register">Sign Up</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="wrap hero">
+    <div>
+      <span class="pill">&#10022; AI-Powered Job Matching Across Nepal</span>
+      <h1>Find Your Dream Job in Nepal</h1>
+      <p class="sub">Discover opportunities, connect with employers, and build your future with JobMart.</p>
+      <form class="search" id="heroSearch">
+        <input id="q" type="text" placeholder="Job title, keyword, or skill (e.g. Python)" aria-label="Job title or keyword">
+        <select id="loc" aria-label="Location">
+          <option>All Nepal</option><option>Kathmandu</option><option>Lalitpur</option>
+          <option>Pokhara</option><option>Chitwan</option><option>Remote</option>
+        </select>
+        <button class="btn btn-blue" type="submit">Search Jobs</button>
+      </form>
+      <div class="popular"><b>Popular:</b> <span id="chips"></span></div>
+    </div>
+    <div class="hero-art">
+      <!-- Put your illustration at app/static/landing/hero.png -->
+      <img src="{{ url_for('static', filename='landing/hero.png') }}" alt="Team discussing hiring on a dashboard" onerror="this.style.display='none'">
+    </div>
+  </section>
+
+  <section class="stats band">
+    <div class="wrap grid4" id="stats"></div>
+  </section>
+
+  <section class="wrap sec">
+    <div class="sec-head">
+      <div><h2>Popular Job Categories</h2><p>Explore high-demand roles across Nepal's growing industries.</p></div>
+      <a class="more" href="#jobs">Browse all categories &rarr;</a>
+    </div>
+    <div class="grid4" id="cats"></div>
+  </section>
+
+  <section class="band" id="jobs">
+    <div class="wrap sec">
+      <div class="sec-head">
+        <div><h2>Featured Jobs</h2><p>Handpicked opportunities from top employers in Kathmandu, Lalitpur, and Pokhara.</p></div>
+        <a class="more" href="#jobs">View all jobs &rarr;</a>
+      </div>
+      <div class="grid3" id="featured"></div>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="companies">
+    <h2>Top Hiring Companies in Nepal</h2>
+    <p>Trusted employers actively recruiting on JobMart.</p>
+    <div class="grid6" id="companyList"></div>
+  </section>
+
+  <section class="band">
+    <div class="wrap sec">
+      <div class="sec-head">
+        <div><h2>How JobMart Works</h2><p>Smart compatibility matching for both job seekers and employers.</p></div>
+        <div class="tabs" role="tablist">
+          <button class="tab on" data-tab="seeker" role="tab">For Job Seekers</button>
+          <button class="tab" data-tab="employer" role="tab">For Employers</button>
+        </div>
+      </div>
+      <div class="grid3" id="steps"></div>
+    </div>
+  </section>
+
+  <section class="band" id="why">
+    <div class="wrap sec why">
+      <div>
+        <h2>Why Choose JobMart?</h2>
+        <p>Built specifically for Nepal's job market with transparent matching and verified employers.</p>
+        <ul class="checks">
+          <li><b>Explainable 5-Dimension Matching</b><span>Know exactly which skills match and what to improve before applying.</span></li>
+          <li><b>Local Nepal Coverage</b><span>Opportunities across Kathmandu Valley, Pokhara, Chitwan, and remote teams.</span></li>
+          <li><b>Transparent NPR Salary Bands</b><span>Clear compensation and job type filters upfront.</span></li>
+        </ul>
+      </div>
+      <blockquote class="quote">
+        <p>"JobMart's compatibility breakdown showed me I was missing Docker for a Flask role. I added a project, jumped to 92%, and got shortlisted in two days."</p>
+        <footer><i>AS</i><div><b>Aarav Shrestha</b><span>Backend Developer, Kathmandu</span></div></footer>
+      </blockquote>
+      <blockquote class="quote">
+        <p>"Sorting applicants by AI compatibility cut our screening time in half. We hired two strong engineers in Lalitpur within three weeks."</p>
+        <footer><i>SG</i><div><b>Sita Gurung</b><span>Talent Lead, Leapfrog Technology</span></div></footer>
+      </blockquote>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="cta">
+      <div><h3>Ready to take the next step in your career?</h3><p>Create a free JobMart account to get personalized job matches or post your open roles.</p></div>
+      <div class="cta-btns">
+        <a class="btn btn-blue" href="/register">Find Jobs Now</a>
+        <a class="btn btn-light" href="{{ url_for('auth.login') }}">Post a Job</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div><a class="logo" href="/" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a><p>Nepal's smart job-finding and AI recruitment platform.</p></div>
+    <div><h4>For Job Seekers</h4><a href="#jobs">Browse Jobs</a><a href="#">Seeker Dashboard</a><a href="#">AI Compatibility</a></div>
+    <div><h4>For Employers</h4><a href="#">Employer Dashboard</a><a href="#">Post a Job</a><a href="#">Rank Applicants</a></div>
+    <div><h4>Contact &amp; Nepal Hubs</h4><p>Kathmandu &bull; Lalitpur &bull; Pokhara</p><p>support@jobmart.com.np</p></div>
+  </div>
+  <div class="wrap foot-bot">
+    <span>&copy; 2026 JobMart Nepal. All rights reserved.</span>
+    <span><a href="#">Privacy Policy</a><a href="#">Terms of Service</a></span>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='landing/landing.js') }}"></script>
+</body>
+</html>
