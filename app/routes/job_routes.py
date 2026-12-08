@@ -1,10 +1,8 @@
-"""Job routes: browse (#12, any logged-in user), filter (#20), post and manage (#10, #11, employers only)."""
 """Job routes: browse (#12, any logged-in user), post and manage (#10, #11, employers only)."""
 from flask import Blueprint
 
 from app.auth import employer_required, login_required
 from app.controllers.job_controller import JobController
-from app.routes.filter_routes import jobs_filter
 
 
 class JobRoutes:
@@ -17,7 +15,6 @@ class JobRoutes:
 
         # Any logged-in user
         self.bp.route("/jobs")(login_required(c.browse_jobs))
-        self.bp.route("/jobs/filter")(login_required(jobs_filter))
         self.bp.route("/jobs/<int:job_id>")(login_required(c.job_detail))
 
         # Employers only
@@ -29,5 +26,4 @@ class JobRoutes:
             employer_required(c.set_status))
         self.bp.route("/employer/jobs/delete/<int:job_id>", methods=["POST"])(
             employer_required(c.delete_job))
-        return self.bp
         return self.bp
