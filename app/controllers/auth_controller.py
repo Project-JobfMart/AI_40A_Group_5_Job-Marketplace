@@ -21,7 +21,7 @@ FIELDS = ("role", "name", "company_name", "email", "password", "confirm_password
 
 class AuthController(BaseController):
     def home(self):
-        return redirect(url_for("auth.login"))
+        return render_template("landing.html")
 
     def login(self):
         email = request.form.get("email", "").strip().lower()
