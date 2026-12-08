@@ -1,237 +1,165 @@
-import os
-import sqlite3
-
+"""
+=============================================================
+OOP Concept: ENCAPSULATION (Database class)
+=============================================================
+- This is the ONLY class that talks to MySQL.
+- The connection is private (__get_connection): outside code
+  must use fetch_one / fetch_all / execute.
+- Only two imports are used here: pymysql (MySQL) and config.
+- Every query uses %s placeholders (parameterized queries),
+  which stops SQL injection.
+=============================================================
+"""
 import pymysql
 
 import config
 
 
 class Database:
+    """Handles all MySQL work for the app."""
+
     def __init__(self):
-        # Private connection - hidden from outside code
-        backend = os.environ.get("DATABASE_BACKEND", "").strip().lower()
-        if backend == "sqlite":
-            self.__sqlite = True
-            database_path = os.path.abspath(
-                os.environ.get(
-                    "SQLITE_DATABASE",
-                    getattr(config, "SQLITE_DATABASE", "jobmart.db"),
-                )
-            )
-            os.makedirs(os.path.dirname(database_path), exist_ok=True)
-            self.__connection = sqlite3.connect(database_path)
-            self.__connection.row_factory = sqlite3.Row
-        elif backend == "mysql":
-            self.__sqlite = False
-            self.__connection = self._connect_mysql()
-        elif not backend:
-            try:
-                self.__sqlite = False
-                self.__connection = self._connect_mysql()
-            except pymysql.MySQLError:
-                # Keep local development usable when MySQL is not configured.
-                self.__sqlite = True
-                database_path = os.path.abspath(
-                    os.environ.get(
-                        "SQLITE_DATABASE",
-                        getattr(config, "SQLITE_DATABASE", "jobmart.db"),
-                    )
-                )
-                os.makedirs(os.path.dirname(database_path), exist_ok=True)
-                self.__connection = sqlite3.connect(database_path)
-                self.__connection.row_factory = sqlite3.Row
-        else:
-            raise ValueError("DATABASE_BACKEND must be 'sqlite' or 'mysql'.")
+        """Nothing to open here: a connection is opened for each query."""
 
-    @property
-    def is_sqlite(self):
-        return self.__sqlite
-
-    def __prepare(self, query):
-        if self.__sqlite:
-            return query.replace("%s", "?")
-        return query
-
-    def __row(self, row):
-        if self.__sqlite and row is not None:
-            return dict(row)
-        return row
-
-    @staticmethod
-    def _connect_mysql():
+    def __get_connection(self):
+        """Open a new MySQL connection (private: only this class uses it)."""
         return pymysql.connect(
             host=config.MYSQL_HOST,
             user=config.MYSQL_USER,
             password=config.MYSQL_PASSWORD,
             database=config.MYSQL_DATABASE,
             cursorclass=pymysql.cursors.DictCursor,
-            connect_timeout=3,
+            charset="utf8mb4",
         )
 
     def fetch_one(self, query, params=None):
-        """Run a SELECT and return ONE row (or None)."""
-        cursor = self.__connection.cursor()
-        cursor.execute(self.__prepare(query), params or ())
+        """Run a query and return ONE result (or None)."""
+        connection = self.__get_connection()
+        cursor = connection.cursor()
+        cursor.execute(query, params)
         result = cursor.fetchone()
         cursor.close()
-        return self.__row(result)
+        connection.close()
+        return result
 
     def fetch_all(self, query, params=None):
-        """Run a SELECT and return ALL rows as a list."""
-        cursor = self.__connection.cursor()
-        cursor.execute(self.__prepare(query), params or ())
+        """Run a query and return ALL results as a list."""
+        connection = self.__get_connection()
+        cursor = connection.cursor()
+        cursor.execute(query, params)
         results = cursor.fetchall()
         cursor.close()
-        if self.__sqlite:
-            return [dict(row) for row in results]
+        connection.close()
         return results
 
     def execute(self, query, params=None):
-        """Run INSERT, UPDATE, or DELETE."""
-        cursor = self.__connection.cursor()
-        cursor.execute(self.__prepare(query), params or ())
-        self.__connection.commit()
-        rowcount = cursor.rowcount
+        """Run a query that changes data (INSERT, UPDATE, DELETE).
+        Returns the id of the inserted row (0 for UPDATE/DELETE)."""
+        connection = self.__get_connection()
+        cursor = connection.cursor()
+        cursor.execute(query, params)
+        connection.commit()
+        last_id = cursor.lastrowid
         cursor.close()
-        return rowcount
+        connection.close()
+        return last_id
 
     def close(self):
-        """Close the database connection."""
-        self.__connection.close()
+        """Kept so existing code can call db.close(). Each query already
+        closes its own connection, so there is nothing left to close."""
 
-    @classmethod
-    def create_tables(cls):
-        """Create the users table if it doesn't exist."""
-        db = cls()
-        try:
-            if db.__sqlite:
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS users (
-                        id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                        name          VARCHAR(100)  NOT NULL,
-                        email         VARCHAR(254)  NOT NULL UNIQUE,
-                        password      VARCHAR(255)  NOT NULL,
-                        role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
-                        company_name  VARCHAR(120)  NULL,
-                        is_verified   INTEGER       NOT NULL DEFAULT 1,
-                        created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    )
-                    """
-                )
-                user_columns = db.fetch_all("PRAGMA table_info(users)")
-                if not any(column["name"] == "is_verified" for column in user_columns):
-                    db.execute(
-                        "ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 1"
-                    )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS auth_codes (
-                        user_id     INTEGER NOT NULL,
-                        purpose     VARCHAR(32) NOT NULL,
-                        code_hash   VARCHAR(255) NOT NULL,
-                        sent_at     BIGINT NOT NULL,
-                        expires_at  BIGINT NOT NULL,
-                        attempts    INTEGER NOT NULL DEFAULT 0,
-                        PRIMARY KEY (user_id, purpose),
-                        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-                    )
-                    """
-                )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS company_profiles (
-                        user_id     INTEGER PRIMARY KEY,
-                        name        VARCHAR(100) NOT NULL,
-                        industry    VARCHAR(100) NOT NULL,
-                        size        VARCHAR(20) NOT NULL,
-                        location    VARCHAR(150) NOT NULL,
-                        website     VARCHAR(255) NOT NULL DEFAULT '',
-                        description TEXT NOT NULL,
-                        updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        FOREIGN KEY (user_id) REFERENCES users(id)
-                    )
-                    """
-                )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS candidate_profiles (
-                        user_id     INTEGER PRIMARY KEY,
-                        headline    VARCHAR(200) NOT NULL,
-                        education   TEXT NOT NULL,
-                        experience  TEXT NOT NULL,
-                        location    VARCHAR(150) NOT NULL,
-                        preferences VARCHAR(500) NOT NULL,
-                        updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        FOREIGN KEY (user_id) REFERENCES users(id)
-                    )
-                    """
-                )
-            else:
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS users (
-                        id            INT AUTO_INCREMENT PRIMARY KEY,
-                        name          VARCHAR(100)  NOT NULL,
-                        email         VARCHAR(254)  NOT NULL,
-                        password      VARCHAR(255)  NOT NULL,
-                        role          VARCHAR(20)   NOT NULL DEFAULT 'candidate',
-                        company_name  VARCHAR(120)  NULL,
-                        is_verified   TINYINT(1)    NOT NULL DEFAULT 1,
-                        created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        UNIQUE KEY ux_users_email (email)
-                    )
-                    """
-                )
-                user_columns = db.fetch_all("SHOW COLUMNS FROM users")
-                if not any(column["Field"] == "is_verified" for column in user_columns):
-                    db.execute(
-                        "ALTER TABLE users ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1"
-                    )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS auth_codes (
-                        user_id     INT NOT NULL,
-                        purpose     VARCHAR(32) NOT NULL,
-                        code_hash   VARCHAR(255) NOT NULL,
-                        sent_at     BIGINT NOT NULL,
-                        expires_at  BIGINT NOT NULL,
-                        attempts    INT NOT NULL DEFAULT 0,
-                        PRIMARY KEY (user_id, purpose),
-                        CONSTRAINT fk_auth_codes_user
-                            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-                    )
-                    """
-                )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS company_profiles (
-                        user_id     INT PRIMARY KEY,
-                        name        VARCHAR(100) NOT NULL,
-                        industry    VARCHAR(100) NOT NULL,
-                        size        VARCHAR(20) NOT NULL,
-                        location    VARCHAR(150) NOT NULL,
-                        website     VARCHAR(255) NOT NULL DEFAULT '',
-                        description TEXT NOT NULL,
-                        updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                        FOREIGN KEY (user_id) REFERENCES users(id)
-                    )
-                    """
-                )
-                db.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS candidate_profiles (
-                        user_id     INT PRIMARY KEY,
-                        headline    VARCHAR(200) NOT NULL,
-                        education   TEXT NOT NULL,
-                        experience  TEXT NOT NULL,
-                        location    VARCHAR(150) NOT NULL,
-                        preferences VARCHAR(500) NOT NULL,
-                        updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                            ON UPDATE CURRENT_TIMESTAMP,
-                        FOREIGN KEY (user_id) REFERENCES users(id)
-                    )
-                    """
-                )
-        finally:
-            db.close()
+    # ── Tables ──────────────────────────────────────────────
+
+    @staticmethod
+    def create_tables():
+        """Create all tables (if missing) and the first admin account.
+        Static method: called on the class, no object needed."""
+        db = Database()
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                email VARCHAR(150) NOT NULL UNIQUE,
+                password VARCHAR(255) NOT NULL,
+                role ENUM('candidate', 'employer', 'admin') NOT NULL DEFAULT 'candidate',
+                email_verified TINYINT(1) NOT NULL DEFAULT 0,
+                verify_token VARCHAR(64) NULL,
+                reset_token VARCHAR(64) NULL,
+                reset_expires DATETIME NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS candidate_profiles (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL UNIQUE,
+                headline VARCHAR(150) NULL,
+                phone VARCHAR(30) NULL,
+                location VARCHAR(100) NULL,
+                education VARCHAR(150) NULL,
+                experience_years INT NOT NULL DEFAULT 0,
+                bio TEXT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS candidate_skills (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                skill VARCHAR(60) NOT NULL,
+                level ENUM('Beginner', 'Intermediate', 'Advanced') NOT NULL DEFAULT 'Beginner',
+                UNIQUE KEY uq_user_skill (user_id, skill),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS company_profiles (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL UNIQUE,
+                company_name VARCHAR(150) NOT NULL,
+                industry VARCHAR(100) NULL,
+                company_size VARCHAR(30) NULL,
+                website VARCHAR(200) NULL,
+                location VARCHAR(100) NULL,
+                description TEXT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS jobs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                employer_id INT NOT NULL,
+                title VARCHAR(150) NOT NULL,
+                description TEXT NOT NULL,
+                location VARCHAR(100) NOT NULL,
+                job_type ENUM('Full-time', 'Part-time', 'Contract', 'Internship', 'Remote') NOT NULL,
+                experience_required INT NOT NULL DEFAULT 0,
+                education VARCHAR(100) NULL,
+                skills_required VARCHAR(255) NULL,
+                salary_range VARCHAR(60) NULL,
+                status ENUM('open', 'closed') NOT NULL DEFAULT 'open',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                FOREIGN KEY (employer_id) REFERENCES users(id) ON DELETE CASCADE,
+                INDEX idx_status_created (status, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        # First admin account (only if there is no admin yet).
+        # ADMIN_PASSWORD_HASH is the stored (hashed) form of "admin123".
+        ADMIN_PASSWORD_HASH = (
+            "pbkdf2:sha256:1000000$npNW7UoBxsfumRQt$"
+            "1217f163b5b0979b2186df3ea3919a488a1ddabb062498623771befa7084b3c4"
+        )
+        if not db.fetch_one("SELECT id FROM users WHERE role = 'admin' LIMIT 1"):
+            db.execute(
+                "INSERT INTO users (name, email, password, role, email_verified) "
+                "VALUES (%s, %s, %s, 'admin', 1)",
+                ("Admin", "admin@example.com", ADMIN_PASSWORD_HASH),
+            )
