@@ -1,54 +1,59 @@
-from app.models import candidate_profile as store
+"""Candidate Profile Controller """
+import re
+
+from flask import flash, redirect, render_template, request, session, url_for
+
+from app.controllers.base_controller import BaseController
+from app.models.candidate_profile import CandidateProfile
+from app.models.user import User
+
+PHONE_PATTERN = re.compile(r"^[0-9+()\- ]{6,30}$")
+FIELDS = ("name", "headline", "phone", "location", "education", "experience_years", "bio")
 
 
-FIELD_LIMITS = {
-    "headline": 200,
-    "education": 2000,
-    "experience": 2000,
-    "location": 150,
-    "preferences": 500,
-}
+class CandidateProfileController(BaseController):
+    def __init__(self):
+        self.user_model = User()
+        self.profile_model = CandidateProfile()
 
+    def profile(self):
+        user_id = session["user_id"]
+        user = self.user_model.find_by_id(user_id)
 
-def validate(data):
-    if not isinstance(data, dict):
-        return {}, {"form": "Invalid profile data."}
+        if request.method == "POST":
+            form = {key: value.strip() for key, value in zip(FIELDS, self.get_form_data(*FIELDS))}
 
-    cleaned = {}
-    errors = {}
-    for field, limit in FIELD_LIMITS.items():
-        value = data.get(field, "")
-        value = value.strip() if isinstance(value, str) else ""
-        if not value:
-            errors[field] = f"{field.title()} is required."
-        elif len(value) > limit:
-            errors[field] = f"{field.title()} must be at most {limit} characters."
-        cleaned[field] = value
+            error = self._check_profile(form)
+            if error:
+                flash(error, "danger")
+                return render_template("profile.html", form=form, email=user["email"])
 
-    return cleaned, errors
+            self.user_model.update_name(user_id, form["name"])
+            session["user_name"] = form["name"]
 
+            data = {key: form[key] or None for key in FIELDS if key != "name"}
+            data["experience_years"] = int(form["experience_years"] or 0)
+            self.profile_model.save_for_user(user_id, data)
 
-def calculate_completeness(profile):
-    profile = profile if isinstance(profile, dict) else {}
-    completed = sum(
-        bool(
-            profile.get(field, "").strip()
-            if isinstance(profile.get(field), str)
-            else profile.get(field)
-        )
-        for field in FIELD_LIMITS
-    )
-    return round(completed / len(FIELD_LIMITS) * 100)
+            flash("Profile saved successfully!", "success")
+            return redirect(url_for("candidate_profile.profile"))
 
+        saved = self.profile_model.find_by_user(user_id) or {}
+        form = {key: "" if saved.get(key) is None else saved[key] for key in FIELDS}
+        form["name"] = user["name"]
+        return render_template("profile.html", form=form, email=user["email"])
 
-def get_candidate_for_user(user_id):
-    return store.get_by_user(user_id)
-
-
-def save_candidate_for_user(user_id, data):
-    cleaned, errors = validate(data)
-    if errors:
-        return None, errors
-
-    store.save(user_id, cleaned)
-    return cleaned, {}
+    def _check_profile(self, form):
+        """Return an error message, or None if the form is fine."""
+        if not form["name"]:
+            return "Name is required."
+        limits = {"name": 100, "headline": 150, "location": 100, "education": 150, "bio": 2000}
+        for field, limit in limits.items():
+            if len(form[field]) > limit:
+                return f"{field.title()} must be {limit} characters or fewer."
+        if form["phone"] and not PHONE_PATTERN.match(form["phone"]):
+            return "Phone can only contain digits, spaces, + ( ) and -."
+        years = form["experience_years"] or "0"
+        if not years.isdecimal() or int(years) > 60:
+            return "Experience must be a whole number from 0 to 60."
+        return None
