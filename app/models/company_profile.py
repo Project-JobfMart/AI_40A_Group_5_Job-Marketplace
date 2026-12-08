@@ -1,32 +1,23 @@
-"""Database access for company profiles.  Connect these two functions to your database.
-
-Run this once in MySQL to create the table (change `users(id)` if your
-users table or its primary key is named differently):
-
-    CREATE TABLE company_profiles (
-        user_id     INT PRIMARY KEY,
-        name        VARCHAR(100) NOT NULL,
-        industry    VARCHAR(100) NOT NULL,
-        size        VARCHAR(20)  NOT NULL,
-        location    VARCHAR(150) NOT NULL,
-        website     VARCHAR(255) NOT NULL DEFAULT '',
-        description TEXT         NOT NULL,
-        updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(id)
-    );
-"""
-
 from app.models.base_model import BaseModel
 
 
 class CompanyProfile(BaseModel):
     table_name = "company_profiles"
+    SIZES = ("1-10", "11-50", "51-200", "201-500", "500+")
 
     @classmethod
     def find_by_user(cls, user_id):
         return cls._fetch_one(
             """
-            SELECT name, industry, size, location, website, description
+            SELECT user_id,
+                   company_name,
+                   company_name AS name,
+                   industry,
+                   company_size,
+                   company_size AS size,
+                   website,
+                   location,
+                   description
             FROM company_profiles
             WHERE user_id = %s
             """,
@@ -35,40 +26,36 @@ class CompanyProfile(BaseModel):
 
     @classmethod
     def upsert(cls, user_id, data):
+        company_name = (data.get("name") or data.get("company_name") or "").strip()
+        company_size = (data.get("size") or data.get("company_size") or "").strip() or None
         cls._execute(
             """
             INSERT INTO company_profiles
-                (user_id, name, industry, size, location, website, description)
+                (user_id, company_name, industry, company_size, website, location, description)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
-                name = VALUES(name),
+                company_name = VALUES(company_name),
                 industry = VALUES(industry),
-                size = VALUES(size),
-                location = VALUES(location),
+                company_size = VALUES(company_size),
                 website = VALUES(website),
+                location = VALUES(location),
                 description = VALUES(description)
             """,
             (
                 user_id,
-                data["name"],
-                data["industry"],
-                data["size"],
-                data["location"],
-                data["website"],
-                data["description"],
+                company_name,
+                (data.get("industry") or "").strip() or None,
+                company_size,
+                (data.get("website") or "").strip() or None,
+                (data.get("location") or "").strip() or None,
+                (data.get("description") or "").strip() or None,
             ),
         )
 
 
 def get_by_user(user_id):
-    """Return a dict with name, industry, size, location, website and
-    description for this employer, or None if they have no profile yet."""
     return CompanyProfile.find_by_user(user_id)
 
 
 def save(user_id, data):
-    """Create the row, or update it if the employer already has one
-    (INSERT ... ON DUPLICATE KEY UPDATE), then commit.
-    `data` has name, industry, size, location, website and description.
-    Always use %s placeholders, never build the SQL with string formatting."""
     CompanyProfile.upsert(user_id, data)
