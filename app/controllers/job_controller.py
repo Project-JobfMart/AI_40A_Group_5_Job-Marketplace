@@ -31,7 +31,7 @@ class JobController(BaseController):
 
         jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
         pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
-        if page > pages:  # someone typed a page number that is too big
+        if page > pages:
             page = pages
             jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
 
@@ -42,10 +42,10 @@ class JobController(BaseController):
 
     def job_detail(self, job_id):
         job = self.job_model.find_detail(job_id)
-        # Closed jobs are visible only to the employer who posted them
         if not job or (job["status"] != "open" and job["employer_id"] != self.get_current_user_id()):
             abort(404)
-        return render_template("job_detail.html", job=job)
+        company = self.company_model.find_by_user(job["employer_id"])
+        return render_template("job_detail.html", job=job, company=company)
 
     # ── Post a Job (User Story #10) ─────────────────────────
 

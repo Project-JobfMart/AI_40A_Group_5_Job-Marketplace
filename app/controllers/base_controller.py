@@ -1,20 +1,14 @@
 """
-=============================================================
-OOP Concept: INHERITANCE (Base Controller)
-=============================================================
-- BaseController holds helpers that EVERY controller needs.
-- AuthController, CandidateController, ... INHERIT them
-  for free instead of rewriting them.
-=============================================================
+Base Controller - parent class for all controllers (Inheritance & Encapsulation).
 """
 from flask import flash, redirect, request, session, url_for
 
-import config
-
 
 class BaseController:
+    """Shared helper methods inherited by all feature controllers."""
+
     def get_form_data(self, *fields):
-        """Return the stripped form values for the given field names (as a tuple)."""
+        """Read and strip multiple form inputs in a single call."""
         return tuple(request.form.get(field, "").strip() for field in fields)
 
     def is_logged_in(self):
@@ -29,9 +23,3 @@ class BaseController:
     def flash_and_redirect(self, message, category, endpoint, **values):
         flash(message, category)
         return redirect(url_for(endpoint, **values))
-
-    def build_link(self, endpoint, **values):
-        """Full link for emails. Uses config.BASE_URL when it is set."""
-        if config.BASE_URL:
-            return config.BASE_URL.rstrip("/") + url_for(endpoint, **values)
-        return url_for(endpoint, _external=True, **values)

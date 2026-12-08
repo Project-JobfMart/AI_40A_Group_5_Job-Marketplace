@@ -1,3 +1,5 @@
-from app.routes.company_profile import CompanyProfileRoutes, company_profile_bp
+from app.routes.company_routes import CompanyRoutes
 
-__all__ = ["company_profile_bp", "CompanyProfileRoutes"]
+CompanyProfileRoutes = CompanyRoutes
+
+__all__ = ["CompanyRoutes", "CompanyProfileRoutes"]

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Your JobMart account{% endblock %}
+
+{% block content %}
+<section class="account-home">
+    <h1>Welcome, {{ user_name }}!</h1>
+    <p>You are signed in as a {{ role.replace("_", " ") }}.</p>
+
+    {% if role == "job_seeker" %}
+        <a class="account-link" href="{{ url_for('job.browse_jobs') }}">Browse jobs</a>
+        <a class="account-link" href="{{ url_for('candidate.profile') }}">View your profile</a>
+    {% elif role == "employer" %}
+        <a class="account-link" href="{{ url_for('job.create_job') }}">Post a job</a>
+        <a class="account-link" href="{{ url_for('company.company') }}">Company profile</a>
+        <a class="account-link" href="{{ url_for('job.my_jobs') }}">Manage jobs</a>
+    {% else %}
+        <p>Your administrator account is signed in.</p>
+    {% endif %}
+</section>
+<style>
+    .account-home{max-width:680px;margin:48px auto;padding:32px;background:#fff;border:1px solid #d9e1ec;border-radius:16px}
+    .account-home h1{color:#0f2a4a}
+    .account-link{display:inline-block;margin:12px 12px 0 0;padding:11px 16px;border-radius:8px;background:#16345a;color:#fff;text-decoration:none}
+    .account-link:hover{background:#0f2a4a}
+</style>
+{% endblock %}
