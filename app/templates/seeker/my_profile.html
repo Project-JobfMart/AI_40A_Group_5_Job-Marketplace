@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='seeker/seeker.css') }}">
+<div class="sp" id="sp" data-api="{{ url_for('seeker.api_profile') }}" data-cv="{{ url_for('seeker.api_cv') }}" data-download="{{ url_for('seeker.download_cv') }}">
+  <header class="sp-top">
+    <div><h1>Job Seeker Profile</h1><p>Keep your skills, experience, and CV updated for accurate job matching.</p></div>
+    <div class="sp-actions">
+      <button type="button" id="editBtn" class="btn outline">Edit Profile</button>
+      <button type="button" id="saveBtn" class="btn primary" disabled>Save Changes</button>
+    </div>
+  </header>
+
+  <section class="card head">
+    <div class="avatar" id="avatar"></div>
+    <div class="head-main">
+      <h2>{{ profile.name }}</h2>
+      <label class="field">Headline *<input data-path="headline" maxlength="100" placeholder="e.g. Python &amp; Flask Backend Developer"><span class="err" data-err="headline"></span></label>
+      <div class="grid4">
+        <label class="field">Phone<input data-path="phone" placeholder="+977 98XXXXXXXX"><span class="err" data-err="phone"></span></label>
+        <label class="field">Province *<select data-path="province"></select><span class="err" data-err="province"></span></label>
+        <label class="field">City / District *<input data-path="city"><span class="err" data-err="city"></span></label>
+        <label class="field">Specific location<input data-path="location" placeholder="e.g. Baneshwor"></label>
+      </div>
+      <small>{{ profile.email }}</small>
+    </div>
+    <div class="complete"><span>Profile Completeness <b id="pct">0%</b></span><div class="bar"><i id="pctBar"></i></div></div>
+  </section>
+
+  <div class="cols">
+    <div>
+      <section class="card"><div class="card-h"><h3>Work Experience</h3><button type="button" class="link" data-add="experience">+ Add Role</button></div><div id="experience"></div></section>
+      <section class="card"><div class="card-h"><h3>Education</h3><button type="button" class="link" data-add="education">+ Add Degree</button></div><div id="education"></div></section>
+      <section class="card"><div class="card-h"><h3>Job Preferences</h3></div>
+        <div class="grid2">
+          <label class="field">Preferred Locations<input data-path="prefs.locations" placeholder="Kathmandu, Lalitpur, Remote"></label>
+          <label class="field">Job Type<select data-path="prefs.job_type"></select><span class="err" data-err="prefs.job_type"></span></label>
+          <label class="field">Expected Salary Min (NPR/mo)<input type="number" min="0" data-path="prefs.salary_min"><span class="err" data-err="prefs.salary_min"></span></label>
+          <label class="field">Expected Salary Max (NPR/mo)<input type="number" min="0" data-path="prefs.salary_max"><span class="err" data-err="prefs.salary_max"></span></label>
+          <label class="field">Availability<select data-path="prefs.availability"></select><span class="err" data-err="prefs.availability"></span></label>
+        </div>
+      </section>
+    </div>
+    <div>
+      <section class="card"><div class="card-h"><h3>Skills &amp; Proficiency</h3><button type="button" class="link" data-add="skills">+ Add Skill</button></div><div id="skills"></div></section>
+      <section class="card"><div class="card-h"><h3>CV / Resume</h3></div>
+        <div id="cvFile"></div>
+        <label class="drop"><input type="file" id="cvInput" class="sr" accept=".pdf,.docx"><b>Upload New CV (PDF or DOCX)</b><small>Max file size: 5 MB</small></label>
+        <span class="err" data-err="cv"></span>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script id="profile-data" type="application/json">{{ profile|tojson }}</script>
+<script src="{{ url_for('static', filename='seeker/seeker.js') }}"></script>
+{% endblock %}
