@@ -1,8 +1,10 @@
 
 import hmac
 import os
+import sys
 
 from flask import Flask, abort, render_template, request, session
+import pymysql
 
 from app.auth import current_role, get_role_menu
 import config
@@ -24,9 +26,19 @@ def create_app():
             "role_menu": get_role_menu(role),
         }
 
-    # Initialize database
+    # Initialize database without preventing the web server from starting.
+    app.config["DATABASE_READY"] = False
     with app.app_context():
-        Database.create_tables()
+        try:
+            Database.create_tables()
+            app.config["DATABASE_READY"] = True
+        except pymysql.MySQLError as exc:
+            print(
+                "WARNING: MySQL is unavailable. Set MYSQL_HOST, MYSQL_USER, "
+                "MYSQL_PASSWORD, and MYSQL_DATABASE. "
+                f"Database error: {exc}",
+                file=sys.stderr,
+            )
 
     # CSRF protection
     @app.before_request

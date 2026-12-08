@@ -58,7 +58,7 @@ class AuthController(BaseController):
                     return redirect(url_for("dashboard.root"))
 
         return render_template(
-            "auth/login.html",
+            "login.html",
             error=error,
             email=email,
             selected_role=selected_role,
@@ -145,7 +145,7 @@ class AuthController(BaseController):
                         "info",
                     )
                     return render_template(
-                        "auth/reset_password.html", email=email, errors={}
+                        "reset_password.html", email=email, errors={}
                     )
             elif action == "reset":
                 code = request.form.get("code", "").strip()
@@ -176,6 +176,6 @@ class AuthController(BaseController):
                 status = 400
 
         return (
-            render_template("auth/reset_password.html", email=email, errors=errors),
+            render_template("reset_password.html", email=email, errors=errors),
             status,
         )

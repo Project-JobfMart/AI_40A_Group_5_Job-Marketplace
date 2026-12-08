@@ -7,6 +7,11 @@ from app.controllers.auth_controller import AuthController
 auth_bp = Blueprint("auth", __name__)
 
 
+@auth_bp.route("/")
+def home():
+    return AuthController().home()
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     return AuthController().login()
