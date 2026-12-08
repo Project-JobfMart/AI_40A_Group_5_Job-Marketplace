@@ -1,7 +1,7 @@
 
-from flask import Blueprint
+from flask import Blueprint, render_template, session
 
-from app.auth import login_required
+from app.auth import current_role, login_required
 from app.controllers.auth_controller import AuthController
 
 auth_bp = Blueprint("auth", __name__)
@@ -31,3 +31,13 @@ def change_password():
 @auth_bp.route("/reset-password", methods=["GET", "POST"])
 def reset_password():
     return AuthController().reset_password()
+
+
+@auth_bp.route("/dashboard")
+@login_required
+def dashboard():
+    return render_template(
+        "account_dashboard.html",
+        role=current_role(),
+        user_name=session.get("user_name", "there"),
+    )
