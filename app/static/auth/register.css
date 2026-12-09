@@ -1,0 +1,342 @@
+:root {
+  --blue: #155eef;
+  --blue-dark: #0f4bc4;
+  --blue-light: #eaf1fe;
+  --navy: #0b1f3a;
+  --gray: #4b5a70;
+  --border: #dfe5ee;
+  --bg: #f5f8fe;
+  --red: #d92d20;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  font-family: "Inter", sans-serif;
+  background: var(--bg);
+  color: var(--navy);
+  min-height: 100vh;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* ---------- Header ---------- */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 38px 18px 4px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--navy);
+  font: 700 20px "Poppins", sans-serif;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #fff;
+}
+
+.back-link {
+  color: var(--gray);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------- Layout ---------- */
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 92px 16px 80px;
+}
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  max-width: 500px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 7px 12px;
+  white-space: nowrap;
+  border-radius: 8px;
+  color: var(--gray);
+  font: 600 12.5px "Inter", sans-serif;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: var(--blue);
+  color: #fff;
+}
+
+/* ---------- Card ---------- */
+.card {
+  width: 100%;
+  max-width: 505px;
+  margin-top: 20px;
+  padding: 32px 31px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(11, 31, 58, 0.04);
+}
+
+h1 {
+  font: 700 24px "Poppins", sans-serif;
+  text-align: center;
+}
+
+.subtitle {
+  margin: 6px 0 24px;
+  color: var(--gray);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ---------- Role selector ---------- */
+.roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+  border: none;
+}
+
+.roles legend {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role {
+  position: relative;
+  cursor: pointer;
+}
+
+.role input {
+  position: absolute;
+  opacity: 0;
+}
+
+.role span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.role input:checked + span {
+  background: var(--blue-light);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.role input:focus-visible + span {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Form fields ---------- */
+.field {
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field > input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: 400 14px "Inter", sans-serif;
+  color: var(--navy);
+  outline: none;
+}
+
+.field > input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-light);
+}
+
+.field.invalid > input {
+  border-color: var(--red);
+}
+
+.error {
+  display: block;
+  margin-top: 4px;
+  color: var(--red);
+  font-size: 12px;
+}
+
+.error:empty,
+.message:empty {
+  display: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* ---------- Terms checkbox ---------- */
+.terms label {
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gray);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.terms input {
+  appearance: none;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #b9c3d3;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.terms input:checked {
+  border: 5px solid var(--blue);
+}
+
+.terms input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Button and messages ---------- */
+.btn {
+  width: 100%;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #fff;
+  font: 600 14px "Inter", sans-serif;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--blue-dark);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.message {
+  margin-top: 12px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.footer-text {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--gray);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.footer-text a {
+  margin-left: 5px;
+  font-weight: 600;
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 540px) {
+  .tabs {
+    flex-wrap: wrap;
+  }
+
+  .topbar {
+    padding: 16px;
+  }
+
+  main {
+    padding-top: 24px;
+  }
+
+  .card {
+    padding: 24px 18px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .tab {
+    flex: 1 1 45%;
+  }
+}
