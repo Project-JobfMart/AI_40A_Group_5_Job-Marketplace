@@ -27,6 +27,12 @@
         <div class="alert {{ category }}" role="alert">{{ message }}</div>
       {% endfor %}
     {% endwith %}
+    {% if error %}
+      <div class="alert error" role="alert">{{ error }}</div>
+      {% if verification_required %}
+        <p class="err"><a href="{{ url_for('auth.resend_verification') }}">Resend verification link</a></p>
+      {% endif %}
+    {% endif %}
 
     <form id="loginForm" method="POST" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

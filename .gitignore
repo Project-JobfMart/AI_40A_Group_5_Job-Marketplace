@@ -48,3 +48,9 @@ Android Studio will place build artifacts here
 
 Widget Preview related
 .widget_preview/
+
+venv/
+__pycache__/
+.pytest_cache/
+.env
+.DS_Store

@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verify Email | JobMart</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='auth/verification.css') }}">
+</head>
+
+<body>
+
+<div class="signup-container">
+
+    <div class="signup-card" style="text-align:center;">
+
+        <div class="logo">
+            <span>J</span>
+            JobMart
+        </div>
+
+        <div style="font-size:55px;">📩</div>
+
+        <h1>Check Your Email</h1>
+
+        <p class="subtitle">
+            We have created your JobMart account.
+            Please verify your email address to activate it.
+        </p>
+
+        <p>
+            Verification email:
+            <strong>{{ email }}</strong>
+        </p>
+
+        <p class="subtitle" style="margin-top:20px;">
+            {% if smtp_configured %}
+                Check your inbox and spam folder. The verification link is also printed in the server terminal.
+            {% else %}
+                SMTP is not configured, so copy the verification link from the terminal running the app.
+            {% endif %}
+        </p>
+
+        <a class="primary-btn"
+           style="display:block;text-decoration:none;"
+           href="{{ url_for('auth.resend_verification') }}">
+            Resend Verification Link
+        </a>
+
+        <p class="login-link">
+            Already verified?
+            <a href="{{ url_for('auth.login') }}">Login</a>
+        </p>
+
+    </div>
+
+</div>
+
+</body>
+</html>

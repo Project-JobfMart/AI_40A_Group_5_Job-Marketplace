@@ -1,0 +1,59 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Email Verification | JobMart</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='auth/verification.css') }}">
+</head>
+
+<body>
+
+<div class="signup-container">
+
+    <div class="signup-card" style="text-align:center;">
+
+        <div class="logo">
+            <span>J</span>
+            JobMart
+        </div>
+
+        {% if success %}
+
+            <div style="font-size:55px;">✅</div>
+
+            <h1>Email Verified!</h1>
+
+            <p class="subtitle">{{ message }}</p>
+
+            <a class="primary-btn"
+               style="display:block;text-decoration:none;"
+               href="{{ url_for('auth.login') }}">
+                Continue to Login
+            </a>
+
+        {% else %}
+
+            <div style="font-size:55px;">⚠️</div>
+
+            <h1>Verification Failed</h1>
+
+            <p class="subtitle">{{ message }}</p>
+
+            <a class="primary-btn"
+               style="display:block;text-decoration:none;"
+               href="{{ url_for('auth.resend_verification') }}">
+                Resend Verification Link
+            </a>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+</body>
+</html>
