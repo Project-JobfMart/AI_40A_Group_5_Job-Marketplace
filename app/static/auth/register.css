@@ -89,36 +89,6 @@ main {
   padding: 92px 16px 80px;
 }
 
-/* ---------- Tabs ---------- */
-.tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 4px;
-  width: 100%;
-  max-width: 500px;
-  padding: 4px;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.tab {
-  border: none;
-  background: transparent;
-  padding: 7px 12px;
-  white-space: nowrap;
-  border-radius: 8px;
-  color: var(--gray);
-  font: 600 12.5px "Inter", sans-serif;
-  cursor: pointer;
-}
-
-.tab.active {
-  background: var(--blue);
-  color: #fff;
-}
-
 /* ---------- Card ---------- */
 .card {
   width: 100%;
@@ -315,10 +285,6 @@ h1 {
 
 /* ---------- Mobile ---------- */
 @media (max-width: 540px) {
-  .tabs {
-    flex-wrap: wrap;
-  }
-
   .topbar {
     padding: 16px;
   }
@@ -336,7 +302,4 @@ h1 {
     gap: 0;
   }
 
-  .tab {
-    flex: 1 1 45%;
-  }
 }
