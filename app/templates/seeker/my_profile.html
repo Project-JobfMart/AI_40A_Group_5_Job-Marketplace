@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='seeker/seeker.css') }}">
-<div class="sp" id="sp" data-api="{{ url_for('seeker.api_profile') }}" data-cv="{{ url_for('seeker.api_cv') }}" data-download="{{ url_for('seeker.download_cv') }}">
+<div class="sp" id="sp" data-api="{{ url_for('candidate.profile') }}" data-cv="{{ url_for('candidate.profile') }}" data-download="{{ url_for('candidate.profile') }}">
   <header class="sp-top">
     <div><h1>Job Seeker Profile</h1><p>Keep your skills, experience, and CV updated for accurate job matching.</p></div>
     <div class="sp-actions">

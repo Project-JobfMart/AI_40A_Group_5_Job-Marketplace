@@ -13,7 +13,12 @@ from app.database import Database
 
 def create_app(init_db=True):
     """Application Factory - creates and configures the Flask app."""
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/static",
+    )
     app.secret_key = config.SECRET_KEY
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"

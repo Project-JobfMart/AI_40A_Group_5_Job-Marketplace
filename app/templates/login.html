@@ -12,8 +12,8 @@
 <body>
 
 <header class="top">
-  <a class="logo" href="/"><img class="logo-image" src="{{ url_for('static', filename='auth/jobmart-logo.png') }}" alt="JobMart Nepal"></a>
-  <a class="back" href="/">Back to Home</a>
+  <a class="logo" href="{{ url_for('auth.home') }}"><img class="logo-image" src="{{ url_for('static', filename='auth/jobmart-logo.png') }}" alt="JobMart Nepal"></a>
+  <a class="back" href="{{ url_for('auth.home') }}">Back to Home</a>
 </header>
 
 <main class="center">

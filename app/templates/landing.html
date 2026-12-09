@@ -13,7 +13,7 @@
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="logo" href="/" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a>
+    <a class="logo" href="{{ url_for('auth.home') }}" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a>
     <nav class="links">
       <a class="active" href="#top">Home</a>
       <a href="#jobs">Find Jobs</a>
@@ -24,7 +24,7 @@
     <div class="nav-btns">
       <a class="btn btn-light" href="{{ url_for('auth.login') }}">Login</a>
       <!-- Change "/register" if your signup route has a different URL -->
-      <a class="btn btn-blue" href="/register">Sign Up</a>
+      <a class="btn btn-blue" href="{{ url_for('auth.register') }}">Sign Up</a>
     </div>
   </div>
 </header>
@@ -46,8 +46,7 @@
       <div class="popular"><b>Popular:</b> <span id="chips"></span></div>
     </div>
     <div class="hero-art">
-      <!-- Put your illustration at app/static/landing/hero.png -->
-      <img src="{{ url_for('static', filename='landing/hero.png') }}" alt="Team discussing hiring on a dashboard" onerror="this.style.display='none'">
+      <img src="{{ url_for('static', filename='landing/jobmart.png') }}" alt="Team discussing hiring on a dashboard" onerror="this.style.display='none'">
     </div>
   </section>
 
@@ -118,7 +117,7 @@
     <div class="cta">
       <div><h3>Ready to take the next step in your career?</h3><p>Create a free JobMart account to get personalized job matches or post your open roles.</p></div>
       <div class="cta-btns">
-        <a class="btn btn-blue" href="/register">Find Jobs Now</a>
+        <a class="btn btn-blue" href="{{ url_for('auth.register') }}">Find Jobs Now</a>
         <a class="btn btn-light" href="{{ url_for('auth.login') }}">Post a Job</a>
       </div>
     </div>
@@ -127,9 +126,9 @@
 
 <footer class="foot">
   <div class="wrap foot-grid">
-    <div><a class="logo" href="/" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a><p>Nepal's smart job-finding and AI recruitment platform.</p></div>
-    <div><h4>For Job Seekers</h4><a href="#jobs">Browse Jobs</a><a href="#">Seeker Dashboard</a><a href="#">AI Compatibility</a></div>
-    <div><h4>For Employers</h4><a href="#">Employer Dashboard</a><a href="#">Post a Job</a><a href="#">Rank Applicants</a></div>
+    <div><a class="logo" href="{{ url_for('auth.home') }}" aria-label="JobMart home"><img class="brand-logo" src="{{ url_for('static', filename='landing/brand-logo.png') }}" alt="JobMart Nepal"></a><p>Nepal's smart job-finding and AI recruitment platform.</p></div>
+    <div><h4>For Job Seekers</h4><a href="{{ url_for('job.browse_jobs') }}">Browse Jobs</a><a href="{{ url_for('auth.dashboard') }}">Seeker Dashboard</a><a href="{{ url_for('candidate.skills') }}">AI Compatibility</a></div>
+    <div><h4>For Employers</h4><a href="{{ url_for('auth.dashboard') }}">Employer Dashboard</a><a href="{{ url_for('job.create_job') }}">Post a Job</a><a href="{{ url_for('job.my_jobs') }}">Rank Applicants</a></div>
     <div><h4>Contact &amp; Nepal Hubs</h4><p>Kathmandu &bull; Lalitpur &bull; Pokhara</p><p>support@jobmart.com.np</p></div>
   </div>
   <div class="wrap foot-bot">
