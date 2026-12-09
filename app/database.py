@@ -1,15 +1,4 @@
-"""
-=============================================================
-OOP Concept: ENCAPSULATION (Database class)
-=============================================================
-- This is the ONLY class that talks to MySQL.
-- The connection is private (__get_connection): outside code
-  must use fetch_one / fetch_all / execute.
-- Only two imports are used here: pymysql (MySQL) and config.
-- Every query uses %s placeholders (parameterized queries),
-  which stops SQL injection.
-=============================================================
-"""
+"""MySQL database access for the JobMart application."""
 import pymysql
 
 import config
@@ -63,6 +52,31 @@ class Database:
         cursor.close()
         connection.close()
         return last_id
+
+    def create_user(self, name, email, password_hash, role, company_name=None):
+        """Create a user and, for employers, the matching company profile atomically."""
+        connection = self.__get_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO users (name, email, password, role, email_verified) "
+                    "VALUES (%s, %s, %s, %s, 1)",
+                    (name, email, password_hash, role),
+                )
+                user_id = cursor.lastrowid
+                if role == "employer":
+                    cursor.execute(
+                        "INSERT INTO company_profiles (user_id, company_name) "
+                        "VALUES (%s, %s)",
+                        (user_id, company_name),
+                    )
+            connection.commit()
+            return user_id
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def close(self):
         """Kept so existing code can call db.close(). Each query already

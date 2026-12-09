@@ -1,7 +1,26 @@
-
 from functools import wraps
 
-from flask import flash, redirect, session, url_for
+from flask import flash, redirect, request, session, url_for
+
+VALID_ROLES = {"job_seeker", "employer", "administrator"}
+ROLES = ("candidate", "employer", "admin")
+ROLE_ALIASES = {
+    "job seeker": "job_seeker",
+    "job_seeker": "job_seeker",
+    "candidate": "job_seeker",
+    "employer": "employer",
+    "administrator": "administrator",
+    "admin": "administrator",
+}
+
+
+def normalize_role(role):
+    if not isinstance(role, str):
+        return None
+
+    normalized = role.strip().lower().replace("-", "_").replace(" ", "_")
+    normalized = ROLE_ALIASES.get(normalized, normalized)
+    return normalized if normalized in VALID_ROLES else None
 
 
 def login_required(view):
@@ -10,31 +29,39 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
+            if request.path.startswith("/api/"):
+                return {"error": "Unauthorized"}, 401
             flash("Please log in to continue.", "warning")
             return redirect(url_for("auth.login"))
-
         return view(*args, **kwargs)
 
     return wrapped
 
 
 def current_role():
-    """Get the logged-in user's role from the session."""
-    return session.get("role")
+    """Get the logged-in user's normalized role from the session."""
+    return normalize_role(session.get("role"))
 
 
-def role_required(required_role):
-    """Allow access only to users with the required role."""
+def role_required(*required_roles):
+    """Allow access only to users with one of the required roles."""
+    allowed_roles = {
+        role for role in (normalize_role(r) for r in required_roles)
+        if role is not None
+    }
 
     def decorator(view):
-
         @wraps(view)
         def wrapped(*args, **kwargs):
             if "user_id" not in session:
+                if request.path.startswith("/api/"):
+                    return {"error": "Unauthorized"}, 401
                 flash("Please log in to continue.", "warning")
                 return redirect(url_for("auth.login"))
 
-            if current_role() != required_role:
+            if current_role() not in allowed_roles:
+                if request.path.startswith("/api/"):
+                    return {"error": "Forbidden"}, 403
                 return "Access Forbidden", 403
 
             return view(*args, **kwargs)
@@ -42,3 +69,8 @@ def role_required(required_role):
         return wrapped
 
     return decorator
+
+
+candidate_required = role_required("candidate")
+employer_required = role_required("employer")
+admin_required = role_required("admin")
