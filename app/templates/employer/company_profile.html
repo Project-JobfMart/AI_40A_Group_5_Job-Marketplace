@@ -53,8 +53,14 @@
 
     <main class="content">
       <header class="page-header">
-        <h1>Company Profile</h1>
-        <p>Manage how your organisation appears to job seekers.</p>
+        <div>
+          <h1>Company Profile</h1>
+          <p>Manage your employer brand and share your company with job seekers.</p>
+        </div>
+        <nav class="page-actions" aria-label="Company actions">
+          <a class="page-action active" href="{{ url_for('company.company') }}" aria-current="page">Company Profile</a>
+          <a class="page-action" href="{{ url_for('job.create_job') }}">Post a Job</a>
+        </nav>
       </header>
 
       <section class="card">
