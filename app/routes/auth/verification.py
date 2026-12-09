@@ -36,7 +36,7 @@ def page():
             flash("Your email has been verified. You can now log in.", "success")
             return redirect(url_for("auth.login"))
 
-    return render_template("verification.html", email=email, error=error), status
+    return render_template("auth/verification.html", email=email, error=error), status
 
 
 @verification_bp.route("/verify/resend", methods=["GET", "POST"])
@@ -55,4 +55,4 @@ def resend():
             return redirect(url_for("verification.page"))
         return redirect(url_for("auth.login"))
 
-    return render_template("resend_verification.html")
+    return render_template("auth/resend_verification.html")

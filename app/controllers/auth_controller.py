@@ -65,7 +65,7 @@ class AuthController(BaseController):
                 errors["email"] = "An account with this email already exists."
 
             if errors:
-                return render_template("register.html", form=form, errors=errors)
+                return render_template("auth/register.html", form=form, errors=errors)
 
             user_id = User.create(
                 name=form["name"],
@@ -88,7 +88,7 @@ class AuthController(BaseController):
                 "auth.login",
             )
 
-        return render_template("register.html", form={"role": "candidate"}, errors={})
+        return render_template("auth/register.html", form={"role": "candidate"}, errors={})
 
     def verify_email(self, token):
         if User.verify_by_token(token):
@@ -119,7 +119,7 @@ class AuthController(BaseController):
                 "success",
                 "auth.login",
             )
-        return render_template("resend_verification.html")
+        return render_template("auth/resend_verification.html")
 
     # ── Login (#3) & Logout ─────────────────────────────────
 
@@ -167,7 +167,7 @@ class AuthController(BaseController):
                 "auth.dashboard",
             )
 
-        return render_template("login.html", email="", selected_role="", error="")
+        return render_template("auth/login.html", email="", selected_role="", error="")
 
     def logout(self):
         session.clear()
@@ -198,7 +198,7 @@ class AuthController(BaseController):
                 "success",
                 "auth.login",
             )
-        return render_template("forget_password.html", email="")
+        return render_template("auth/forgot_password.html", email="")
 
     def reset_password(self, token):
         user = User.find_by_reset_token(token)
@@ -215,10 +215,10 @@ class AuthController(BaseController):
             failed = password_failures(password, user["email"])
             if failed:
                 flash(password_error_message(failed), "danger")
-                return render_template("reset_password.html", token=token)
+                return render_template("auth/reset_password.html", token=token)
             if password != confirm:
                 flash("Passwords don't match.", "danger")
-                return render_template("reset_password.html", token=token)
+                return render_template("auth/reset_password.html", token=token)
 
             User.update_password(user["id"], password)
             User.clear_reset_token(user["id"])
@@ -228,7 +228,7 @@ class AuthController(BaseController):
                 "auth.login",
             )
 
-        return render_template("reset_password.html", token=token)
+        return render_template("auth/reset_password.html", token=token)
 
     def change_password(self):
         if request.method == "POST":
@@ -247,7 +247,7 @@ class AuthController(BaseController):
             if errors:
                 for message in errors.values():
                     flash(message, "danger")
-                return render_template("change_password.html")
+                return render_template("auth/change_password.html")
 
             User.update_password(user["id"], new_password)
             return self.flash_and_redirect(
@@ -256,7 +256,7 @@ class AuthController(BaseController):
                 "auth.dashboard",
             )
 
-        return render_template("change_password.html")
+        return render_template("auth/change_password.html")
 
     # ── Dashboard ───────────────────────────────────────────
 
