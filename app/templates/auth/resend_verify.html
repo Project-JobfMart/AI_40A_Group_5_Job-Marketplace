@@ -1,0 +1,68 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Resend Verification | JobMart</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='auth/verification.css') }}">
+</head>
+
+<body>
+
+<div class="signup-container">
+
+    <div class="signup-card">
+
+        <div class="logo">
+            <span>J</span>
+            JobMart
+        </div>
+
+        <h1>Resend Verification Link</h1>
+
+        <p class="subtitle">
+            Enter your registered email address to request another link.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <form id="resendForm" method="POST" action="{{ url_for('auth.resend_verification') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <label for="email">Email Address</label>
+
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="you@example.com"
+                required
+            >
+
+            <button class="primary-btn" type="submit">
+                Resend Link
+            </button>
+
+        </form>
+
+        <div class="login-link">
+            <a href="{{ url_for('auth.login') }}">Back to Login</a>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="{{ url_for('static', filename='auth/verification.js') }}" defer></script>
+</body>
+</html>

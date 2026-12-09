@@ -1,0 +1,193 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f6fc;
+    color: #142b45;
+}
+
+.signup-container {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px 15px;
+}
+
+.signup-card {
+    width: 100%;
+    max-width: 550px;
+    background: white;
+    padding: 38px 34px;
+    border-radius: 14px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.07);
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 22px;
+    font-weight: bold;
+    margin-bottom: 25px;
+}
+
+.logo span {
+    background: #2563eb;
+    color: white;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+}
+
+h1 {
+    font-size: 25px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #64748b;
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+form label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 17px 0 8px;
+}
+
+form input:not([type="radio"]):not([type="checkbox"]) {
+    width: 100%;
+    height: 47px;
+    padding: 12px 14px;
+    border: 1px solid #dce2ea;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+}
+
+form input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+}
+
+.role-selection {
+    display: flex;
+    gap: 12px;
+}
+
+.role-option {
+    flex: 1;
+    border: 1px solid #dce2ea;
+    border-radius: 8px;
+    padding: 13px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.role-option input {
+    margin-right: 7px;
+}
+
+.password-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.terms {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
+    font-weight: normal !important;
+}
+
+.terms input {
+    accent-color: #2563eb;
+}
+
+.primary-btn {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    background: #2563eb;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.primary-btn:hover {
+    background: #1d4ed8;
+}
+
+.login-link {
+    text-align: center;
+    margin-top: 25px;
+    color: #64748b;
+}
+
+.login-link a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: bold;
+    margin-left: 5px;
+}
+
+.hidden {
+    display: none;
+}
+
+.error-text {
+    color: #dc2626;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.alert {
+    padding: 12px;
+    border-radius: 7px;
+    margin-bottom: 15px;
+    font-size: 14px;
+}
+
+.alert.error {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+.alert.success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+@media(max-width: 500px) {
+    .signup-card {
+        padding: 25px 20px;
+    }
+
+    .password-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+}

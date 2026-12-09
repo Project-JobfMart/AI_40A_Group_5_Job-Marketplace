@@ -60,7 +60,7 @@ class Database:
             with connection.cursor() as cursor:
                 cursor.execute(
                     "INSERT INTO users (name, email, password, role, email_verified) "
-                    "VALUES (%s, %s, %s, %s, 1)",
+                    "VALUES (%s, %s, %s, %s, 0)",
                     (name, email, password_hash, role),
                 )
                 user_id = cursor.lastrowid
@@ -144,6 +144,34 @@ class Database:
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
+
+        company_columns = {
+            column["Field"] for column in db.fetch_all("SHOW COLUMNS FROM company_profiles")
+        }
+        if "name" in company_columns or "size" in company_columns:
+            company_migration = []
+            if "name" in company_columns and "company_name" not in company_columns:
+                company_migration.append(
+                    "CHANGE COLUMN `name` `company_name` VARCHAR(150) NOT NULL"
+                )
+            if "size" in company_columns and "company_size" not in company_columns:
+                company_migration.append(
+                    "CHANGE COLUMN `size` `company_size` VARCHAR(30) NULL"
+                )
+            if "industry" in company_columns:
+                company_migration.append("MODIFY COLUMN `industry` VARCHAR(100) NULL")
+            if "location" in company_columns:
+                company_migration.append("MODIFY COLUMN `location` VARCHAR(150) NULL")
+            if "website" in company_columns:
+                company_migration.append(
+                    "MODIFY COLUMN `website` VARCHAR(255) NULL DEFAULT ''"
+                )
+            if "description" in company_columns:
+                company_migration.append("MODIFY COLUMN `description` TEXT NULL")
+            if company_migration:
+                db.execute(
+                    "ALTER TABLE company_profiles " + ", ".join(company_migration)
+                )
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
