@@ -1,40 +1,45 @@
 {% extends "base.html" %}
-{% block title %}My Postings{% endblock %}
+{% block title %}My Postings — JobMart{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <h2>My Postings</h2>
+    <div>
+        <h2>My Postings</h2>
+        <p class="muted">Create, edit, close, reopen, or delete your job listings.</p>
+    </div>
     <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">+ Post a Job</a>
 </div>
 
-<table>
-    <thead>
-        <tr><th>Title</th><th>Location</th><th>Type</th><th>Status</th><th>Posted</th><th>Actions</th></tr>
-    </thead>
-    <tbody>
-        {% for job in jobs %}
-        <tr>
-            <td><a href="{{ url_for('job.job_detail', job_id=job.id) }}">{{ job.title }}</a></td>
-            <td>{{ job.location }}</td>
-            <td>{{ job.job_type }}</td>
-            <td><span class="badge badge-{{ job.status }}">{{ job.status }}</span></td>
-            <td>{{ job.created_at.strftime('%Y-%m-%d') if job.created_at else '' }}</td>
-            <td class="actions">
-                <a href="{{ url_for('job.edit_job', job_id=job.id) }}" class="btn btn-small btn-secondary">Edit</a>
-                <form method="POST" action="{{ url_for('job.set_status', job_id=job.id) }}">
-                    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-                    <input type="hidden" name="status" value="{{ 'closed' if job.status == 'open' else 'open' }}">
-                    <button type="submit" class="btn btn-small">{{ 'Close' if job.status == 'open' else 'Reopen' }}</button>
-                </form>
-                <form method="POST" action="{{ url_for('job.delete_job', job_id=job.id) }}" onsubmit="return confirm('Delete this job permanently?');">
-                    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-                    <button type="submit" class="btn btn-small btn-danger">Delete</button>
-                </form>
-            </td>
-        </tr>
-        {% else %}
-        <tr><td colspan="6" style="text-align:center;">You have not posted any jobs yet.</td></tr>
-        {% endfor %}
-    </tbody>
-</table>
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Title</th><th>Location</th><th>Type</th><th>Status</th><th>Posted</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for job in jobs %}
+            <tr>
+                <td><a href="{{ url_for('job.job_detail', job_id=job.id) }}"><strong>{{ job.title }}</strong></a></td>
+                <td>{{ job.location }}</td>
+                <td>{{ job.job_type }}</td>
+                <td><span class="badge badge-{{ job.status }}">{{ job.status }}</span></td>
+                <td>{{ job.created_at.strftime('%Y-%m-%d') if job.created_at else '' }}</td>
+                <td class="actions">
+                    <a href="{{ url_for('job.edit_job', job_id=job.id) }}" class="btn btn-small btn-secondary">Edit</a>
+                    <form method="POST" action="{{ url_for('job.set_status', job_id=job.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="status" value="{{ 'closed' if job.status == 'open' else 'open' }}">
+                        <button type="submit" class="btn btn-small btn-secondary">{{ 'Close' if job.status == 'open' else 'Reopen' }}</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('job.delete_job', job_id=job.id) }}" onsubmit="return confirm('Delete this job permanently?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align:center;" class="muted">You have not posted any jobs yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% endblock %}

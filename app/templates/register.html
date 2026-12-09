@@ -1,18 +1,168 @@
-{% extends "base.html" %}
-{% block title %}Register{% endblock %}
-{% block content %}
-<h2>Register</h2>
-<form method="POST">
-    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-    <label>Name</label><input type="text" name="name" required>
-    <label>Email</label><input type="email" name="email" required>
-    <label>Role</label>
-    <select name="role">
-        <option value="candidate">Job Seeker</option>
-        <option value="employer">Employer</option>
-    </select>
-    <label>Password</label><input type="password" name="password" required>
-    <label>Confirm Password</label><input type="password" name="confirm_password" required>
-    <button type="submit">Register</button>
-</form>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | JobMart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth/register.css') }}">
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="{{ url_for('auth.home') }}" class="brand">
+      <span class="brand-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="7" width="18" height="13" rx="2"/>
+          <path d="M8 20V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v15"/>
+        </svg>
+      </span>
+      <span class="brand-name">JobMart</span>
+    </a>
+    <a href="{{ url_for('auth.home') }}" class="back-link">Back to Home</a>
+  </header>
+
+  <main>
+    <nav class="tabs" aria-label="Account pages">
+      <button type="button" class="tab active" data-panel="register">Registration</button>
+      <button type="button" class="tab" data-panel="verify">Email Verification</button>
+      <button type="button" class="tab" data-panel="forgot">Forgot Password</button>
+      <button type="button" class="tab" data-panel="reset">Reset Password</button>
+    </nav>
+
+    <!-- Registration -->
+    <section class="card panel" id="register">
+      <h1>Create Your JobMart Account</h1>
+      <p class="subtitle">Connect with Nepal's top employers or discover matched talent.</p>
+
+      <form id="registerForm" method="POST" action="{{ url_for('auth.register') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if errors %}
+        <div class="error" role="alert">
+          {% for error in errors.values() %}<div>{{ error }}</div>{% endfor %}
+        </div>
+        {% endif %}
+        <fieldset class="roles">
+          <legend>I am joining as a</legend>
+          <label class="role">
+            <input type="radio" name="role" value="candidate" {% if form.role == 'candidate' %}checked{% endif %}>
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 20c0-4 4-6 8-6s8 2 8 6z"/>
+              </svg>
+              Job Seeker
+            </span>
+          </label>
+          <label class="role">
+            <input type="radio" name="role" value="employer" {% if form.role == 'employer' %}checked{% endif %}>
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 21V3h9v4h9v14H3zM7 7h1M7 11h1M7 15h1M12 7v14M16 11h1M16 15h1"/>
+              </svg>
+              Employer
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="field" id="company-field">
+          <label for="companyName">Company Name</label>
+          <input type="text" id="companyName" name="company_name" value="{{ form.company_name|default('', true) }}" placeholder="e.g. JobMart Nepal" autocomplete="organization">
+          <small class="error">{% if errors.company_name %}{{ errors.company_name }}{% endif %}</small>
+        </div>
+
+        <div class="field">
+          <label for="fullName">Full Name</label>
+          <input type="text" id="fullName" name="name" value="{{ form.name|default('', true) }}" placeholder="e.g. Aarav Shrestha" autocomplete="name">
+          <small class="error"></small>
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" value="{{ form.email|default('', true) }}" placeholder="aarav.shrestha@gmail.com" autocomplete="email">
+          <small class="error"></small>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Min. 8 characters" autocomplete="new-password">
+            <small class="error"></small>
+          </div>
+          <div class="field">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" name="confirm_password" placeholder="Re-enter password" autocomplete="new-password">
+            <small class="error"></small>
+          </div>
+        </div>
+
+        <div class="field terms">
+          <label>
+            <input type="checkbox" id="terms" name="accepted_terms" value="yes" {% if form.accepted_terms %}checked{% endif %}>
+            <span>I agree to JobMart's Terms of Service and Privacy Policy.</span>
+          </label>
+          <small class="error"></small>
+        </div>
+
+        <button type="submit" class="btn">Create Account</button>
+        <p class="message" role="status"></p>
+      </form>
+
+      <p class="footer-text">Already have an account? <a href="{{ url_for('auth.login') }}">Login</a></p>
+    </section>
+
+    <!-- Email Verification -->
+    <section class="card panel" id="verify" hidden>
+      <h1>Verify Your Email</h1>
+      <p class="subtitle">Enter the code sent to your email address.</p>
+      <form class="simple-form" novalidate>
+        <div class="field">
+          <label for="code">Verification Code</label>
+          <input type="text" id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
+          <small class="error"></small>
+        </div>
+        <button type="submit" class="btn">Verify Email</button>
+        <p class="message" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Forgot Password -->
+    <section class="card panel" id="forgot" hidden>
+      <h1>Forgot Password?</h1>
+      <p class="subtitle">We'll send a reset link to your email.</p>
+      <form class="simple-form" novalidate>
+        <div class="field">
+          <label for="forgotEmail">Email Address</label>
+          <input type="email" id="forgotEmail" placeholder="aarav.shrestha@gmail.com" autocomplete="email">
+          <small class="error"></small>
+        </div>
+        <button type="submit" class="btn">Send Reset Link</button>
+        <p class="message" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Reset Password -->
+    <section class="card panel" id="reset" hidden>
+      <h1>Reset Password</h1>
+      <p class="subtitle">Choose a new password for your account.</p>
+      <form class="simple-form" novalidate>
+        <div class="field">
+          <label for="newPassword">New Password</label>
+          <input type="password" id="newPassword" placeholder="Min. 8 characters" autocomplete="new-password">
+          <small class="error"></small>
+        </div>
+        <div class="field">
+          <label for="confirmNewPassword">Confirm New Password</label>
+          <input type="password" id="confirmNewPassword" placeholder="Re-enter password" autocomplete="new-password">
+          <small class="error"></small>
+        </div>
+        <button type="submit" class="btn">Reset Password</button>
+        <p class="message" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Skills Management — JobMart{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>My Skills</h2>
+        <p class="muted">Add your technical and professional skills with proficiency levels.</p>
+    </div>
+    <a href="{{ url_for('candidate.profile') }}" class="btn btn-secondary">Back to Profile</a>
+</div>
+
+<div class="card">
+    <h3>Add or Update a Skill</h3>
+    <form method="POST" action="{{ url_for('candidate.add_skill') }}" class="form-grid" style="align-items:end; margin-top:12px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="skill">Skill Name</label>
+            <input id="skill" name="skill" type="text" required maxlength="60" placeholder="e.g. Python, Flask, SQL, Figma">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="level">Proficiency Level</label>
+            <select id="level" name="level" required>
+                {% for lvl in levels %}
+                    <option value="{{ lvl }}">{{ lvl }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group full" style="margin-bottom:0;">
+            <button type="submit" class="btn btn-primary">Save Skill</button>
+        </div>
+    </form>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Skill</th>
+                <th>Level</th>
+                <th>Proficiency</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in skills %}
+            <tr>
+                <td><strong>{{ item.skill }}</strong></td>
+                <td><span class="badge">{{ item.level }}</span></td>
+                <td>
+                    {% set pct = 35 if item.level == 'Beginner' else (68 if item.level == 'Intermediate' else 95) %}
+                    <div class="skill-bar"><span style="width: {{ pct }}%;"></span></div>
+                </td>
+                <td class="actions">
+                    <form method="POST" action="{{ url_for('candidate.delete_skill', skill_id=item.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-small btn-danger">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" style="text-align:center;" class="muted">No skills added yet. Add your first skill above.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
