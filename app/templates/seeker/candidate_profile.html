@@ -1,62 +1,183 @@
-{% extends "base.html" %}
-{% block title %}Candidate Profile — JobMart{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf" content="{{ csrf_token }}">
+    <title>Candidate Profile — JobMart</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='seeker/profile.css') }}">
+</head>
+<body>
+    <div class="candidate-app">
+        <aside class="candidate-sidebar">
+            <a class="brand" href="{{ url_for('auth.home') }}">
+                <span class="brand-icon" aria-hidden="true">J</span>
+                <span class="brand-name">JobMart</span>
+                <span class="role-pill">Seeker</span>
+            </a>
 
-{% block content %}
-<div class="page-header">
-    <div>
-        <h2>Candidate Profile</h2>
-        <p class="muted">Keep your background up to date so employers can understand your strengths.</p>
+            <nav class="side-menu" aria-label="Candidate navigation">
+                <a href="{{ url_for('auth.dashboard') }}">
+                    <span class="menu-icon" aria-hidden="true">▦</span>Overview
+                </a>
+                <a href="{{ url_for('candidate.profile') }}" class="active" aria-current="page">
+                    <span class="menu-icon" aria-hidden="true">♙</span>My Profile
+                </a>
+                <a href="{{ url_for('job.browse_jobs') }}">
+                    <span class="menu-icon" aria-hidden="true">⌕</span>Find Jobs
+                </a>
+                <a href="{{ url_for('candidate.skills') }}">
+                    <span class="menu-icon" aria-hidden="true">◇</span>Skills
+                </a>
+                <a href="{{ url_for('auth.logout') }}" class="logout-link">
+                    <span class="menu-icon" aria-hidden="true">⇥</span>Logout
+                </a>
+            </nav>
+        </aside>
+
+        <main class="candidate-main">
+            <header class="page-heading">
+                <div>
+                    <h1>Job Seeker Profile</h1>
+                    <p>Keep your skills and experience up to date for accurate job matching.</p>
+                </div>
+                <div class="page-actions">
+                    <button class="button button-outline" id="edit-profile" type="button">Edit Profile</button>
+                    <button class="button button-primary" id="save-profile" type="submit" form="candidate-profile-form" disabled>Save Changes</button>
+                </div>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="notice notice-{{ category }}" role="status">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            <form id="candidate-profile-form" method="post" action="{{ url_for('candidate.profile') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <section class="profile-overview panel" aria-label="Profile overview">
+                    <div class="profile-avatar" id="profile-avatar" aria-hidden="true">{{ profile.name.split()|map('first')|join|truncate(2, True, '')|upper if profile.name else '?' }}</div>
+                    <div class="profile-identity">
+                        <label class="sr-only" for="candidate-name">Full name</label>
+                        <input class="identity-name profile-input" id="candidate-name" name="name" type="text" maxlength="100" required value="{{ profile.name }}" data-profile-field>
+                        {% if errors.get('name') %}<span class="field-error">{{ errors.get('name') }}</span>{% endif %}
+                        <label class="sr-only" for="candidate-headline">Professional headline</label>
+                        <input class="identity-headline profile-input" id="candidate-headline" name="headline" type="text" maxlength="150" placeholder="Add a professional headline" value="{{ profile.headline }}" data-profile-field>
+                        {% if errors.get('headline') %}<span class="field-error">{{ errors.get('headline') }}</span>{% endif %}
+                        <p class="identity-meta">
+                            <span>{{ profile.location or 'Add your location' }}</span>
+                            {% if profile.phone %}<span>{{ profile.phone }}</span>{% endif %}
+                            {% if user.email %}<span>{{ user.email }}</span>{% endif %}
+                        </p>
+                    </div>
+                    <div class="completion-card">
+                        <div class="completion-label"><strong>Profile completeness</strong><span id="completion-value">0%</span></div>
+                        <div class="progress-track" role="progressbar" aria-label="Profile completeness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="completion-progress">
+                            <span id="completion-bar"></span>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="profile-columns">
+                    <div class="profile-column">
+                        <section class="panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <h2>Experience &amp; Summary</h2>
+                                    <p class="section-hint">Share your experience level and what you bring to a role.</p>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="experience-years">Years of experience</label>
+                                <div class="input-suffix">
+                                    <input id="experience-years" name="experience_years" type="number" min="0" max="50" value="{{ profile.experience_years }}" data-profile-field>
+                                    <span>years</span>
+                                </div>
+                                {% if errors.get('experience_years') %}<span class="field-error">{{ errors.get('experience_years') }}</span>{% endif %}
+                            </div>
+                            <div class="field">
+                                <label for="candidate-bio">Professional summary</label>
+                                <textarea id="candidate-bio" name="bio" rows="5" placeholder="Describe your experience, projects, and career goals..." data-profile-field>{{ profile.bio }}</textarea>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <h2>Education</h2>
+                                    <p class="section-hint">Add your most relevant education or qualification.</p>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="candidate-education">Degree or qualification</label>
+                                <input id="candidate-education" name="education" type="text" maxlength="150" placeholder="e.g. BSc in Computer Science" value="{{ profile.education }}" data-profile-field>
+                                {% if errors.get('education') %}<span class="field-error">{{ errors.get('education') }}</span>{% endif %}
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <h2>Contact &amp; Location</h2>
+                                    <p class="section-hint">Help employers know where and how to reach you.</p>
+                                </div>
+                            </div>
+                            <div class="field-grid">
+                                <div class="field">
+                                    <label for="candidate-phone">Phone</label>
+                                    <input id="candidate-phone" name="phone" type="tel" maxlength="30" placeholder="+977 98XXXXXXXX" value="{{ profile.phone }}" data-profile-field>
+                                    {% if errors.get('phone') %}<span class="field-error">{{ errors.get('phone') }}</span>{% endif %}
+                                </div>
+                                <div class="field">
+                                    <label for="candidate-location">Location</label>
+                                    <input id="candidate-location" name="location" type="text" maxlength="100" placeholder="e.g. Kathmandu" value="{{ profile.location }}" data-profile-field>
+                                    {% if errors.get('location') %}<span class="field-error">{{ errors.get('location') }}</span>{% endif %}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <aside class="profile-column">
+                        <section class="panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <h2>Skills &amp; Proficiency</h2>
+                                    <p class="section-hint">Your skills help match you with relevant jobs.</p>
+                                </div>
+                                <a class="text-link" href="{{ url_for('candidate.skills') }}">Manage skills</a>
+                            </div>
+                            {% if skills %}
+                                <ul class="skill-list">
+                                    {% for skill in skills %}
+                                        {% set proficiency = 35 if skill.level == 'Beginner' else (68 if skill.level == 'Intermediate' else 95) %}
+                                        <li class="skill-item">
+                                            <div class="skill-meta"><strong>{{ skill.skill }}</strong><span>{{ skill.level }}</span></div>
+                                            <div class="progress-track skill-progress" role="progressbar" aria-label="{{ skill.skill }} proficiency" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ proficiency }}">
+                                                <span style="width: {{ proficiency }}%"></span>
+                                            </div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <p class="empty-state">No skills added yet. Add your skills to help employers find you.</p>
+                                <a class="button button-soft" href="{{ url_for('candidate.skills') }}">Add your first skill</a>
+                            {% endif %}
+                        </section>
+
+                        <section class="panel profile-tips">
+                            <h2>Profile tips</h2>
+                            <p>A clear headline, a short summary, and up-to-date skills make it easier for employers to understand your strengths.</p>
+                            <a class="text-link" href="{{ url_for('job.browse_jobs') }}">Explore open jobs</a>
+                        </section>
+                    </aside>
+                </div>
+            </form>
+        </main>
     </div>
-    <a href="{{ url_for('candidate.skills') }}" class="btn btn-secondary">Manage Skills ({{ skills|length }})</a>
-</div>
-
-<div class="form-container wide" style="margin-top:0;">
-    <form method="POST" action="{{ url_for('candidate.profile') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-grid">
-            <div class="form-group">
-                <label for="name">Full Name</label>
-                <input id="name" name="name" type="text" required maxlength="100" value="{{ profile.name }}">
-            </div>
-
-            <div class="form-group">
-                <label for="headline">Professional Headline</label>
-                <input id="headline" name="headline" type="text" maxlength="150"
-                       value="{{ profile.headline }}" placeholder="e.g. Python &amp; Flask Developer">
-            </div>
-
-            <div class="form-group">
-                <label for="phone">Phone</label>
-                <input id="phone" name="phone" type="text" maxlength="30"
-                       value="{{ profile.phone }}" placeholder="e.g. +977 98XXXXXXXX">
-            </div>
-
-            <div class="form-group">
-                <label for="location">Location</label>
-                <input id="location" name="location" type="text" maxlength="100"
-                       value="{{ profile.location }}" placeholder="e.g. Kathmandu">
-            </div>
-
-            <div class="form-group">
-                <label for="education">Education</label>
-                <input id="education" name="education" type="text" maxlength="150"
-                       value="{{ profile.education }}" placeholder="e.g. BSc (Hons) Computing">
-            </div>
-
-            <div class="form-group">
-                <label for="experience_years">Years of Experience</label>
-                <input id="experience_years" name="experience_years" type="number" min="0" max="50"
-                       value="{{ profile.experience_years }}">
-            </div>
-
-            <div class="form-group full">
-                <label for="bio">Bio / Summary</label>
-                <textarea id="bio" name="bio" rows="5" placeholder="Describe your experience, projects, and career goals...">{{ profile.bio }}</textarea>
-            </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary">Save Profile</button>
-        <a href="{{ url_for('auth.dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
-    </form>
-</div>
-{% endblock %}
+    <script src="{{ url_for('static', filename='seeker/profile.js') }}" defer></script>
+</body>
+</html>
