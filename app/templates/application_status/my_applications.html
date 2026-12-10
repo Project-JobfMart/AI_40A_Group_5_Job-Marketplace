@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Applications | JobMart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='application_status/application_status.css') }}">
+</head>
+<body>
+  <header class="topbar"><strong class="brand">JobMart</strong></header>
+
+  <main>
+    <h1>My Applications</h1>
+
+    {% for item in applications %}
+    <article class="card">
+      <div>
+        <h2>{{ item.job_title }}</h2>
+        <p>{{ item.company_name }}</p>
+        <p class="muted">Applied on {{ format_time(item.applied_at) }}</p>
+      </div>
+      <div class="state">
+        <span class="status status-{{ item.status|lower }}">{{ item.status }}</span>
+        <span class="muted">{% if item.status_updated_at %}Updated {{ format_time(item.status_updated_at) }}{% endif %}</span>
+      </div>
+    </article>
+    {% else %}
+    <p class="card">You have not applied for any jobs yet.</p>
+    {% endfor %}
+  </main>
+</body>
+</html>
