@@ -1,7 +1,7 @@
 """
 AuthRoutes - bundles authentication, recovery, landing page, and dashboard routes.
 """
-from flask import Blueprint, render_template
+from flask import Blueprint
 
 from app.auth import login_required
 from app.controllers.auth_controller import AuthController
@@ -15,19 +15,6 @@ class AuthRoutes:
     def register(self):
         # Public routes
         self.bp.route("/")(self.controller.home)
-        # Candidate CV storage and demo keyword-search pages run in the browser.
-        self.bp.add_url_rule(
-            "/find-jobs", endpoint="find_jobs",
-            view_func=login_required(lambda: render_template("auth/find-jobs.html")),
-        )
-        self.bp.add_url_rule(
-            "/cv", endpoint="cv_preview",
-            view_func=login_required(lambda: render_template("cv-preview.html")),
-        )
-        self.bp.add_url_rule(
-            "/cv/upload", endpoint="cv_upload",
-            view_func=login_required(lambda: render_template("upload-cv.html")),
-        )
         self.bp.route("/login", methods=["GET", "POST"])(self.controller.login)
         self.bp.route("/register", methods=["GET", "POST"])(self.controller.register)
         self.bp.route("/logout")(self.controller.logout)
