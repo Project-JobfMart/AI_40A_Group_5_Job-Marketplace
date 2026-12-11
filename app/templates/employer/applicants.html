@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Applicants for {{ job.title }} &mdash; JobMart{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Applicants</h2>
+        <p class="muted">{{ job.title }}{% if job.location %} &mdash; {{ job.location }}{% endif %}</p>
+    </div>
+    <a href="{{ url_for('job.my_jobs') }}" class="btn btn-secondary">Back to My Jobs</a>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Candidate</th><th>Headline</th><th>Location</th><th>Applied</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for applicant in applicants %}
+            <tr>
+                <td>{{ applicant.candidate_name }}</td>
+                <td>{{ applicant.headline or '-' }}</td>
+                <td>{{ applicant.location or '-' }}</td>
+                <td>{{ applicant.applied_at.strftime('%Y-%m-%d') if applicant.applied_at else '-' }}</td>
+                <td>{{ applicant.status }}</td>
+                <td>
+                    <a class="btn btn-small btn-primary"
+                       href="{{ url_for('applicant.view_applicant', job_id=job.id, application_id=applicant.application_id) }}">
+                        View profile
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="muted" style="text-align:center;">No applicants yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

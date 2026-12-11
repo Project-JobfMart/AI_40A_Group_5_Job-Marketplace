@@ -57,8 +57,15 @@ def create_app(init_db=True):
     from app.routes.candidate_routes import CandidateRoutes
     from app.routes.company_routes import CompanyRoutes
     from app.routes.job_routes import JobRoutes
+    from app.routes.applicant_routes import ApplicantRoutes
 
-    for routes in (AuthRoutes(), CandidateRoutes(), CompanyRoutes(), JobRoutes()):
+    for routes in (
+        AuthRoutes(),
+        CandidateRoutes(),
+        CompanyRoutes(),
+        JobRoutes(),
+        ApplicantRoutes(),
+    ):
         app.register_blueprint(routes.register())
 
     from app.applications_feature import init_app as init_applications
