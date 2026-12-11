@@ -7,9 +7,12 @@
         <h2>Browse Open Jobs</h2>
         <p class="muted">{{ total }} open position{{ '' if total == 1 else 's' }} found</p>
     </div>
-    {% if session.get('role') == 'employer' %}
-        <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">+ Post a Job</a>
-    {% endif %}
+    <div style="display:flex; gap:8px;">
+        <a href="{{ url_for('job.jobs_filter') }}" class="btn btn-secondary">Filter by location, type or experience</a>
+        {% if session.get('role') == 'employer' %}
+            <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">+ Post a Job</a>
+        {% endif %}
+    </div>
 </div>
 
 <form class="filter-bar" method="GET" action="{{ url_for('job.browse_jobs') }}">
