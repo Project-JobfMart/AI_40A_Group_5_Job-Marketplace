@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filter jobs | Jobmart Nepal</title>
+  <style>
+    :root {
+      --ink: #1d2433;
+      --muted: #5d667a;
+      --paper: #f6f8fb;
+      --card: #ffffff;
+      --line: #d9dfe9;
+      --accent: #1f5fbf;
+      --accent-dark: #17488f;
+      --tag: #e8f0fc;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .role { color: var(--muted); font-size: .9rem; }
+    .role strong { color: var(--ink); }
+
+    form.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .9rem; align-items: end;
+      background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .25rem; }
+    select { width: 100%; padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; color: var(--ink); }
+    .actions { display: flex; gap: .75rem; align-items: center; }
+    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: .6rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--accent-dark); }
+    .reset { color: var(--accent); text-decoration: underline; }
+    select:focus-visible, button:focus-visible, .reset:focus-visible { outline: 3px solid #9dc0f5; outline-offset: 2px; }
+
+    .count { margin: 1.25rem 0 .75rem; font-weight: 600; }
+    .jobs { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+    .job { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 1rem 1.1rem; }
+    .job h2 { margin: 0; font-size: 1.1rem; }
+    .company { color: var(--muted); margin: .1rem 0 .6rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+    .tags span { background: var(--tag); color: var(--accent-dark); border-radius: 4px; padding: .1rem .55rem; font-size: .82rem; }
+    .job p { margin: 0 0 .5rem; }
+    .salary { font-weight: 600; font-size: .9rem; }
+    .empty { background: var(--card); border: 1px dashed var(--line); border-radius: 8px; padding: 1.5rem; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+  {% set role = none if current_role is not defined else (current_role() if current_role is callable else current_role) %}
+    <header>
+      <h1>Find a job</h1>
+      <div class="role">Signed in as: <strong>{{ role or "guest" }}</strong></div>
+    </header>
+
+    <form class="filters" method="get" action="{{ url_for('job_filter.jobs_filter') }}">
+      {% if keyword %}<input type="hidden" name="q" value="{{ keyword }}">{% endif %}
+
+      <div>
+        <label for="location">Location</label>
+        <select id="location" name="location">
+          <option value="">All locations</option>
+          {% for loc in options.locations %}
+            <option value="{{ loc }}" {{ 'selected' if selected.location|lower == loc|lower }}>{{ loc }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="job_type">Job type</label>
+        <select id="job_type" name="job_type">
+          <option value="">All job types</option>
+          {% for jt in options.job_types %}
+            <option value="{{ jt }}" {{ 'selected' if selected.job_type|lower == jt|lower }}>{{ jt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="experience_level">Experience level</label>
+        <select id="experience_level" name="experience_level">
+          <option value="">All levels</option>
+          {% for lvl in options.experience_levels %}
+            <option value="{{ lvl }}" {{ 'selected' if selected.experience_level|lower == lvl|lower }}>{{ lvl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="actions">
+        <button type="submit">Apply filters</button>
+        <a class="reset" href="{{ url_for('job_filter.jobs_filter', q=keyword) if keyword else url_for('job_filter.jobs_filter') }}">Clear filters</a>
+      </div>
+    </form>
+
+    <p class="count" role="status">{{ total }} job{{ '' if total == 1 else 's' }} found</p>
+
+    {% if jobs %}
+      <ul class="jobs">
+        {% for job in jobs %}
+          <li class="job">
+            <h2>{{ job.title }}</h2>
+            <div class="company">{{ job.company }}</div>
+            <div class="tags">
+              <span>{{ job.location }}</span>
+              <span>{{ job.job_type }}</span>
+              <span>{{ job.experience_level }}</span>
+            </div>
+            <p>{{ job.description }}</p>
+            <div class="salary">{{ job.salary }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">No jobs match these filters. Clear a filter or choose a different option.</div>
+    {% endif %}
+  </div>
+</body>
+</html>
