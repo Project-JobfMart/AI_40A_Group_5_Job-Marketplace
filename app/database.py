@@ -78,6 +78,48 @@ class Database:
         finally:
             connection.close()
 
+    def update_application_status(self, application_id, job_id, employer_id, status):
+        """Update an employer-owned application and record its status change atomically."""
+        connection = self.__get_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT a.id, a.status, a.status_updated_at "
+                    "FROM applications a JOIN jobs j ON j.id = a.job_id "
+                    "WHERE a.id = %s AND a.job_id = %s AND j.employer_id = %s "
+                    "FOR UPDATE",
+                    (application_id, job_id, employer_id),
+                )
+                application = cursor.fetchone()
+                if not application:
+                    return None
+
+                if application["status"] != status:
+                    cursor.execute(
+                        "UPDATE applications SET status = %s, status_updated_at = NOW() "
+                        "WHERE id = %s",
+                        (status, application_id),
+                    )
+                    cursor.execute(
+                        "INSERT INTO application_status_history "
+                        "(application_id, status, changed_by) VALUES (%s, %s, %s)",
+                        (application_id, status, employer_id),
+                    )
+                    cursor.execute(
+                        "SELECT id, status, status_updated_at "
+                        "FROM applications WHERE id = %s",
+                        (application_id,),
+                    )
+                    application = cursor.fetchone()
+                    connection.commit()
+
+                return application
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def close(self):
         """Kept so existing code can call db.close(). Each query already
         closes its own connection, so there is nothing left to close."""

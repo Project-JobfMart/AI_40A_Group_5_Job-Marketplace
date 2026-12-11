@@ -27,17 +27,25 @@ class JobController(BaseController):
         job_type = request.args.get("job_type", "").strip()
         if job_type not in Job.JOB_TYPES:
             job_type = ""
+        experience_level = request.args.get("experience_level", "").strip()
+        if experience_level not in Job.EXPERIENCE_LEVELS:
+            experience_level = ""
         page = max(request.args.get("page", 1, type=int), 1)
 
-        jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
+        jobs, total = self.job_model.search_open(
+            keyword, location, job_type, page, PER_PAGE, experience_level
+        )
         pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
         if page > pages:
             page = pages
-            jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
+            jobs, total = self.job_model.search_open(
+                keyword, location, job_type, page, PER_PAGE, experience_level
+            )
 
         return render_template(
             "browse_jobs.html", jobs=jobs, total=total, page=page, pages=pages,
             q=keyword, location=location, job_type=job_type, job_types=Job.JOB_TYPES,
+            experience_level=experience_level, experience_levels=Job.EXPERIENCE_LEVELS,
         )
 
     def job_detail(self, job_id):

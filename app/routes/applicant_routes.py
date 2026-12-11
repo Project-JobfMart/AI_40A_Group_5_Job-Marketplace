@@ -21,4 +21,8 @@ class ApplicantRoutes:
         self.bp.route(
             "/employer/jobs/<int:job_id>/applicants/<int:application_id>/cv"
         )(employer_required(controller.download_cv))
+        self.bp.route(
+            "/employer/jobs/<int:job_id>/applicants/<int:application_id>/status",
+            methods=["POST"],
+        )(employer_required(controller.update_status))
         return self.bp

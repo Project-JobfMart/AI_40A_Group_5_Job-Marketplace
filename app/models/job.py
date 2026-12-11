@@ -8,6 +8,8 @@ _FIELDS = ("title", "description", "location", "job_type", "experience_required"
 class Job(BaseModel):
     table_name = "jobs"
     JOB_TYPES = ("Full-time", "Part-time", "Contract", "Internship", "Remote")
+    EXPERIENCE_LEVELS = ("Entry", "Mid", "Senior")
+    EXPERIENCE_RANGES = {"Entry": (0, 2), "Mid": (3, 5), "Senior": (6, None)}
 
     # ── Post a Job (#10) ────────────────────────────────────
 
@@ -66,7 +68,10 @@ class Job(BaseModel):
         text = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         return f"%{text}%"
 
-    def search_open(self, keyword="", location="", job_type="", page=1, per_page=10):
+    def search_open(
+        self, keyword="", location="", job_type="", page=1, per_page=10,
+        experience_level="",
+    ):
         """Return (rows, total) of OPEN jobs matching the filters."""
         where = ["j.status = 'open'"]
         params = []
@@ -79,6 +84,15 @@ class Job(BaseModel):
         if job_type:
             where.append("j.job_type = %s")
             params.append(job_type)
+        experience_range = self.EXPERIENCE_RANGES.get(experience_level)
+        if experience_range:
+            minimum, maximum = experience_range
+            if maximum is None:
+                where.append("j.experience_required >= %s")
+                params.append(minimum)
+            else:
+                where.append("j.experience_required BETWEEN %s AND %s")
+                params.extend((minimum, maximum))
         where_sql = " AND ".join(where)
 
         total = self.db.fetch_one(

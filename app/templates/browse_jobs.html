@@ -21,9 +21,17 @@
             <option value="{{ t }}" {% if job_type == t %}selected{% endif %}>{{ t }}</option>
         {% endfor %}
     </select>
+    <select name="experience_level">
+        <option value="">Any Experience</option>
+        {% for level in experience_levels %}
+            <option value="{{ level }}" {% if experience_level == level %}selected{% endif %}>
+                {{ level }}{% if level == 'Entry' %} (0-2 years){% elif level == 'Mid' %} (3-5 years){% else %} (6+ years){% endif %}
+            </option>
+        {% endfor %}
+    </select>
     <div style="display:flex; gap:8px;">
         <button type="submit" class="btn btn-primary">Filter</button>
-        {% if q or location or job_type %}
+        {% if q or location or job_type or experience_level %}
             <a href="{{ url_for('job.browse_jobs') }}" class="btn btn-secondary">Clear</a>
         {% endif %}
     </div>
@@ -76,11 +84,11 @@
     {% if pages > 1 %}
     <nav class="pagination" aria-label="Pagination">
         {% if page > 1 %}
-            <a class="btn btn-small btn-secondary" href="{{ url_for('job.browse_jobs', q=q, location=location, job_type=job_type, page=page-1) }}">&larr; Previous</a>
+            <a class="btn btn-small btn-secondary" href="{{ url_for('job.browse_jobs', q=q, location=location, job_type=job_type, experience_level=experience_level, page=page-1) }}">&larr; Previous</a>
         {% endif %}
         <span class="muted">Page {{ page }} of {{ pages }}</span>
         {% if page < pages %}
-            <a class="btn btn-small btn-secondary" href="{{ url_for('job.browse_jobs', q=q, location=location, job_type=job_type, page=page+1) }}">Next &rarr;</a>
+            <a class="btn btn-small btn-secondary" href="{{ url_for('job.browse_jobs', q=q, location=location, job_type=job_type, experience_level=experience_level, page=page+1) }}">Next &rarr;</a>
         {% endif %}
     </nav>
     {% endif %}

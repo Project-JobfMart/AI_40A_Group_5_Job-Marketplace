@@ -6,7 +6,7 @@ even find out whether another employer's job exists.
 """
 import os
 
-from flask import abort, current_app, render_template, send_from_directory
+from flask import abort, current_app, render_template, request, send_from_directory
 from werkzeug.security import safe_join
 from werkzeug.utils import secure_filename
 
@@ -72,6 +72,30 @@ class ApplicantController(BaseController):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "private, no-store"
         return response
+
+    def update_status(self, job_id, application_id):
+        self._get_owned_applicant_or_404(job_id, application_id)
+        status = request.form.get("status")
+        if status not in ("shortlisted", "rejected"):
+            return self.flash_and_redirect(
+                "Choose a valid applicant status.",
+                "warning",
+                "applicant.view_applicants",
+                job_id=job_id,
+            )
+
+        updated = self.application_model.update_status(
+            application_id, job_id, self.get_current_user_id(), status
+        )
+        if not updated:
+            abort(404)
+
+        return self.flash_and_redirect(
+            "Applicant status updated.",
+            "success",
+            "applicant.view_applicants",
+            job_id=job_id,
+        )
 
     # ── Helpers ─────────────────────────────────────────────
 
