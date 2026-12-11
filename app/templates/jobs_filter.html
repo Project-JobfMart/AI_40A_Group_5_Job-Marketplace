@@ -53,7 +53,7 @@
       <div class="role">Signed in as: <strong>{{ role or "guest" }}</strong></div>
     </header>
 
-    <form class="filters" method="get" action="{{ url_for('job_filter.jobs_filter') }}">
+    <form class="filters" method="get" action="{{ url_for('job.jobs_filter') }}">
       {% if keyword %}<input type="hidden" name="q" value="{{ keyword }}">{% endif %}
 
       <div>
@@ -88,7 +88,7 @@
 
       <div class="actions">
         <button type="submit">Apply filters</button>
-        <a class="reset" href="{{ url_for('job_filter.jobs_filter', q=keyword) if keyword else url_for('job_filter.jobs_filter') }}">Clear filters</a>
+        <a class="reset" href="{{ url_for('job.jobs_filter', q=keyword) if keyword else url_for('job.jobs_filter') }}">Clear filters</a>
       </div>
     </form>
 
