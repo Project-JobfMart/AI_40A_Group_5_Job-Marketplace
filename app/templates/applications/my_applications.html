@@ -35,5 +35,5 @@
   </nav>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='applications/applications.js') }}" defer></script>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='applications/applications.js') }}" defer></script>{% endblock %}
