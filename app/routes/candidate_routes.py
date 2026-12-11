@@ -16,4 +16,6 @@ class CandidateRoutes:
         self.bp.route("/skills")(candidate_required(c.skills))
         self.bp.route("/skills/add", methods=["POST"])(candidate_required(c.add_skill))
         self.bp.route("/skills/delete/<int:skill_id>", methods=["POST"])(candidate_required(c.delete_skill))
+        self.bp.route("/cv", methods=["GET", "POST"])(candidate_required(c.cv))
+        self.bp.route("/cv/download")(candidate_required(c.download_cv))
         return self.bp
