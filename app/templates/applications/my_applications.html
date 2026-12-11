@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "applications/_macros.html" import status_pill with context %}
+{% block title %}My Applications{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='applications/applications.css') }}">
+<div class="app-page">
+  <h1>My Applications</h1>
+  <nav class="app-tabs" aria-label="Filter by status">
+    <a href="{{ url_for('application.my_applications') }}" {% if not status %}aria-current="page"{% endif %}>All <span class="app-count">{{ all_count }}</span></a>
+    {% for s in statuses %}
+      <a href="{{ url_for('application.my_applications', status=s) }}" {% if status == s %}aria-current="page"{% endif %}>{{ s|replace('_', ' ')|capitalize }} <span class="app-count">{{ counts[s] }}</span></a>
+    {% endfor %}
+  </nav>
+
+  {% for a in rows %}
+    <article class="app-card {{ 'highlight' if a.job_id == new }}" data-app-id="{{ a.id }}">
+      <div class="app-main">
+        <a class="app-title" href="{{ url_for('job.job_detail', job_id=a.job_id) }}">{{ a.title }}</a>
+        <p class="app-meta">{{ a.company_name }} &#x00b7; {{ a.location }} &#x00b7; applied {{ a.applied_at|app_date }} &#x00b7; updated {{ a.updated_at|app_date }}
+          {% if a.job_status != 'open' %}&#x00b7; <span class="app-closed">Job closed</span>{% endif %}</p>
+      </div>
+      {{ status_pill(a.status) }}
+    </article>
+  {% else %}
+    <div class="app-empty">
+      <div class="app-empty-art" aria-hidden="true">&#x2709;</div>
+      <p>{{ 'No applications with this status yet.' if status else "You haven't applied to any jobs yet." }}</p>
+      <a class="aw-btn aw-primary" href="{{ url_for('job.browse_jobs') }}">Browse jobs</a>
+    </div>
+  {% endfor %}
+
+  {% if pages > 1 %}
+  <nav class="app-pages" aria-label="Pages">
+    {% for p in range(1, pages + 1) %}<a href="{{ url_for('application.my_applications', status=status or None, page=p) }}" {% if p == page %}aria-current="page"{% endif %}>{{ p }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='applications/applications.js') }}" defer></script>{% endblock %}

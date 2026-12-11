@@ -1,0 +1,44 @@
+{#
+  Apply widget for the Job detail page (User Story #14).
+  Add ONE line where the Apply button should appear in job_detail.html:
+      {% include "applications/_apply_widget.html" %}
+  Needs `job` (id, title, status) in the template context. Shows only for job seekers.
+#}
+{% if current_role == 'candidate' %}
+{% from "applications/_macros.html" import status_pill with context %}
+{% set application = application_for(job.id) %}
+{% set phase = 'applied' if application else ('closed' if job.status != 'open' else 'idle') %}
+<link rel="stylesheet" href="{{ url_for('static', filename='applications/applications.css') }}">
+<section class="aw" data-apply-widget data-phase="{{ phase }}" aria-label="Apply to this job"
+         data-api="{{ url_for('application.api_apply', job_id=job.id) }}"
+         data-list-url="{{ url_for('application.my_applications') }}"
+         data-login-url="{{ url_for('auth.login') }}" data-csrf="{{ csrf_token }}">
+  <button type="button" class="aw-btn aw-primary" data-aw-open {{ 'hidden' if phase != 'idle' }}>Apply</button>
+  <div class="aw-applied" data-aw-applied {{ 'hidden' if phase != 'applied' }}>
+    <span class="aw-check" aria-hidden="true">&#x2714;</span>
+    <div>
+      <strong data-aw-title>Applied{% if application %} on {{ application.applied_at|app_date }}{% endif %}</strong>
+      <span data-aw-pill>{% if application %}{{ status_pill(application.status) }}{% endif %}</span>
+      <a href="{{ url_for('application.my_applications') }}">View in My Applications</a>
+    </div>
+  </div>
+  <p class="aw-closed" data-aw-closed {{ 'hidden' if phase != 'closed' }}>This job is closed and no longer accepts applications.</p>
+  <p class="aw-live" data-aw-live role="status" aria-live="polite"></p>
+
+  <dialog class="aw-dialog" id="aw-dialog" aria-labelledby="aw-title">
+    <form method="post" action="{{ url_for('application.apply', job_id=job.id) }}" data-aw-form novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2 id="aw-title">Apply to {{ job.title }}</h2>
+      <label for="aw-note">Cover note (optional)</label>
+      <textarea id="aw-note" name="cover_note" rows="5" maxlength="1000" aria-describedby="aw-count aw-error"></textarea>
+      <p class="aw-count" id="aw-count"><span data-aw-count>0</span>/1000</p>
+      <p class="aw-error" id="aw-error" data-aw-error role="alert" hidden></p>
+      <div class="aw-row">
+        <button type="submit" class="aw-btn aw-primary" data-aw-submit>Submit application</button>
+        <button type="button" class="aw-btn aw-ghost" data-aw-cancel>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+<script src="{{ url_for('static', filename='applications/applications.js') }}" defer></script>
+{% endif %}
