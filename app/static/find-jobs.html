@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobMart | Find Jobs</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="nav"><a class="logo" href="find-jobs.html"><i>JM</i>JobMart</a>
+  <nav><a href="#">Home</a><a class="active" href="find-jobs.html">Find Jobs</a><a href="#">Companies</a><a href="#">About Us</a></nav>
+  <form id="navForm"><input id="navQ" type="search" placeholder="Search jobs by title, skills, or keywords..." aria-label="Search jobs"></form>
+  <a class="btn" href="cv-preview.html">Aarav S.</a></header>
+<section class="hero">
+  <div class="row"><div><h1>Find Jobs in Nepal</h1><p id="count" class="muted" aria-live="polite"></p></div>
+    <label>Sort by: <select id="sort"><option value="match">Best Match</option><option value="days">Newest</option></select></label></div>
+  <form id="searchForm" class="searchbar">
+    <input id="q" type="search" placeholder="Search jobs by title, skills, or keywords..." aria-label="Keyword">
+    <select id="location" aria-label="Location"><option value="">All Locations in Nepal</option><option>Kathmandu</option><option>Lalitpur</option><option>Pokhara</option><option>Chitwan</option><option>Bhaktapur</option></select>
+    <button class="btn primary">Search</button>
+  </form>
+</section>
+<main class="layout">
+  <aside class="card" id="filters">
+    <div class="row"><h3>Filters</h3><button class="link" id="clear">Clear Filters</button></div>
+    <fieldset><legend>Job Type</legend>
+      <label><input type="checkbox" name="type" value="Full-time" checked> Full-time</label>
+      <label><input type="checkbox" name="type" value="Part-time"> Part-time</label>
+      <label><input type="checkbox" name="type" value="Internship"> Internship</label>
+      <label><input type="checkbox" name="type" value="Remote"> Remote</label></fieldset>
+    <fieldset><legend>Experience Level</legend>
+      <label><input type="radio" name="level" value="" checked> All Levels</label>
+      <label><input type="radio" name="level" value="entry"> Entry / Fresher (0–1 yr)</label>
+      <label><input type="radio" name="level" value="mid"> Mid-Level (2–4 yrs)</label>
+      <label><input type="radio" name="level" value="senior"> Senior (5+ yrs)</label></fieldset>
+    <fieldset><legend>Popular Cities</legend><div id="cities"></div></fieldset>
+  </aside>
+  <section><div id="jobs"></div><nav id="pages" class="pages"></nav></section>
+</main>
+<script src="js/search.js"></script>
+</body>
+</html>

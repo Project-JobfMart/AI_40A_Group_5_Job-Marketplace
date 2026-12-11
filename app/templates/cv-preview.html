@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobMart | My CV</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+<header class="nav"><a class="logo" href="{{ url_for('auth.find_jobs') }}"><i>JM</i>JobMart</a><a class="btn" href="{{ url_for('auth.find_jobs') }}">← Back to Jobs</a></header>
+<main class="narrow wide">
+  <div class="card row"><div><h3 id="name">No CV uploaded</h3><p id="meta" class="muted">Upload a PDF or DOCX to share it when you apply.</p></div>
+    <div class="actions"><a class="btn" id="download" hidden>Download</a><button class="btn primary" id="replace">Upload CV</button></div></div>
+  <div class="card" id="preview" hidden></div>
+</main>
+<dialog id="confirm"><h3>Replace existing CV?</h3><p class="muted">Are you sure you want to replace your existing CV?</p><p id="current"></p>
+  <form method="dialog" class="actions"><button class="btn">Cancel</button><a class="btn primary" href="{{ url_for('auth.cv_upload') }}">Replace CV</a></form></dialog>
+<script src="{{ url_for('static', filename='cv-store.js') }}"></script><script src="{{ url_for('static', filename='cv-preview.js') }}"></script>
+</body>
+</html>

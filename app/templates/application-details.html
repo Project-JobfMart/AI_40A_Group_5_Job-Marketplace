@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobMart | Application Details</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div class="employer">
+<aside class="side"><span class="logo"><i>JM</i>JobMart</span><a href="#">Overview</a><a href="#">Company Profile</a><a href="#">Post a Job</a><a href="#">My Jobs</a><a class="active" href="#">Applicants</a><a class="danger" href="#">Logout</a></aside>
+<main>
+  <div class="row"><div><h2>Application Details</h2><p class="muted">Applied for Python Flask Backend Developer, Nov 26, 2026</p></div>
+    <div class="actions"><button class="btn danger">Reject</button><button class="btn primary">Shortlist Candidate</button></div></div>
+  <div class="card row"><div><h3>Alex Morgan</h3><p class="blue">Python &amp; Flask Backend Developer</p><p class="muted">Kathmandu, Nepal. BSc CSIT. 3 Years Experience</p></div><div class="score"><b>92%</b>Compatibility</div></div>
+  <div class="card note"><strong>Candidate CV Privacy Rule</strong><p>Employers cannot access a candidate's CV simply by viewing their profile. Employers can access the CV only when the candidate has applied for their job.</p></div>
+  <div class="card"><h3>CV Attachment</h3><div class="row"><div><strong id="name">No CV attached</strong><p id="meta" class="muted"></p></div>
+    <div class="actions"><a class="btn" id="view" target="_blank" hidden>View CV</a><a class="btn primary" id="download" hidden>Download CV</a></div></div></div>
+</main></div>
+<script src="js/cv-store.js"></script><script src="js/application.js"></script>
+</body>
+</html>
