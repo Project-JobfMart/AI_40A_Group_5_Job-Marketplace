@@ -45,7 +45,6 @@
                     <p>Keep your skills and experience up to date for accurate job matching.</p>
                 </div>
                 <div class="page-actions">
-                    <a class="button button-outline" href="{{ url_for('auth.cv_preview') }}">Manage CV</a>
                     <button class="button button-outline" id="edit-profile" type="button">Edit Profile</button>
                     <button class="button button-primary" id="save-profile" type="submit" form="candidate-profile-form" disabled>Save Changes</button>
                 </div>
@@ -158,7 +157,13 @@
                                         <li class="skill-item">
                                             <div class="skill-meta"><strong>{{ skill.skill }}</strong><span>{{ skill.level }}</span></div>
                                             <div class="progress-track skill-progress" role="progressbar" aria-label="{{ skill.skill }} proficiency" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ proficiency }}">
-                                                <span style="width: {{ proficiency }}%"></span>
+                                                {% if skill.level == 'Beginner' %}
+                                                    <span style="width: 35%"></span>
+                                                {% elif skill.level == 'Intermediate' %}
+                                                    <span style="width: 68%"></span>
+                                                {% else %}
+                                                    <span style="width: 95%"></span>
+                                                {% endif %}
                                             </div>
                                         </li>
                                     {% endfor %}
