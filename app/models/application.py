@@ -1,5 +1,10 @@
+import pymysql
+
 from app.application_rules import STATUSES, STATUS_LABELS
 from app.models.base_model import BaseModel
+
+_ERR_UNKNOWN_COLUMN = 1054
+_ERR_NO_SUCH_TABLE = 1146
 
 APPLICATIONS_DDL = """CREATE TABLE IF NOT EXISTS applications (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -64,6 +69,44 @@ class Application(BaseModel):
     def recent_for_candidate(self, candidate_id, limit=4):
         return self.list_for_candidate(candidate_id, "", 1, limit)[0]
 
+    def find_applicants_for_job(self, job_id, employer_id):
+        return self.db.fetch_all(
+            "SELECT a.id AS application_id, a.job_id, a.candidate_id, a.status, "
+            "a.applied_at, u.name AS candidate_name, cp.headline, cp.location "
+            "FROM applications a "
+            "JOIN jobs j ON j.id = a.job_id "
+            "JOIN users u ON u.id = a.candidate_id "
+            "LEFT JOIN candidate_profiles cp ON cp.user_id = a.candidate_id "
+            "WHERE a.job_id = %s AND j.employer_id = %s "
+            "ORDER BY a.applied_at DESC, a.id DESC",
+            (job_id, employer_id),
+        )
+
+    def find_applicant(self, application_id, job_id, employer_id):
+        return self.db.fetch_one(
+            "SELECT a.id AS application_id, a.job_id, a.candidate_id, a.status, "
+            "a.applied_at, u.name AS candidate_name, u.email AS candidate_email "
+            "FROM applications a "
+            "JOIN jobs j ON j.id = a.job_id "
+            "JOIN users u ON u.id = a.candidate_id "
+            "WHERE a.id = %s AND a.job_id = %s AND j.employer_id = %s",
+            (application_id, job_id, employer_id),
+        )
+
+    def find_cv(self, candidate_id):
+        try:
+            row = self.db.fetch_one(
+                "SELECT cv_filename, cv_original_name FROM candidate_profiles "
+                "WHERE user_id = %s",
+                (candidate_id,),
+            )
+        except pymysql.err.OperationalError as error:
+            if error.args and error.args[0] in (_ERR_UNKNOWN_COLUMN, _ERR_NO_SUCH_TABLE):
+                return None
+            raise
+        if not row or not row.get("cv_filename"):
+            return None
+        return row
 
 def serialize(row):
     """Row -> JSON-safe dict."""
