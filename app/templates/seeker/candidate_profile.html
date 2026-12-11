@@ -157,7 +157,13 @@
                                         <li class="skill-item">
                                             <div class="skill-meta"><strong>{{ skill.skill }}</strong><span>{{ skill.level }}</span></div>
                                             <div class="progress-track skill-progress" role="progressbar" aria-label="{{ skill.skill }} proficiency" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ proficiency }}">
-                                                <span style="width: {{ proficiency }}%"></span>
+                                                {% if skill.level == 'Beginner' %}
+                                                    <span style="width: 35%"></span>
+                                                {% elif skill.level == 'Intermediate' %}
+                                                    <span style="width: 68%"></span>
+                                                {% else %}
+                                                    <span style="width: 95%"></span>
+                                                {% endif %}
                                             </div>
                                         </li>
                                     {% endfor %}
