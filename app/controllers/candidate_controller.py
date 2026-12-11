@@ -1,12 +1,30 @@
 """
 Candidate Controller - Profile (#7) and Skills Management (#8).
 """
-from flask import flash, render_template, request, session
+import io
+import os
+import uuid
+import zipfile
+
+from flask import (
+    abort,
+    current_app,
+    flash,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+)
+from werkzeug.security import safe_join
+from werkzeug.utils import secure_filename
 
 from app.controllers.base_controller import BaseController
 from app.models.candidate_profile import CandidateProfile
 from app.models.candidate_skill import CandidateSkill
 from app.models.user import User
+
+MAX_CV_SIZE = 5 * 1024 * 1024
+ALLOWED_CV_EXTENSIONS = {".pdf", ".docx"}
 
 
 class CandidateController(BaseController):
@@ -114,3 +132,120 @@ class CandidateController(BaseController):
     def delete_skill(self, skill_id):
         self.skill_model.delete_owned(skill_id, self.get_current_user_id())
         return self.flash_and_redirect("Skill removed.", "success", "candidate.skills")
+
+    def cv(self):
+        user_id = self.get_current_user_id()
+        current_cv = CandidateProfile.get_cv_by_user(user_id)
+
+        if request.method == "POST":
+            if (
+                request.content_length is not None
+                and request.content_length > MAX_CV_SIZE + 64 * 1024
+            ):
+                return self.flash_and_redirect(
+                    "CV files must be 5 MB or smaller.", "warning", "candidate.cv"
+                )
+            uploaded = request.files.get("cv")
+            if not uploaded or not uploaded.filename:
+                return self.flash_and_redirect(
+                    "Choose a PDF or DOCX file to upload.", "warning", "candidate.cv"
+                )
+
+            original_name = secure_filename(uploaded.filename)[:255]
+            extension = os.path.splitext(original_name)[1].lower()
+            if not original_name or extension not in ALLOWED_CV_EXTENSIONS:
+                return self.flash_and_redirect(
+                    "Choose a PDF or DOCX file.", "warning", "candidate.cv"
+                )
+
+            data = uploaded.stream.read(MAX_CV_SIZE + 1)
+            if len(data) > MAX_CV_SIZE:
+                return self.flash_and_redirect(
+                    "CV files must be 5 MB or smaller.", "warning", "candidate.cv"
+                )
+            if not self._valid_cv_content(extension, data):
+                return self.flash_and_redirect(
+                    "The file contents do not match a valid PDF or DOCX file.",
+                    "warning",
+                    "candidate.cv",
+                )
+
+            folder = self._cv_folder()
+            os.makedirs(folder, exist_ok=True)
+            stored_name = f"{uuid.uuid4().hex}{extension}"
+            path = os.path.join(folder, stored_name)
+            with open(path, "xb") as saved_file:
+                saved_file.write(data)
+
+            try:
+                CandidateProfile.save_cv(
+                    user_id, stored_name, original_name, len(data)
+                )
+            except Exception:
+                try:
+                    os.remove(path)
+                except OSError:
+                    current_app.logger.warning("Could not remove an incomplete CV upload.")
+                raise
+
+            old_name = (current_cv or {}).get("cv_filename")
+            old_path = self._resolve_cv_path(old_name)
+            if old_path and os.path.isfile(old_path):
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    current_app.logger.warning("Could not remove a replaced CV file.")
+
+            return self.flash_and_redirect(
+                "CV uploaded successfully.", "success", "candidate.cv"
+            )
+
+        return render_template(
+            "seeker/cv_upload.html",
+            cv=current_cv,
+            max_size_mb=MAX_CV_SIZE // (1024 * 1024),
+        )
+
+    def download_cv(self):
+        cv = CandidateProfile.get_cv_by_user(self.get_current_user_id())
+        path = self._resolve_cv_path((cv or {}).get("cv_filename"))
+        if not path or not os.path.isfile(path):
+            abort(404)
+        folder = self._cv_folder()
+        filename = os.path.basename(path)
+        download_name = (
+            secure_filename((cv or {}).get("cv_original_name") or "") or filename
+        )
+        response = send_from_directory(
+            folder, filename, as_attachment=True, download_name=download_name
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @staticmethod
+    def _valid_cv_content(extension, data):
+        if extension == ".pdf":
+            return data.startswith(b"%PDF-")
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                return "word/document.xml" in archive.namelist()
+        except zipfile.BadZipFile:
+            return False
+
+    @staticmethod
+    def _cv_folder():
+        return current_app.config.get("CV_UPLOAD_FOLDER") or os.path.join(
+            current_app.instance_path, "cv_uploads"
+        )
+
+    def _resolve_cv_path(self, stored_name):
+        if (
+            not stored_name
+            or stored_name != os.path.basename(stored_name)
+            or "\\" in stored_name
+            or "/" in stored_name
+            or os.path.splitext(stored_name)[1].lower() not in ALLOWED_CV_EXTENSIONS
+        ):
+            return None
+        return safe_join(self._cv_folder(), stored_name)

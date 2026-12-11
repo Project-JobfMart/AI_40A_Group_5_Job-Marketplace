@@ -157,10 +157,26 @@ class Database:
                 education VARCHAR(150) NULL,
                 experience_years INT NOT NULL DEFAULT 0,
                 bio TEXT NULL,
+                cv_filename VARCHAR(255) NULL,
+                cv_original_name VARCHAR(255) NULL,
+                cv_size INT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
+
+        profile_columns = {
+            column["Field"] for column in db.fetch_all("SHOW COLUMNS FROM candidate_profiles")
+        }
+        for column, definition in (
+            ("cv_filename", "VARCHAR(255) NULL"),
+            ("cv_original_name", "VARCHAR(255) NULL"),
+            ("cv_size", "INT NULL"),
+        ):
+            if column not in profile_columns:
+                db.execute(
+                    f"ALTER TABLE candidate_profiles ADD COLUMN `{column}` {definition}"
+                )
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS candidate_skills (
