@@ -13,6 +13,7 @@ APPLICATIONS_DDL = """CREATE TABLE IF NOT EXISTS applications (
   cover_note VARCHAR(1000) NULL,
   status ENUM('submitted','in_review','shortlisted','interview','rejected','hired') NOT NULL DEFAULT 'submitted',
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  status_updated_at DATETIME NULL,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_application (job_id, candidate_id),
   INDEX idx_candidate_status (candidate_id, status),
@@ -27,6 +28,24 @@ class Application(BaseModel):
     def ensure_table(self):
         """Idempotent. Call after the `users` and `jobs` tables exist."""
         self.db.execute(APPLICATIONS_DDL)
+        columns = {
+            column["Field"] for column in self.db.fetch_all("SHOW COLUMNS FROM applications")
+        }
+        if "status_updated_at" not in columns:
+            self.db.execute(
+                "ALTER TABLE applications ADD COLUMN status_updated_at DATETIME NULL"
+            )
+        self.db.execute("""
+            CREATE TABLE IF NOT EXISTS application_status_history (
+              id INT AUTO_INCREMENT PRIMARY KEY,
+              application_id INT NOT NULL,
+              status ENUM('submitted','in_review','shortlisted','interview','rejected','hired') NOT NULL,
+              changed_by INT NOT NULL,
+              changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE,
+              FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
 
     def job_for_apply(self, job_id):
         return self.db.fetch_one(
@@ -72,7 +91,7 @@ class Application(BaseModel):
     def find_applicants_for_job(self, job_id, employer_id):
         return self.db.fetch_all(
             "SELECT a.id AS application_id, a.job_id, a.candidate_id, a.status, "
-            "a.applied_at, u.name AS candidate_name, cp.headline, cp.location "
+            "a.applied_at, a.status_updated_at, u.name AS candidate_name, cp.headline, cp.location "
             "FROM applications a "
             "JOIN jobs j ON j.id = a.job_id "
             "JOIN users u ON u.id = a.candidate_id "
@@ -107,6 +126,12 @@ class Application(BaseModel):
         if not row or not row.get("cv_filename"):
             return None
         return row
+
+    def update_status(self, application_id, job_id, employer_id, status):
+        return self.db.update_application_status(
+            application_id, job_id, employer_id, status
+        )
+
 
 def serialize(row):
     """Row -> JSON-safe dict."""

@@ -22,7 +22,23 @@
                 <td>{{ applicant.headline or '-' }}</td>
                 <td>{{ applicant.location or '-' }}</td>
                 <td>{{ applicant.applied_at.strftime('%Y-%m-%d') if applicant.applied_at else '-' }}</td>
-                <td>{{ applicant.status }}</td>
+                <td>
+                    {{ applicant.status|replace('_', ' ')|capitalize }}
+                    {% if applicant.status_updated_at %}
+                        <small class="muted">Updated {{ applicant.status_updated_at.strftime('%Y-%m-%d') }}</small>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('applicant.update_status', job_id=job.id, application_id=applicant.application_id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-small" name="status" value="shortlisted"
+                                {% if applicant.status == 'shortlisted' %}disabled{% endif %}>
+                            Shortlist
+                        </button>
+                        <button class="btn btn-small btn-secondary" name="status" value="rejected"
+                                {% if applicant.status == 'rejected' %}disabled{% endif %}>
+                            Reject
+                        </button>
+                    </form>
+                </td>
                 <td>
                     <a class="btn btn-small btn-primary"
                        href="{{ url_for('applicant.view_applicant', job_id=job.id, application_id=applicant.application_id) }}">
