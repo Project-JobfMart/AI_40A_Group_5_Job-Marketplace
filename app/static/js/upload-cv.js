@@ -22,9 +22,9 @@ $('upload').onclick = async () => {
   try {
     await saveCV(selected);
     $('status').textContent = 'CV uploaded.';
-    setTimeout(() => { location.href = '/cv'; }, 800);
-  } catch {
-    $('status').textContent = 'Upload failed. Try again.';
+    setTimeout(() => location.href = 'cv-preview.html', 800);
+  } catch (e) {
+    $('status').textContent = e.message;
     $('upload').disabled = false;
   }
   $('progress').hidden = true;
