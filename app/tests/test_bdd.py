@@ -1,4 +1,4 @@
-from pytest_bdd import given, parsers, scenarios, then, when
+from test_bdd import given, parsers, scenarios, then, when
 from conftest import login, upload
 
 scenarios("features")
