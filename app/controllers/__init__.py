@@ -1,6 +1,6 @@
 import os
 from flask import Flask, redirect, session
-from .models import db, Job
+from models.py import db, Job
 
 
 def create_app(config=None):
