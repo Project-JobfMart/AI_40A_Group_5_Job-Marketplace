@@ -1,0 +1,6 @@
+{# Status pill: icon + text + outline (never colour-only). Usage: {% from "applications/_macros.html" import status_pill %} #}
+{% macro status_pill(status) %}
+{% set labels = {'submitted':'Submitted','in_review':'In review','shortlisted':'Shortlisted','interview':'Interview','rejected':'Rejected','hired':'Hired'} %}
+{% set icons = {'submitted':'●','in_review':'◔','shortlisted':'★','interview':'☎','rejected':'✕','hired':'✔'} %}
+<span class="app-pill st-{{ status }}"><span aria-hidden="true">{{ icons[status] }}</span> {{ labels[status] }}</span>
+{% endmacro %}
