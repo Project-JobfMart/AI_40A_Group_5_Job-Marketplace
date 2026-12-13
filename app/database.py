@@ -78,6 +78,28 @@ class Database:
         finally:
             connection.close()
 
+    def update_application_status(self, application_id, status, changed_by):
+        """Save the new status and its history row together."""
+        connection = self.__get_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE applications SET status = %s, status_updated_at = NOW() "
+                    "WHERE id = %s",
+                    (status, application_id),
+                )
+                cursor.execute(
+                    "INSERT INTO application_status_history "
+                    "(application_id, status, changed_by) VALUES (%s, %s, %s)",
+                    (application_id, status, changed_by),
+                )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def close(self):
         """Kept so existing code can call db.close(). Each query already
         closes its own connection, so there is nothing left to close."""
@@ -190,6 +212,31 @@ class Database:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 FOREIGN KEY (employer_id) REFERENCES users(id) ON DELETE CASCADE,
                 INDEX idx_status_created (status, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS applications (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                job_id INT NOT NULL,
+                candidate_id INT NOT NULL,
+                status ENUM('Pending', 'Shortlisted', 'Rejected') NOT NULL DEFAULT 'Pending',
+                applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                status_updated_at DATETIME NULL,
+                UNIQUE KEY uq_job_candidate (job_id, candidate_id),
+                FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+                FOREIGN KEY (candidate_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS application_status_history (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                application_id INT NOT NULL,
+                status ENUM('Shortlisted', 'Rejected') NOT NULL,
+                changed_by INT NOT NULL,
+                changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
