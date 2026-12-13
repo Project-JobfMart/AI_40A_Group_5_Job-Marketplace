@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobMart | Upload CV</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="nav"><a class="logo" href="find-jobs.html"><i>JM</i>JobMart</a><form action="find-jobs.html"><input type="search" name="q" placeholder="Search jobs..." aria-label="Search jobs"></form><a class="btn" href="cv-preview.html">← Back to Profile</a></header>
+<main class="narrow card">
+  <h2>Upload Your CV</h2><p class="muted">Accepted formats: PDF and DOCX. Maximum file size: 5 MB</p>
+  <label id="drop" class="drop"><strong>Drag and drop your CV here or <u>Browse Files</u></strong><span class="muted">PDF or DOCX up to 5 MB</span><input id="file" type="file" accept=".pdf,.docx" class="sr"></label>
+  <p id="status" role="status"></p><progress id="progress" max="100" hidden></progress>
+  <div class="actions"><a class="btn" href="cv-preview.html">Cancel</a><button class="btn primary" id="upload" disabled>Upload</button></div>
+</main>
+<script src="js/cv-store.js"></script><script src="js/upload-cv.js"></script>
+</body>
+</html>
