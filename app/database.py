@@ -10,8 +10,9 @@ class Database:
     def __init__(self):
         """Nothing to open here: a connection is opened for each query."""
 
-    def __get_connection(self):
-        """Open a new MySQL connection (private: only this class uses it)."""
+    @staticmethod
+    def connect():
+        """Open a new MySQL connection for the feature models."""
         return pymysql.connect(
             host=config.MYSQL_HOST,
             user=config.MYSQL_USER,
@@ -20,6 +21,9 @@ class Database:
             cursorclass=pymysql.cursors.DictCursor,
             charset="utf8mb4",
         )
+
+    def __get_connection(self):
+        return self.connect()
 
     def fetch_one(self, query, params=None):
         """Run a query and return ONE result (or None)."""
@@ -102,6 +106,17 @@ class Database:
                 reset_token VARCHAR(64) NULL,
                 reset_expires DATETIME NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS cvs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                original_name VARCHAR(255) NOT NULL,
+                stored_name VARCHAR(100) NOT NULL UNIQUE,
+                uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
