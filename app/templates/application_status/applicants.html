@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Applicants | JobMart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='application_status/application_status.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">JobMart</strong>
+    <span class="tag">Employer</span>
+  </header>
+
+  <main>
+    <h1>Applicants</h1>
+    <p id="message" class="message" role="alert" hidden></p>
+
+    {% for item in applications %}
+    <article class="card" data-url="{{ url_for('applications.update_status', application_id=item.id) }}"
+             data-name="{{ item.applicant_name }}">
+      <div>
+        <h2>{{ item.applicant_name }}</h2>
+        <p>{{ item.job_title }}</p>
+        <p class="muted">Applied on {{ format_time(item.applied_at) }}</p>
+      </div>
+      <div class="state">
+        <span class="status status-{{ item.status|lower }}">{{ item.status }}</span>
+        <span class="muted updated">{% if item.status_updated_at %}Updated {{ format_time(item.status_updated_at) }}{% endif %}</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" data-status="Rejected"
+                {% if item.status == 'Rejected' %}disabled{% endif %}>Reject</button>
+        <button type="button" class="btn btn-primary" data-status="Shortlisted"
+                {% if item.status == 'Shortlisted' %}disabled{% endif %}>Shortlist</button>
+      </div>
+    </article>
+    {% else %}
+    <p class="card">No applications yet.</p>
+    {% endfor %}
+  </main>
+
+  <script src="{{ url_for('static', filename='application_status/application_status.js') }}"></script>
+</body>
+</html>
