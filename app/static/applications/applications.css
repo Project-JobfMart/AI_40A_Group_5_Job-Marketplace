@@ -1,0 +1,40 @@
+/* User Story #14: Apply widget + My Applications. Uses your theme variables when present, sensible fallbacks otherwise. */
+.aw,.app-page{--aw-primary:var(--btn-bg,var(--primary,#1a5cf5));--aw-soft:var(--primary-soft,#e8f0ff);--aw-border:var(--border,#dbe3ef);--aw-surface:var(--surface,#fff);--aw-text:var(--text,#0b1b33);--aw-muted:var(--muted,#64748b);--aw-ok:var(--success,#059669);--aw-danger:var(--danger,#dc2626);--aw-warn:var(--warning,#b45309)}
+.aw{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.aw [hidden]{display:none!important}
+.aw-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid transparent;font:600 15px/1 inherit;cursor:pointer;text-decoration:none;transition:background .2s,transform .12s}
+.aw-btn:active{transform:scale(.98)}.aw-primary{background:var(--aw-primary);color:#fff}.aw-primary:hover{filter:brightness(.92);color:#fff}
+.aw-ghost{background:transparent;color:var(--aw-text);border-color:var(--aw-border)}.aw-btn[disabled]{opacity:.6;pointer-events:none}
+.aw-btn.is-loading{color:transparent;position:relative}.aw-btn.is-loading::after{content:"";position:absolute;width:18px;height:18px;border:2.5px solid #fff;border-right-color:transparent;border-radius:50%;animation:aw-spin .7s linear infinite}
+@keyframes aw-spin{to{transform:rotate(360deg)}}
+.aw-applied{display:flex;gap:12px;align-items:center;background:var(--success-bg,#ecfdf5);border:1px solid var(--aw-ok);border-radius:12px;padding:10px 14px;color:var(--aw-text)}
+.aw-applied>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.aw-check{color:var(--aw-ok);font-size:20px}
+.aw-closed{margin:0;padding:10px 14px;border-radius:8px;background:var(--warning-bg,#fffbeb);color:var(--aw-warn);font-weight:500}
+.aw-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+.aw-dialog{border:1px solid var(--aw-border);border-radius:16px;padding:24px;width:min(520px,92vw);background:var(--aw-surface);color:var(--aw-text);box-shadow:0 12px 32px rgba(15,42,74,.25)}
+.aw-dialog::backdrop{background:rgba(11,27,51,.55)}.aw-dialog h2{margin:0 0 12px;font-size:20px}
+.aw-dialog label{display:block;font-weight:600;margin-bottom:6px;font-size:14px}
+.aw-dialog textarea{width:100%;min-height:110px;padding:10px 12px;border:1px solid var(--aw-border);border-radius:8px;font:inherit;color:inherit;background:var(--aw-surface);resize:vertical}
+.aw-dialog textarea:focus{outline:3px solid var(--aw-primary);outline-offset:1px}
+.aw-count{text-align:right;color:var(--aw-muted);font-size:13px;margin:4px 0 8px}.aw-count.over{color:var(--aw-danger);font-weight:600}
+.aw-error{color:var(--aw-danger);background:var(--danger-bg,#fef2f2);padding:8px 12px;border-radius:8px;margin:0 0 12px;font-size:14px}
+.aw-row{display:flex;gap:10px;flex-wrap:wrap}
+.aw-toasts{position:fixed;top:76px;right:16px;z-index:100;display:grid;gap:8px;max-width:min(380px,calc(100vw - 32px))}
+.aw-toast{background:var(--aw-surface);color:var(--aw-text);border:1px solid var(--aw-border);border-left:5px solid var(--aw-primary);border-radius:12px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,42,74,.18);animation:aw-in .2s ease-out}
+.aw-toast.success{border-left-color:var(--aw-ok)}.aw-toast.error{border-left-color:var(--aw-danger)}.aw-toast.info{border-left-color:var(--aw-primary)}
+@keyframes aw-in{from{opacity:0;transform:translateY(-6px)}}
+/* My Applications */
+.app-page{max-width:900px}
+.app-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px}
+.app-tabs a{padding:8px 14px;border-radius:999px;background:var(--aw-surface);border:1px solid var(--aw-border);text-decoration:none;color:var(--aw-text);min-height:40px;display:inline-flex;gap:6px;align-items:center;font-weight:500}
+.app-tabs a[aria-current]{background:var(--aw-primary);border-color:var(--aw-primary);color:#fff}.app-count{opacity:.8;font-size:12px}
+.app-card{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--aw-surface);border:1px solid var(--aw-border);border-radius:16px;padding:16px 20px;margin-bottom:12px;transition:box-shadow .3s,border-color .3s}
+.app-card.highlight{border-color:var(--aw-ok);box-shadow:0 0 0 3px var(--success-bg,#ecfdf5)}
+.app-title{font:600 17px/1.3 inherit;color:var(--aw-text);text-decoration:none}.app-title:hover{color:var(--aw-primary)}
+.app-meta{margin:4px 0 0;color:var(--aw-muted);font-size:13px}.app-closed{color:var(--aw-warn);font-weight:600}
+.app-pill{display:inline-flex;gap:6px;align-items:center;border:1.5px solid currentColor;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:var(--aw-surface);white-space:nowrap}
+.st-submitted{color:var(--st-submitted,#475569)}.st-in_review{color:var(--st-in_review,#b45309)}.st-shortlisted{color:var(--st-shortlisted,#1a5cf5)}.st-interview{color:var(--st-interview,#7c3aed)}.st-hired{color:var(--st-hired,#059669)}.st-rejected{color:var(--st-rejected,#dc2626)}
+.app-empty{text-align:center;padding:40px 16px;display:grid;justify-items:center;gap:8px}
+.app-empty-art{width:88px;height:88px;border-radius:50%;background:var(--aw-soft);color:var(--aw-primary);display:grid;place-items:center;font-size:36px}
+.app-pages{display:flex;gap:6px;justify-content:center;margin:20px 0}.app-pages a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--aw-border);border-radius:8px;text-decoration:none;color:var(--aw-text);background:var(--aw-surface)}.app-pages a[aria-current]{background:var(--aw-primary);color:#fff;border-color:var(--aw-primary)}
+@media (prefers-reduced-motion:reduce){.aw *,.app-card,.aw-toast{animation:none!important;transition:none!important}}
