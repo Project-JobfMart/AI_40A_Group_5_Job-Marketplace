@@ -1,6 +1,7 @@
 """
 AuthRoutes - bundles authentication, recovery, landing page, and dashboard routes.
 """
+from flask import Blueprint
 from flask import Blueprint, render_template
 
 from app.auth import login_required
