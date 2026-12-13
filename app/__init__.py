@@ -66,7 +66,13 @@ def create_app(init_db=True):
         JobRoutes(),
         ApplicantRoutes(),
     ):
+    from app.routes.application_routes import ApplicationRoutes
+
+    for routes in (AuthRoutes(), CandidateRoutes(), CompanyRoutes(), JobRoutes(), ApplicationRoutes()):
         app.register_blueprint(routes.register())
+
+    from app.applications_feature import init_app as init_applications
+    init_applications(app, init_db)
 
     @app.errorhandler(403)
     def forbidden(e):
