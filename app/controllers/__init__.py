@@ -4,6 +4,7 @@ from app.controllers.candidate_controller import CandidateController
 from app.controllers.company_controller import CompanyController
 from app.controllers.job_controller import JobController
 
+
 __all__ = [
     "AuthController",
     "BaseController",

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ applicant.candidate_name }} &mdash; JobMart{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>{{ applicant.candidate_name }}</h2>
+        <p class="muted">Applicant for {{ job.title }}</p>
+    </div>
+    <a href="{{ url_for('applicant.view_applicants', job_id=job.id) }}" class="btn btn-secondary">
+        Back to Applicants
+    </a>
+</div>
+
+<section class="card">
+    <h3>Application</h3>
+    <div class="card-row"><strong>Status</strong><span>{{ applicant.status }}</span></div>
+    <div class="card-row">
+        <strong>Applied</strong>
+        <span>{{ applicant.applied_at.strftime('%Y-%m-%d') if applicant.applied_at else '-' }}</span>
+    </div>
+    <div class="card-row"><strong>Email</strong><span>{{ applicant.candidate_email }}</span></div>
+</section>
+
+<section class="card">
+    <h3>Candidate Profile</h3>
+    {% if profile %}
+    <div class="card-row"><strong>Headline</strong><span>{{ profile.headline or '-' }}</span></div>
+    <div class="card-row"><strong>Location</strong><span>{{ profile.location or '-' }}</span></div>
+    <div class="card-row"><strong>Phone</strong><span>{{ profile.phone or '-' }}</span></div>
+    <div class="card-row"><strong>Education</strong><span>{{ profile.education or '-' }}</span></div>
+    <div class="card-row"><strong>Experience</strong><span>{{ profile.experience_years or 0 }} years</span></div>
+    {% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
+    {% else %}
+    <p class="muted">No profile information is available.</p>
+    {% endif %}
+
+    <h3>Skills</h3>
+    {% if skills %}
+    <ul>
+        {% for skill in skills %}
+        <li>{{ skill.skill }}{% if skill.level %} ({{ skill.level }}){% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No skills listed.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h3>Resume</h3>
+    {% if cv_available %}
+    <a class="btn btn-primary"
+       href="{{ url_for('applicant.download_cv', job_id=job.id, application_id=applicant.application_id) }}">
+        Download {{ cv.cv_original_name or 'CV' }}
+    </a>
+    {% else %}
+    <p class="muted">No resume is available.</p>
+    {% endif %}
+</section>
+{% endblock %}
