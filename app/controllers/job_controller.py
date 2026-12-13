@@ -28,6 +28,7 @@ class JobController(BaseController):
         if job_type not in Job.JOB_TYPES:
             job_type = ""
         page = max(request.args.get("page", 1, type=int), 1)
+        page = max(request.args.get("page", 1, type=int),1)
 
         jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
         pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
