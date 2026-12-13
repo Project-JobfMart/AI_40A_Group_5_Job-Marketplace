@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobMart | Find Jobs</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
+</head>
+<body>
+<header class="nav"><a class="logo" href="{{ url_for('auth.home') }}"><i>JM</i>JobMart</a><span>Keyword Search</span></header>
+<main class="search-page">
+  <h1>Find jobs</h1>
+  <form id="searchForm" class="searchbar" role="search">
+    <label class="sr-only" for="q">Search by keyword</label>
+    <input id="q" name="q" type="search" minlength="2" maxlength="100" placeholder="Job title or keyword" required>
+    <button class="btn primary" type="submit">Search</button>
+  </form>
+  <p id="count" class="muted" aria-live="polite"></p>
+  <section id="jobs" aria-live="polite" aria-label="Search results"></section>
+  <nav id="pages" class="pages" aria-label="Search result pages"></nav>
+</main>
+<script src="{{ url_for('static', filename='js/search.js') }}" defer></script>
+</body>
+</html>
