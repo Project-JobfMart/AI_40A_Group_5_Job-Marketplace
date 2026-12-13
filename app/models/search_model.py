@@ -11,7 +11,7 @@ class SearchModel:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, title, location FROM jobs "
-                    "WHERE status = 'open' AND (title LIKE %s OR description LIKE %s) "
+                    "WHERE title LIKE %s OR description LIKE %s "
                     "ORDER BY id DESC LIMIT %s OFFSET %s",
                     (pattern, pattern, limit, offset),
                 )
