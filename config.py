@@ -6,7 +6,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-to-a-random-secret-key")
 # MySQL settings (database flask_crud must already exist - see README)
 MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")
 MYSQL_USER = os.environ.get("MYSQL_USER", "root")
-MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
+MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "Softwarica2064")
 MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "flask_crud")
 
 # Email (User Stories #2 and #4).
