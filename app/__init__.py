@@ -20,6 +20,8 @@ def create_app(init_db=True):
         static_url_path="/static",
     )
     app.secret_key = config.SECRET_KEY
+    app.config.setdefault("UPLOAD_FOLDER", os.path.join(app.instance_path, "cvs"))
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -56,10 +58,25 @@ def create_app(init_db=True):
     from app.routes.auth_routes import AuthRoutes
     from app.routes.candidate_routes import CandidateRoutes
     from app.routes.company_routes import CompanyRoutes
+    from app.controllers.cv_controller import CVController
+    from app.controllers.search_controller import SearchController
+    from app.models.cv_model import CVModel
+    from app.models.search_model import SearchModel
+    from app.routes.cv_routes import CVRoutes
     from app.routes.job_routes import JobRoutes
+    from app.routes.search_routes import SearchRoutes
 
     for routes in (AuthRoutes(), CandidateRoutes(), CompanyRoutes(), JobRoutes()):
         app.register_blueprint(routes.register())
+
+    cv_controller = CVController(
+        CVModel(Database.connect), app.config["UPLOAD_FOLDER"]
+    )
+    search_controller = SearchController(SearchModel(Database.connect))
+    app.register_blueprint(CVRoutes(cv_controller).blueprint)
+    app.register_blueprint(
+        SearchRoutes(search_controller).blueprint
+    )
 
     @app.errorhandler(403)
     def forbidden(e):
