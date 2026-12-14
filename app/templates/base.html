@@ -13,12 +13,18 @@
     <header class="navbar">
         <div class="nav-inner">
             <a class="nav-brand" href="{{ url_for('auth.home') }}">
+                <span class="brand-mark">J</span>
+                <span>JobMart</span>
                 <img class="nav-brand-logo" src="{{ url_for('static', filename='auth/jobmart-logo.png') }}" alt="JobMart Nepal">
             </a>
 
             <nav class="nav-links" aria-label="Main navigation">
                 {% if session.get('user_id') %}
                     <a href="{{ url_for('auth.dashboard') }}">Dashboard</a>
+                    <a href="{{ url_for('job.browse_jobs') }}">Browse Jobs</a>
+                    {% if session.get('role') == 'candidate' %}
+                        <a href="{{ url_for('candidate.profile') }}">Profile</a>
+                        <a href="{{ url_for('candidate.skills') }}">Skills</a>
                     {% if session.get('role') != 'employer' %}
                         <a href="{{ url_for('job.browse_jobs') }}">Browse Jobs</a>
                     {% endif %}

@@ -8,6 +8,7 @@ from app.routes.job_routes import JobRoutes
 
 
 def register_routes(app: Flask):
+    for routes in (AuthRoutes(), CandidateRoutes(), CompanyRoutes(), JobRoutes()):
     for routes in (
         AuthRoutes(),
         CandidateRoutes(),

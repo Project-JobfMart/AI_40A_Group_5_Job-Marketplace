@@ -13,6 +13,9 @@
             <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">+ Post a Job</a>
         {% endif %}
     </div>
+    {% if session.get('role') == 'employer' %}
+        <a href="{{ url_for('job.create_job') }}" class="btn btn-primary">+ Post a Job</a>
+    {% endif %}
 </div>
 
 <form class="filter-bar" method="GET" action="{{ url_for('job.browse_jobs') }}">
