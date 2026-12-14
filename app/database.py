@@ -267,3 +267,4 @@ class Database:
                 "VALUES (%s, %s, %s, 'admin', 1)",
                 ("Admin", "admin@example.com", ADMIN_PASSWORD_HASH),
             )
+            )
