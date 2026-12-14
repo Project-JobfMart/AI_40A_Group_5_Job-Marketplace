@@ -91,6 +91,11 @@ a:hover {
   color: #fff;
   font-size: 16px;
   font-weight: 700;
+.nav-brand-logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
 }
 
 .nav-links {

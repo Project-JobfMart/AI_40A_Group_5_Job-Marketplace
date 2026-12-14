@@ -65,7 +65,7 @@ class AuthController(BaseController):
                 errors["email"] = "An account with this email already exists."
 
             if errors:
-                return render_template("register.html", form=form, errors=errors)
+                return render_template("auth/register.html", form=form, errors=errors)
 
             user_id = User.create(
                 name=form["name"],
@@ -82,22 +82,25 @@ class AuthController(BaseController):
                 "Verify your JobMart email",
                 f"Hello {form['name']},\n\nConfirm your email address by visiting:\n{verify_url}\n",
             )
-            return self.flash_and_redirect(
-                "Account created successfully! Sign in to continue.",
-                "success",
-                "auth.login",
+            return render_template(
+                "auth/verification_pending.html",
+                email=form["email"],
+                smtp_configured=bool(config.SMTP_HOST),
             )
 
-        return render_template("register.html", form={"role": "candidate"}, errors={})
+        return render_template("auth/register.html", form={"role": "candidate"}, errors={})
 
     def verify_email(self, token):
         if User.verify_by_token(token):
-            target = "auth.dashboard" if self.is_logged_in() else "auth.login"
-            return self.flash_and_redirect("Email verified successfully.", "success", target)
-        return self.flash_and_redirect(
-            "Verification link is invalid or has already been used.",
-            "danger",
-            "auth.login",
+            return render_template(
+                "auth/verification_result.html",
+                success=True,
+                message="Your email has been verified. You can now sign in.",
+            )
+        return render_template(
+            "auth/verification_result.html",
+            success=False,
+            message="This verification link is invalid or has already been used.",
         )
 
     def resend_verification(self):
@@ -114,12 +117,12 @@ class AuthController(BaseController):
                     "Verify your JobMart email",
                     f"Hello {user['name']},\n\nVerify your account at:\n{verify_url}\n",
                 )
-            return self.flash_and_redirect(
+            flash(
                 "If your account needs verification, a new link has been sent (check the server terminal).",
                 "success",
-                "auth.login",
             )
-        return render_template("resend_verification.html")
+            return redirect(url_for("auth.resend_verification"))
+        return render_template("auth/resend_verify.html")
 
     # ── Login (#3) & Logout ─────────────────────────────────
 
@@ -134,7 +137,7 @@ class AuthController(BaseController):
 
             if not email or not password:
                 return render_template(
-                    "login.html",
+                    "auth/login.html",
                     email=email,
                     selected_role=selected_role,
                     error="Email and password are required.",
@@ -143,7 +146,7 @@ class AuthController(BaseController):
             user_data = User.find_by_email(email)
             if not user_data or not User.check_password(user_data, password):
                 return render_template(
-                    "login.html",
+                    "auth/login.html",
                     email=email,
                     selected_role=selected_role,
                     error="Invalid email or password.",
@@ -151,10 +154,19 @@ class AuthController(BaseController):
 
             if selected_role and normalize_role(selected_role) != normalize_role(user_data["role"]):
                 return render_template(
-                    "login.html",
+                    "auth/login.html",
                     email=email,
                     selected_role=selected_role,
                     error="Selected account type does not match this email.",
+                )
+
+            if not user_data.get("email_verified"):
+                return render_template(
+                    "auth/login.html",
+                    email=email,
+                    selected_role=selected_role,
+                    error="Please verify your email before signing in.",
+                    verification_required=True,
                 )
 
             session["user_id"] = user_data["id"]
@@ -167,7 +179,7 @@ class AuthController(BaseController):
                 "auth.dashboard",
             )
 
-        return render_template("login.html", email="", selected_role="", error="")
+        return render_template("auth/login.html", email="", selected_role="", error="")
 
     def logout(self):
         session.clear()
@@ -198,7 +210,7 @@ class AuthController(BaseController):
                 "success",
                 "auth.login",
             )
-        return render_template("forget_password.html", email="")
+        return render_template("auth/forgot_password.html", email="")
 
     def reset_password(self, token):
         user = User.find_by_reset_token(token)
@@ -215,10 +227,10 @@ class AuthController(BaseController):
             failed = password_failures(password, user["email"])
             if failed:
                 flash(password_error_message(failed), "danger")
-                return render_template("reset_password.html", token=token)
+                return render_template("auth/reset_password.html", token=token)
             if password != confirm:
                 flash("Passwords don't match.", "danger")
-                return render_template("reset_password.html", token=token)
+                return render_template("auth/reset_password.html", token=token)
 
             User.update_password(user["id"], password)
             User.clear_reset_token(user["id"])
@@ -228,7 +240,7 @@ class AuthController(BaseController):
                 "auth.login",
             )
 
-        return render_template("reset_password.html", token=token)
+        return render_template("auth/reset_password.html", token=token)
 
     def change_password(self):
         if request.method == "POST":
@@ -247,7 +259,7 @@ class AuthController(BaseController):
             if errors:
                 for message in errors.values():
                     flash(message, "danger")
-                return render_template("change_password.html")
+                return render_template("auth/change_password.html")
 
             User.update_password(user["id"], new_password)
             return self.flash_and_redirect(
@@ -256,7 +268,7 @@ class AuthController(BaseController):
                 "auth.dashboard",
             )
 
-        return render_template("change_password.html")
+        return render_template("auth/change_password.html")
 
     # ── Dashboard ───────────────────────────────────────────
 

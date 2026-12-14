@@ -10,8 +10,9 @@ class Database:
     def __init__(self):
         """Nothing to open here: a connection is opened for each query."""
 
-    def __get_connection(self):
-        """Open a new MySQL connection (private: only this class uses it)."""
+    @staticmethod
+    def connect():
+        """Open a new MySQL connection for the feature models."""
         return pymysql.connect(
             host=config.MYSQL_HOST,
             user=config.MYSQL_USER,
@@ -20,6 +21,9 @@ class Database:
             cursorclass=pymysql.cursors.DictCursor,
             charset="utf8mb4",
         )
+
+    def __get_connection(self):
+        return self.connect()
 
     def fetch_one(self, query, params=None):
         """Run a query and return ONE result (or None)."""
@@ -60,7 +64,7 @@ class Database:
             with connection.cursor() as cursor:
                 cursor.execute(
                     "INSERT INTO users (name, email, password, role, email_verified) "
-                    "VALUES (%s, %s, %s, %s, 1)",
+                    "VALUES (%s, %s, %s, %s, 0)",
                     (name, email, password_hash, role),
                 )
                 user_id = cursor.lastrowid
@@ -72,6 +76,28 @@ class Database:
                     )
             connection.commit()
             return user_id
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def update_application_status(self, application_id, status, changed_by):
+        """Save the new status and its history row together."""
+        connection = self.__get_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE applications SET status = %s, status_updated_at = NOW() "
+                    "WHERE id = %s",
+                    (status, application_id),
+                )
+                cursor.execute(
+                    "INSERT INTO application_status_history "
+                    "(application_id, status, changed_by) VALUES (%s, %s, %s)",
+                    (application_id, status, changed_by),
+                )
+            connection.commit()
         except Exception:
             connection.rollback()
             raise
@@ -102,6 +128,17 @@ class Database:
                 reset_token VARCHAR(64) NULL,
                 reset_expires DATETIME NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS cvs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                original_name VARCHAR(255) NOT NULL,
+                stored_name VARCHAR(100) NOT NULL UNIQUE,
+                uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
@@ -145,6 +182,34 @@ class Database:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
+        company_columns = {
+            column["Field"] for column in db.fetch_all("SHOW COLUMNS FROM company_profiles")
+        }
+        if "name" in company_columns or "size" in company_columns:
+            company_migration = []
+            if "name" in company_columns and "company_name" not in company_columns:
+                company_migration.append(
+                    "CHANGE COLUMN `name` `company_name` VARCHAR(150) NOT NULL"
+                )
+            if "size" in company_columns and "company_size" not in company_columns:
+                company_migration.append(
+                    "CHANGE COLUMN `size` `company_size` VARCHAR(30) NULL"
+                )
+            if "industry" in company_columns:
+                company_migration.append("MODIFY COLUMN `industry` VARCHAR(100) NULL")
+            if "location" in company_columns:
+                company_migration.append("MODIFY COLUMN `location` VARCHAR(150) NULL")
+            if "website" in company_columns:
+                company_migration.append(
+                    "MODIFY COLUMN `website` VARCHAR(255) NULL DEFAULT ''"
+                )
+            if "description" in company_columns:
+                company_migration.append("MODIFY COLUMN `description` TEXT NULL")
+            if company_migration:
+                db.execute(
+                    "ALTER TABLE company_profiles " + ", ".join(company_migration)
+                )
+
         db.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -165,6 +230,31 @@ class Database:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS applications (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                job_id INT NOT NULL,
+                candidate_id INT NOT NULL,
+                status ENUM('Pending', 'Shortlisted', 'Rejected') NOT NULL DEFAULT 'Pending',
+                applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                status_updated_at DATETIME NULL,
+                UNIQUE KEY uq_job_candidate (job_id, candidate_id),
+                FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+                FOREIGN KEY (candidate_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS application_status_history (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                application_id INT NOT NULL,
+                status ENUM('Shortlisted', 'Rejected') NOT NULL,
+                changed_by INT NOT NULL,
+                changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
         # First admin account (only if there is no admin yet).
         # ADMIN_PASSWORD_HASH is the stored (hashed) form of "admin123".
         ADMIN_PASSWORD_HASH = (
@@ -176,4 +266,5 @@ class Database:
                 "INSERT INTO users (name, email, password, role, email_verified) "
                 "VALUES (%s, %s, %s, 'admin', 1)",
                 ("Admin", "admin@example.com", ADMIN_PASSWORD_HASH),
+            )
             )
