@@ -1,0 +1,106 @@
+"""Application submission and status model (Stories 14-16)."""
+
+from typing import Any, Dict, List, Optional
+
+from app.database import Database
+from app.models.base_model import BaseModel
+
+
+VALID_STATUSES = [
+    "Applied",
+    "Under Review",
+    "Shortlisted",
+    "Interview",
+    "Offered",
+    "Rejected",
+]
+
+
+class ApplicationModel(BaseModel):
+    """Manages job applications, applicant lists, and status changes."""
+
+    table_name = "applications"
+
+    def __init__(self, db: Database) -> None:
+        super().__init__(db)
+
+    def find_by_job_and_user(self, job_id: int, user_id: int) -> Optional[Dict[str, Any]]:
+        return self.db.fetch_one(
+            "SELECT id, job_id, user_id, status, cover_note, created_at, updated_at "
+            "FROM applications WHERE job_id = %s AND user_id = %s",
+            (int(job_id), int(user_id)),
+        )
+
+    def find_by_id(self, app_id: int) -> Optional[Dict[str, Any]]:
+        return self.db.fetch_one(
+            """
+            SELECT a.*, j.title AS job_title, j.company_id, c.owner_id AS employer_user_id,
+                   c.name AS company_name, u.name AS candidate_name, u.email AS candidate_email
+            FROM applications a
+            JOIN jobs j ON j.id = a.job_id
+            JOIN companies c ON c.id = j.company_id
+            JOIN users u ON u.id = a.user_id
+            WHERE a.id = %s
+            """,
+            (int(app_id),),
+        )
+
+    def create_application(self, job_id: int, user_id: int, cover_note: str) -> int:
+        return self.db.execute(
+            """
+            INSERT INTO applications (job_id, user_id, status, cover_note)
+            VALUES (%s, %s, 'Applied', %s)
+            """,
+            (int(job_id), int(user_id), (cover_note or "").strip()),
+        )
+
+    def list_seeker_applications(self, user_id: int) -> List[Dict[str, Any]]:
+        return self.db.fetch_all(
+            """
+            SELECT a.*, j.title AS job_title, j.location AS job_location, j.type AS job_type,
+                   j.status AS job_status, c.name AS company_name
+            FROM applications a
+            JOIN jobs j ON j.id = a.job_id
+            JOIN companies c ON c.id = j.company_id
+            WHERE a.user_id = %s
+            ORDER BY a.updated_at DESC, a.id DESC
+            """,
+            (int(user_id),),
+        )
+
+    def list_job_applicants(self, job_id: int) -> List[Dict[str, Any]]:
+        return self.db.fetch_all(
+            """
+            SELECT a.*, u.name AS candidate_name, u.email AS candidate_email,
+                   cp.headline, cp.education, cp.experience_years, cp.location,
+                   cp.cv_filename, cp.cv_path, cp.preferences_json
+            FROM applications a
+            JOIN users u ON u.id = a.user_id
+            LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+            WHERE a.job_id = %s
+            ORDER BY a.created_at DESC, a.id DESC
+            """,
+            (int(job_id),),
+        )
+
+    def has_employer_access_to_candidate(self, employer_user_id: int, candidate_user_id: int) -> bool:
+        row = self.db.fetch_one(
+            """
+            SELECT a.id
+            FROM applications a
+            JOIN jobs j ON j.id = a.job_id
+            JOIN companies c ON c.id = j.company_id
+            WHERE c.owner_id = %s AND a.user_id = %s
+            LIMIT 1
+            """,
+            (int(employer_user_id), int(candidate_user_id)),
+        )
+        return row is not None
+
+    def update_status(self, app_id: int, status: str) -> int:
+        if status not in VALID_STATUSES:
+            return 0
+        return self.db.execute(
+            "UPDATE applications SET status = %s WHERE id = %s",
+            (status, int(app_id)),
+        )
