@@ -1,0 +1,143 @@
+/* Design Tokens — Clean Modern SaaS System (10-Step Neutrals, 1 Brand, 1 Accent, Light & Dark) */
+
+:root {
+  /* 10-Step Neutral Scale (Cool Slate) */
+  --neutral-50: #f8fafc;
+  --neutral-100: #f1f5f9;
+  --neutral-200: #e2e8f0;
+  --neutral-300: #cbd5e1;
+  --neutral-400: #94a3b8;
+  --neutral-500: #64748b;
+  --neutral-600: #475569;
+  --neutral-700: #334155;
+  --neutral-800: #1e293b;
+  --neutral-900: #0f172a;
+  --neutral-950: #090d16;
+
+  /* Brand & Accent */
+  --brand-600: #1d4ed8;
+  --brand-700: #1e40af;
+  --brand-50: #eff6ff;
+  --brand-100: #dbeafe;
+
+  --accent-600: #b45309;
+  --accent-700: #92400e;
+  --accent-50: #fffbeb;
+  --accent-100: #fef3c7;
+
+  /* Semantic Colors (WCAG AA Paired) */
+  --success: #15803d;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+
+  --info: #0369a1;
+  --info-bg: #f0f9ff;
+  --info-border: #bae6fd;
+
+  /* Surface & Text Mapping (Light Mode) */
+  --bg: var(--neutral-50);
+  --surface: #ffffff;
+  --surface-subtle: var(--neutral-100);
+  --surface-code: #0f172a;
+  --text: var(--neutral-900);
+  --text-secondary: var(--neutral-600);
+  --text-muted: var(--neutral-500);
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+
+  --primary: var(--brand-600);
+  --primary-hover: var(--brand-700);
+  --primary-soft: var(--brand-50);
+  --primary-border: #bfdbfe;
+  --accent: var(--accent-600);
+  --accent-hover: var(--accent-700);
+  --accent-soft: var(--accent-50);
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Modular Type Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-hero: clamp(2rem, 3.6vw, 2.85rem);
+
+  /* 4px Base / 8px Rhythm Spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* Deliberate 3-Step Radius Scale (4 / 8 / 12) */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* 3-Level Elevation Scale */
+  --elev-1: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --elev-2: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --elev-3: 0 16px 36px rgba(15, 23, 42, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06);
+
+  /* Functional Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-med: 220ms;
+}
+
+[data-theme="dark"] {
+  --bg: var(--neutral-950);
+  --surface: #0f1623;
+  --surface-subtle: var(--neutral-900);
+  --surface-code: #070b12;
+  --text: var(--neutral-50);
+  --text-secondary: var(--neutral-300);
+  --text-muted: var(--neutral-400);
+  --border: var(--neutral-800);
+  --border-strong: var(--neutral-700);
+
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+  --primary-soft: rgba(96, 165, 250, 0.14);
+  --primary-border: rgba(96, 165, 250, 0.34);
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.15);
+
+  --success: #4ade80;
+  --success-bg: rgba(21, 128, 61, 0.16);
+  --success-border: rgba(74, 222, 128, 0.32);
+
+  --warning: #fbbf24;
+  --warning-bg: rgba(180, 83, 9, 0.18);
+  --warning-border: rgba(251, 191, 36, 0.34);
+
+  --danger: #f87171;
+  --danger-bg: rgba(185, 28, 28, 0.18);
+  --danger-border: rgba(248, 113, 113, 0.34);
+
+  --info: #38bdf8;
+  --info-bg: rgba(3, 105, 161, 0.18);
+  --info-border: rgba(56, 189, 248, 0.34);
+
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --elev-2: 0 6px 16px rgba(0, 0, 0, 0.42);
+  --elev-3: 0 20px 44px rgba(0, 0, 0, 0.6);
+}
