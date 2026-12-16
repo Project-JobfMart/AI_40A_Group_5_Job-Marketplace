@@ -1,76 +1,73 @@
+"""Role normalization & RBAC decorators preserved and unified from GitHub repository."""
+
 from functools import wraps
+from typing import Callable, Optional
 
-from flask import flash, redirect, request, session, url_for
+from flask import flash, g, jsonify, redirect, request, session, url_for
 
-VALID_ROLES = {"job_seeker", "employer", "administrator"}
-ROLES = ("candidate", "employer", "admin")
-ROLE_ALIASES = {
-    "job seeker": "job_seeker",
-    "job_seeker": "job_seeker",
-    "candidate": "job_seeker",
-    "employer": "employer",
-    "administrator": "administrator",
-    "admin": "administrator",
-}
+from app.validation import ROLE_ALIASES, VALID_ROLES, normalize_role
 
 
-def normalize_role(role):
-    if not isinstance(role, str):
-        return None
-
-    normalized = role.strip().lower().replace("-", "_").replace(" ", "_")
-    normalized = ROLE_ALIASES.get(normalized, normalized)
-    return normalized if normalized in VALID_ROLES else None
+def current_role() -> Optional[str]:
+    """Return normalized role for current authenticated user or session."""
+    user = getattr(g, "current_user", None)
+    raw = user.get("role") if user else session.get("role")
+    return normalize_role(raw)
 
 
-def login_required(view):
-    """Protect routes that require login."""
+def login_required(view_fn: Callable) -> Callable:
+    """Protect routes requiring an active authenticated user."""
 
-    @wraps(view)
+    @wraps(view_fn)
     def wrapped(*args, **kwargs):
-        if "user_id" not in session:
+        if not getattr(g, "current_user", None):
             if request.path.startswith("/api/"):
-                return {"error": "Unauthorized"}, 401
+                return jsonify({"error": "Authentication required."}), 401
             flash("Please log in to continue.", "warning")
-            return redirect(url_for("auth.login"))
-        return view(*args, **kwargs)
+            return redirect(url_for("auth.login", next=request.full_path))
+        return view_fn(*args, **kwargs)
 
     return wrapped
 
 
-def current_role():
-    """Get the logged-in user's normalized role from the session."""
-    return normalize_role(session.get("role"))
+def role_required(*required_roles: str) -> Callable:
+    """Restrict access to users with one of the allowed roles (Story 5)."""
+    allowed = {r for r in (normalize_role(role) for role in required_roles) if r is not None}
 
-
-def role_required(*required_roles):
-    """Allow access only to users with one of the required roles."""
-    allowed_roles = {
-        role for role in (normalize_role(r) for r in required_roles)
-        if role is not None
-    }
-
-    def decorator(view):
-        @wraps(view)
+    def decorator(view_fn: Callable) -> Callable:
+        @wraps(view_fn)
         def wrapped(*args, **kwargs):
-            if "user_id" not in session:
+            user = getattr(g, "current_user", None)
+            if not user:
                 if request.path.startswith("/api/"):
-                    return {"error": "Unauthorized"}, 401
+                    return jsonify({"error": "Authentication required."}), 401
                 flash("Please log in to continue.", "warning")
-                return redirect(url_for("auth.login"))
-
-            if current_role() not in allowed_roles:
+                return redirect(url_for("auth.login", next=request.full_path))
+            if normalize_role(user.get("role")) not in allowed:
                 if request.path.startswith("/api/"):
-                    return {"error": "Forbidden"}, 403
-                return "Access Forbidden", 403
-
-            return view(*args, **kwargs)
+                    return jsonify({"error": "Forbidden: insufficient role permissions."}), 403
+                return redirect(url_for("auth.forbidden_notice")), 403
+            return view_fn(*args, **kwargs)
 
         return wrapped
 
     return decorator
 
 
+seeker_required = role_required("seeker")
 candidate_required = role_required("candidate")
 employer_required = role_required("employer")
 admin_required = role_required("admin")
+
+__all__ = [
+    "ROLE_ALIASES",
+    "VALID_ROLES",
+    "admin_required",
+    "candidate_required",
+    "current_role",
+    "employer_required",
+    "login_required",
+    "normalize_role",
+    "role_required",
+    "seeker_required",
+]
