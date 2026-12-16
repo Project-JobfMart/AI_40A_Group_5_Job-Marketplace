@@ -1,37 +1,144 @@
-"""Application routes: application status."""
-from flask import Blueprint
+"""OOP ApplicationRouter Blueprint for Stories 14-16."""
 
-from app.auth import candidate_required, employer_required
-from app.controllers.applicationcontrollers import ApplicationController
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from app.controllers.application_controller import ApplicationController
+from app.controllers.auth_controller import role_required
+from app.models.application_model import VALID_STATUSES
 
 
-class ApplicationRoutes:
-    def __init__(self):
-        self.bp = Blueprint("applications", __name__)
-        self.controller = ApplicationController()
+class ApplicationRouter:
+    """Encapsulates applications, status tracking, and applicant views."""
 
-    def register(self):
-        c = self.controller
-        self.bp.route("/employer/applicants")(employer_required(c.applicants))
-        self.bp.route("/my-applications")(candidate_required(c.my_applications))
-        self.bp.route("/api/applications/<int:application_id>/status", methods=["POST"])(
-            employer_required(c.update_status)
+    def __init__(self) -> None:
+        self.blueprint = Blueprint("applications", __name__)
+        self._register_routes()
+
+    def _db(self):
+        return current_app.extensions["db"]
+
+    def _register_routes(self) -> None:
+        bp = self.blueprint
+        bp.add_url_rule("/jobs/<int:job_id>/apply", view_func=self.apply, methods=["POST"])
+        bp.add_url_rule("/seeker/applications", view_func=self.seeker_applications, methods=["GET"])
+        bp.add_url_rule(
+            "/employer/jobs/<int:job_id>/applicants",
+            view_func=self.employer_applicants,
+            methods=["GET"],
         )
-from flask import Blueprint
+        bp.add_url_rule(
+            "/employer/applications/<int:app_id>/status",
+            view_func=self.update_status,
+            methods=["POST"],
+        )
 
-from app.auth import candidate_required
-from app.controllers.application import ApplicationController
+        bp.add_url_rule("/api/jobs/<int:job_id>/apply", view_func=self.api_apply, methods=["POST"])
+        bp.add_url_rule("/api/seeker/applications", view_func=self.api_seeker_applications, methods=["GET"])
+        bp.add_url_rule(
+            "/api/employer/jobs/<int:job_id>/applicants",
+            view_func=self.api_employer_applicants,
+            methods=["GET"],
+        )
+        bp.add_url_rule(
+            "/api/employer/applications/<int:app_id>/status",
+            view_func=self.api_update_status,
+            methods=["POST"],
+        )
 
+    @role_required("seeker")
+    def apply(self, job_id: int):
+        ctrl = ApplicationController(self._db())
+        ok, msg, _ = ctrl.apply_to_job(
+            user_id=int(g.current_user["id"]),
+            job_id=job_id,
+            cover_note=request.form.get("cover_note", ""),
+        )
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("jobs.job_detail", job_id=job_id))
 
-class ApplicationRoutes:
-    def __init__(self, controller=None):
-        self.bp = Blueprint("application", __name__)
-        self.controller = controller or ApplicationController()
+    @role_required("seeker")
+    def seeker_applications(self):
+        ctrl = ApplicationController(self._db())
+        apps = ctrl.apps.list_seeker_applications(int(g.current_user["id"]))
+        return render_template(
+            "seeker/applications.html",
+            applications=apps,
+            pipeline_stages=VALID_STATUSES[:-1],
+        )
 
-    def register(self):
-        c, r = self.controller, self.bp.route
-        r("/jobs/<int:job_id>/apply", methods=["POST"])(candidate_required(c.apply))          # form (no-JS)
-        r("/applications")(candidate_required(c.my_applications))                              # My Applications page
-        r("/api/jobs/<int:job_id>/apply", methods=["POST"])(candidate_required(c.api_apply))  # JSON
-        r("/api/applications")(candidate_required(c.api_list))                                 # JSON
-        return self.bp
+    @role_required("employer")
+    def employer_applicants(self, job_id: int):
+        job, applicants, err = ApplicationController(self._db()).get_employer_applicants(
+            employer_user_id=int(g.current_user["id"]),
+            job_id=job_id,
+        )
+        if err:
+            return render_template("errors/403.html", message=err), 403
+        return render_template(
+            "employer/applicants.html",
+            job=job,
+            applicants=applicants,
+            statuses=VALID_STATUSES,
+        )
+
+    @role_required("employer")
+    def update_status(self, app_id: int):
+        ctrl = ApplicationController(self._db())
+        ok, msg, job_id = ctrl.update_application_status(
+            employer_user_id=int(g.current_user["id"]),
+            app_id=app_id,
+            new_status=request.form.get("status", "Under Review"),
+        )
+        flash(msg, "success" if ok else "error")
+        if job_id:
+            return redirect(url_for("applications.employer_applicants", job_id=job_id))
+        return redirect(url_for("jobs.employer_dashboard"))
+
+    # --- JSON APIs ---
+
+    @role_required("seeker")
+    def api_apply(self, job_id: int):
+        ctrl = ApplicationController(self._db())
+        payload = request.get_json(silent=True) or {}
+        ok, msg, app_id = ctrl.apply_to_job(
+            user_id=int(g.current_user["id"]),
+            job_id=job_id,
+            cover_note=payload.get("cover_note", ""),
+        )
+        return jsonify({"ok": ok, "message": msg, "application_id": app_id}), (201 if ok else 400)
+
+    @role_required("seeker")
+    def api_seeker_applications(self):
+        ctrl = ApplicationController(self._db())
+        apps = ctrl.apps.list_seeker_applications(int(g.current_user["id"]))
+        return jsonify({"applications": apps})
+
+    @role_required("employer")
+    def api_employer_applicants(self, job_id: int):
+        ctrl = ApplicationController(self._db())
+        job, applicants, err = ctrl.get_employer_applicants(int(g.current_user["id"]), job_id)
+        if err:
+            return jsonify({"error": err}), 403
+        return jsonify({"job": job, "applicants": applicants})
+
+    @role_required("employer")
+    def api_update_status(self, app_id: int):
+        ctrl = ApplicationController(self._db())
+        payload = request.get_json(silent=True) or {}
+        ok, msg, job_id = ctrl.update_application_status(
+            employer_user_id=int(g.current_user["id"]),
+            app_id=app_id,
+            new_status=payload.get("status", ""),
+        )
+        code = 200 if ok else (403 if "Forbidden" in msg else 400)
+        return jsonify({"ok": ok, "message": msg, "job_id": job_id, "status": payload.get("status", "")}), code

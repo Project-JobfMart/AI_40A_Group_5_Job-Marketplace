@@ -1,18 +1,25 @@
-from flask import Flask
+"""OOP Blueprint router registration for Jobmart Nepal (fixes GitHub app/routes/__init__.py)."""
 
-from app.routes.applicant_routes import ApplicantRoutes
-from app.routes.auth_routes import AuthRoutes
-from app.routes.candidate_routes import CandidateRoutes
-from app.routes.company_routes import CompanyRoutes
-from app.routes.job_routes import JobRoutes
+from app.routes.application_routes import ApplicationRouter
+from app.routes.auth_routes import AuthRouter
+from app.routes.job_routes import JobRouter
+from app.routes.profile_routes import ProfileRouter
+
+__all__ = [
+    "ApplicationRouter",
+    "AuthRouter",
+    "JobRouter",
+    "ProfileRouter",
+    "register_routes",
+]
 
 
-def register_routes(app: Flask):
-    for routes in (
-        AuthRoutes(),
-        CandidateRoutes(),
-        CompanyRoutes(),
-        JobRoutes(),
-        ApplicantRoutes(),
+def register_routes(app) -> None:
+    """Register every OOP domain Blueprint cleanly onto the Flask app."""
+    for router in (
+        AuthRouter(),
+        ProfileRouter(),
+        JobRouter(),
+        ApplicationRouter(),
     ):
-        app.register_blueprint(routes.register())
+        app.register_blueprint(router.blueprint)

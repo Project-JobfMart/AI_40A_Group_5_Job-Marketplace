@@ -1,33 +1,203 @@
-"""Job routes: browse (#12, any logged-in user), filter (#20), post and manage (#10, #11, employers only)."""
-"""Job routes: browse (#12, any logged-in user), post and manage (#10, #11, employers only)."""
-from flask import Blueprint
+"""Job publishing, management, browsing, and filtering routes (Stories 10-12, 17-18)."""
 
-from app.auth import employer_required, login_required
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from app.controllers.auth_controller import role_required
 from app.controllers.job_controller import JobController
-from app.routes.filter_routes import jobs_filter
+from app.models.application_model import ApplicationModel
 
 
-class JobRoutes:
-    def __init__(self):
-        self.bp = Blueprint("job", __name__)
-        self.controller = JobController()
+class JobRouter:
+    """Encapsulates public job discovery and employer job management."""
 
-    def register(self):
-        c = self.controller
+    def __init__(self) -> None:
+        self.blueprint = Blueprint("jobs", __name__)
+        self._register_routes()
 
-        # Any logged-in user
-        self.bp.route("/jobs")(login_required(c.browse_jobs))
-        self.bp.route("/jobs/filter")(login_required(jobs_filter))
-        self.bp.route("/jobs/<int:job_id>")(login_required(c.job_detail))
+    def _db(self):
+        return current_app.extensions["db"]
 
-        # Employers only
-        self.bp.route("/employer/jobs")(employer_required(c.my_jobs))
-        self.bp.route("/employer/jobs/new", methods=["GET", "POST"])(employer_required(c.create_job))
-        self.bp.route("/employer/jobs/edit/<int:job_id>", methods=["GET", "POST"])(
-            employer_required(c.edit_job))
-        self.bp.route("/employer/jobs/status/<int:job_id>", methods=["POST"])(
-            employer_required(c.set_status))
-        self.bp.route("/employer/jobs/delete/<int:job_id>", methods=["POST"])(
-            employer_required(c.delete_job))
-        return self.bp
-        return self.bp
+    def _register_routes(self) -> None:
+        bp = self.blueprint
+        bp.add_url_rule("/jobs", view_func=self.list_jobs, methods=["GET"])
+        bp.add_url_rule("/jobs/<int:job_id>", view_func=self.job_detail, methods=["GET"])
+        bp.add_url_rule("/employer/dashboard", view_func=self.employer_dashboard, methods=["GET"])
+        bp.add_url_rule("/employer/jobs/new", view_func=self.create_job, methods=["GET", "POST"])
+        bp.add_url_rule("/employer/jobs/<int:job_id>/edit", view_func=self.edit_job, methods=["GET", "POST"])
+        bp.add_url_rule("/employer/jobs/<int:job_id>/status", view_func=self.change_status, methods=["POST"])
+        bp.add_url_rule("/employer/jobs/<int:job_id>/delete", view_func=self.delete_job, methods=["POST"])
+
+        bp.add_url_rule("/api/jobs", view_func=self.api_list_jobs, methods=["GET"])
+        bp.add_url_rule("/api/jobs/<int:job_id>", view_func=self.api_job_detail, methods=["GET"])
+        bp.add_url_rule("/api/employer/jobs", view_func=self.api_create_job, methods=["POST"])
+        bp.add_url_rule(
+            "/api/employer/jobs/<int:job_id>",
+            view_func=self.api_update_or_delete_job,
+            methods=["PUT", "DELETE"],
+        )
+        bp.add_url_rule(
+            "/api/employer/jobs/<int:job_id>/status",
+            view_func=self.api_change_status,
+            methods=["PATCH", "POST"],
+        )
+
+    def _browse_data(self):
+        return JobController(self._db()).browse_jobs(
+            q=request.args.get("q", ""),
+            location=request.args.get("location", ""),
+            job_type=request.args.get("type", ""),
+            max_exp_raw=request.args.get("max_exp", ""),
+        )
+
+    def list_jobs(self):
+        data = self._browse_data()
+        return render_template(
+            "jobs/list.html",
+            jobs=data["jobs"],
+            total=data["total"],
+            filters=data["filters"],
+            locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+        )
+
+    def job_detail(self, job_id: int):
+        db = self._db()
+        ctrl = JobController(db)
+        job = ctrl.jobs.get_job_by_id(job_id)
+        if not job or job.get("status") != "open":
+            return render_template("errors/404.html"), 404
+
+        existing_app = None
+        user = getattr(g, "current_user", None)
+        if user and user.get("role") == "seeker":
+            existing_app = ApplicationModel(db).find_by_job_and_user(job_id, int(user["id"]))
+
+        return render_template("jobs/detail.html", job=job, existing_app=existing_app)
+
+    @role_required("employer")
+    def employer_dashboard(self):
+        ctrl = JobController(self._db())
+        company = ctrl.profiles.get_company_by_owner(int(g.current_user["id"]))
+        jobs = ctrl.jobs.list_company_jobs(int(company["id"])) if company else []
+        return render_template("employer/dashboard.html", company=company, jobs=jobs)
+
+    @role_required("employer")
+    def create_job(self):
+        ctrl = JobController(self._db())
+        company = ctrl.profiles.get_company_by_owner(int(g.current_user["id"]))
+        if not company:
+            flash("Please set up your company profile before posting a job.", "warning")
+            return redirect(url_for("profile.employer_company"))
+
+        if request.method == "POST":
+            ok, msg, new_id = ctrl.create_or_update_job(
+                int(g.current_user["id"]),
+                request.form.to_dict(),
+            )
+            flash(msg, "success" if ok else "error")
+            if ok and new_id:
+                return redirect(url_for("jobs.employer_dashboard"))
+
+        return render_template(
+            "employer/job_form.html",
+            job=None,
+            company=company,
+            locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+        )
+
+    @role_required("employer")
+    def edit_job(self, job_id: int):
+        ctrl = JobController(self._db())
+        company = ctrl.profiles.get_company_by_owner(int(g.current_user["id"]))
+        job = ctrl.jobs.get_job_by_id(job_id)
+        if not company or not job or int(job["company_id"]) != int(company["id"]):
+            return render_template("errors/403.html", message="You can only edit your own postings."), 403
+
+        if request.method == "POST":
+            ok, msg, _ = ctrl.create_or_update_job(
+                int(g.current_user["id"]),
+                request.form.to_dict(),
+                job_id=job_id,
+            )
+            flash(msg, "success" if ok else "error")
+            if ok:
+                return redirect(url_for("jobs.employer_dashboard"))
+
+        req_csv = ", ".join(s["name"] for s in job.get("skills", []) if s.get("required"))
+        nice_csv = ", ".join(s["name"] for s in job.get("skills", []) if not s.get("required"))
+        return render_template(
+            "employer/job_form.html",
+            job=job,
+            req_csv=req_csv,
+            nice_csv=nice_csv,
+            company=company,
+            locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+        )
+
+    @role_required("employer")
+    def change_status(self, job_id: int):
+        ok, msg = JobController(self._db()).change_job_status(
+            int(g.current_user["id"]),
+            job_id,
+            request.form.get("status", "closed"),
+        )
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("jobs.employer_dashboard"))
+
+    @role_required("employer")
+    def delete_job(self, job_id: int):
+        ok, msg = JobController(self._db()).delete_job(int(g.current_user["id"]), job_id)
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("jobs.employer_dashboard"))
+
+    def api_list_jobs(self):
+        return jsonify(self._browse_data())
+
+    def api_job_detail(self, job_id: int):
+        job = JobController(self._db()).jobs.get_job_by_id(job_id)
+        if not job or job.get("status") != "open":
+            return jsonify({"error": "Job not found."}), 404
+        return jsonify({"job": job})
+
+    @role_required("employer")
+    def api_create_job(self):
+        ctrl = JobController(self._db())
+        payload = request.get_json(silent=True) or {}
+        ok, msg, new_id = ctrl.create_or_update_job(int(g.current_user["id"]), payload)
+        if not ok:
+            return jsonify({"ok": False, "error": msg}), 400
+        return jsonify({"ok": True, "message": msg, "job_id": new_id, "job": ctrl.jobs.get_job_by_id(new_id)}), 201
+
+    @role_required("employer")
+    def api_update_or_delete_job(self, job_id: int):
+        ctrl = JobController(self._db())
+        uid = int(g.current_user["id"])
+        if request.method == "DELETE":
+            ok, msg = ctrl.delete_job(uid, job_id)
+            return jsonify({"ok": ok, "message": msg}), (200 if ok else 403)
+
+        payload = request.get_json(silent=True) or {}
+        ok, msg, _ = ctrl.create_or_update_job(uid, payload, job_id=job_id)
+        if not ok:
+            return jsonify({"ok": False, "error": msg}), (403 if "Forbidden" in msg else 400)
+        return jsonify({"ok": True, "message": msg, "job": ctrl.jobs.get_job_by_id(job_id)})
+
+    @role_required("employer")
+    def api_change_status(self, job_id: int):
+        payload = request.get_json(silent=True) or {}
+        status = payload.get("status", "closed")
+        ok, msg = JobController(self._db()).change_job_status(
+            int(g.current_user["id"]),
+            job_id,
+            status,
+        )
+        return jsonify({"ok": ok, "message": msg, "status": status}), (200 if ok else 403)

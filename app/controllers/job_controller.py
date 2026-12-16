@@ -1,142 +1,146 @@
-"""
-Job Controller
-- Post a Job (#10), Manage Postings (#11): employers only.
-- Browse Jobs (#12): any logged-in user.
-"""
-from flask import abort, flash, render_template, request
+"""Job publishing, management, search, and filtering (Stories 10-12, 17-18)."""
 
-from app.controllers.base_controller import BaseController
-from app.models.company_profile import CompanyProfile
-from app.models.job import Job
+from typing import Any, Dict, List, Optional, Tuple
 
-PER_PAGE = 10
-FORM_KEYS = ("title", "description", "location", "job_type", "experience_required",
-             "education", "skills_required", "salary_range")
+from app.models.job_model import JobModel
+from app.models.profile_model import ProfileModel
+
+VALID_JOB_TYPES = {"Full-time", "Part-time", "Internship", "Contract", "Remote"}
 
 
-class JobController(BaseController):
-    def __init__(self):
-        self.job_model = Job()
-        self.company_model = CompanyProfile()
+class JobController:
+    """Handles employer job management and seeker discovery."""
 
-    # ── Browse Jobs (User Story #12) ────────────────────────
+    def __init__(self, db) -> None:
+        self.db = db
+        self.jobs = JobModel(db)
+        self.profiles = ProfileModel(db)
 
-    def browse_jobs(self):
-        keyword = request.args.get("q", "").strip()[:100]
-        location = request.args.get("location", "").strip()[:100]
-        job_type = request.args.get("job_type", "").strip()
-        if job_type not in Job.JOB_TYPES:
-            job_type = ""
-        page = max(request.args.get("page", 1, type=int), 1)
-        page = max(request.args.get("page", 1, type=int),1)
+    @staticmethod
+    def _parse_skill_csv(raw: str) -> List[str]:
+        parts = [p.strip() for p in (raw or "").split(",")]
+        return [p for p in parts if p]
 
-        jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
-        pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
-        if page > pages:
-            page = pages
-            jobs, total = self.job_model.search_open(keyword, location, job_type, page, PER_PAGE)
+    def create_or_update_job(
+        self,
+        employer_user_id: int,
+        form_data: Dict[str, Any],
+        job_id: Optional[int] = None,
+    ) -> Tuple[bool, str, Optional[int]]:
+        company = self.profiles.get_company_by_owner(employer_user_id)
+        if not company:
+            return False, "Please create your company profile before posting a job.", None
 
-        return render_template(
-            "browse_jobs.html", jobs=jobs, total=total, page=page, pages=pages,
-            q=keyword, location=location, job_type=job_type, job_types=Job.JOB_TYPES,
-        )
+        title = (form_data.get("title") or "").strip()
+        description = (form_data.get("description") or "").strip()
+        location = (form_data.get("location") or "").strip()
+        job_type = (form_data.get("type") or "Full-time").strip()
+        salary = (form_data.get("salary") or "Negotiable").strip()
+        education = (form_data.get("education") or "Bachelors").strip()
+        remote_ok = str(form_data.get("remote_ok", "")).lower() in {"1", "true", "on", "yes"}
 
-    def job_detail(self, job_id):
-        job = self.job_model.find_detail(job_id)
-        if not job or (job["status"] != "open" and job["employer_id"] != self.get_current_user_id()):
-            abort(404)
-        company = self.company_model.find_by_user(job["employer_id"])
-        return render_template("job_detail.html", job=job, company=company)
+        if len(title) < 3:
+            return False, "Job title must be at least 3 characters.", None
+        if len(description) < 20:
+            return False, "Job description must be at least 20 characters.", None
+        if not location:
+            return False, "Job location is required.", None
+        if job_type not in VALID_JOB_TYPES:
+            return False, "Invalid job type selected.", None
 
-    # ── Post a Job (User Story #10) ─────────────────────────
+        try:
+            min_exp = max(0, int(form_data.get("min_experience") or 0))
+            salary_min_npr = max(0, int(form_data.get("salary_min_npr") or 0))
+        except (TypeError, ValueError):
+            return False, "Minimum experience and salary minimum must be whole numbers.", None
 
-    def create_job(self):
-        user_id = self.get_current_user_id()
-        if not self.company_model.find_by_user(user_id):
-            return self.flash_and_redirect(
-                "Create your company profile before posting a job.", "warning", "company.company"
+        req_skills = self._parse_skill_csv(form_data.get("required_skills", ""))
+        nice_skills = self._parse_skill_csv(form_data.get("nice_skills", ""))
+        if not req_skills:
+            return False, "Please include at least one required skill (comma-separated).", None
+
+        company_id = int(company["id"])
+        if job_id is None:
+            new_id = self.jobs.create_job(
+                company_id=company_id,
+                title=title,
+                description=description,
+                location=location,
+                job_type=job_type,
+                salary=salary,
+                salary_min_npr=salary_min_npr,
+                min_experience=min_exp,
+                education=education,
+                remote_ok=remote_ok,
+                required_skills=req_skills,
+                nice_skills=nice_skills,
             )
+            return True, f"Published job '{title}'.", new_id
 
-        if request.method == "POST":
-            form = dict(zip(FORM_KEYS, self.get_form_data(*FORM_KEYS)))
-            error = self._check(form)
-            if error:
-                flash(error, "danger")
-                return render_template("job_form.html", form=form, job_types=Job.JOB_TYPES,
-                                       editing=False)
+        existing = self.jobs.get_job_by_id(job_id)
+        if not existing or int(existing["company_id"]) != company_id:
+            return False, "Forbidden: you can only edit your own job postings.", None
 
-            self.job_model.create(user_id, self._clean(form))
-            return self.flash_and_redirect("Job posted successfully!", "success", "job.my_jobs")
+        self.jobs.update_job(
+            job_id=job_id,
+            company_id=company_id,
+            title=title,
+            description=description,
+            location=location,
+            job_type=job_type,
+            salary=salary,
+            salary_min_npr=salary_min_npr,
+            min_experience=min_exp,
+            education=education,
+            remote_ok=remote_ok,
+            required_skills=req_skills,
+            nice_skills=nice_skills,
+        )
+        return True, f"Updated job '{title}'.", job_id
 
-        form = {key: "" for key in FORM_KEYS}
-        form["experience_required"] = "0"
-        return render_template("job_form.html", form=form, job_types=Job.JOB_TYPES, editing=False)
+    def change_job_status(self, employer_user_id: int, job_id: int, status: str) -> Tuple[bool, str]:
+        company = self.profiles.get_company_by_owner(employer_user_id)
+        existing = self.jobs.get_job_by_id(job_id)
+        if not company or not existing or int(existing["company_id"]) != int(company["id"]):
+            return False, "Forbidden: you can only manage your own postings."
+        self.jobs.set_job_status(job_id, int(company["id"]), status)
+        return True, f"Job marked as {status}."
 
-    # ── Manage Postings (User Story #11) ────────────────────
+    def delete_job(self, employer_user_id: int, job_id: int) -> Tuple[bool, str]:
+        company = self.profiles.get_company_by_owner(employer_user_id)
+        existing = self.jobs.get_job_by_id(job_id)
+        if not company or not existing or int(existing["company_id"]) != int(company["id"]):
+            return False, "Forbidden: you can only delete your own postings."
+        self.jobs.delete_job(job_id, int(company["id"]))
+        return True, "Job posting deleted."
 
-    def my_jobs(self):
-        jobs = self.job_model.find_by_employer(self.get_current_user_id())
-        return render_template("my_jobs.html", jobs=jobs)
+    def browse_jobs(
+        self,
+        q: str = "",
+        location: str = "",
+        job_type: str = "",
+        max_exp_raw: str = "",
+    ) -> Dict[str, Any]:
+        max_exp: Optional[int] = None
+        if str(max_exp_raw).strip() != "":
+            try:
+                max_exp = max(0, int(max_exp_raw))
+            except ValueError:
+                max_exp = None
 
-    def edit_job(self, job_id):
-        user_id = self.get_current_user_id()
-        job = self.job_model.find_owned(job_id, user_id)
-        if not job:
-            return self.flash_and_redirect("Job not found.", "danger", "job.my_jobs")
-
-        if request.method == "POST":
-            form = dict(zip(FORM_KEYS, self.get_form_data(*FORM_KEYS)))
-            error = self._check(form)
-            if error:
-                flash(error, "danger")
-                return render_template("job_form.html", form=form, job_types=Job.JOB_TYPES,
-                                       editing=True, job_id=job_id)
-
-            self.job_model.update_owned(job_id, user_id, self._clean(form))
-            return self.flash_and_redirect("Job updated successfully!", "success", "job.my_jobs")
-
-        form = {key: ("" if job[key] is None else job[key]) for key in FORM_KEYS}
-        return render_template("job_form.html", form=form, job_types=Job.JOB_TYPES,
-                               editing=True, job_id=job_id)
-
-    def set_status(self, job_id):
-        (status,) = self.get_form_data("status")
-        if status not in ("open", "closed"):
-            return self.flash_and_redirect("Invalid status.", "danger", "job.my_jobs")
-        self.job_model.set_status(job_id, self.get_current_user_id(), status)
-        word = "reopened" if status == "open" else "closed"
-        return self.flash_and_redirect(f"Job {word}.", "success", "job.my_jobs")
-
-    def delete_job(self, job_id):
-        self.job_model.delete_owned(job_id, self.get_current_user_id())
-        return self.flash_and_redirect("Job deleted.", "success", "job.my_jobs")
-
-    # ── Helpers ─────────────────────────────────────────────
-
-    def _check(self, form):
-        """Return an error message, or None if the form is fine."""
-        if not form["title"] or not form["description"] or not form["location"]:
-            return "Title, description and location are required."
-        if len(form["title"]) > 150:
-            return "Title must be under 150 characters."
-        if len(form["description"]) > 5000:
-            return "Description must be under 5000 characters."
-        if len(form["location"]) > 100:
-            return "Location must be under 100 characters."
-        if form["job_type"] not in Job.JOB_TYPES:
-            return "Please choose a job type."
-        years = form["experience_required"] or "0"
-        if not years.isdigit() or int(years) > 50:
-            return "Experience must be a whole number from 0 to 50."
-        if len(form["education"]) > 100:
-            return "Education must be under 100 characters."
-        if len(form["skills_required"]) > 255:
-            return "Skills must be under 255 characters."
-        if len(form["salary_range"]) > 60:
-            return "Salary range must be under 60 characters."
-        return None
-
-    def _clean(self, form):
-        data = {key: (form[key] or None) for key in FORM_KEYS}
-        data["experience_required"] = int(form["experience_required"] or 0)
-        return data
+        jobs, total = self.jobs.search_jobs(
+            q=q,
+            location=location,
+            job_type=job_type,
+            max_experience=max_exp,
+        )
+        return {
+            "jobs": jobs,
+            "total": total,
+            "filters": {
+                "q": q,
+                "location": location,
+                "type": job_type,
+                "max_exp": "" if max_exp is None else str(max_exp),
+            },
+        }

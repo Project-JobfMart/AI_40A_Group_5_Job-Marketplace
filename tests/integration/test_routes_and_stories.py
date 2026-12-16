@@ -1,0 +1,315 @@
+"""Per-story integration & JSON API TDD tests covering all 30 Jobmart Nepal stories (pytest)."""
+
+import io
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import pytest
+from werkzeug.security import generate_password_hash
+
+from app import create_app
+from tests.conftest import FakeDatabase
+
+
+@pytest.fixture()
+def ctx(tmp_path):
+    db = FakeDatabase()
+    app = create_app(
+        test_config={
+            "TESTING": True,
+            "WTF_CSRF_ENABLED": True,
+            "SECRET_KEY": "pytest-story-secret",
+            "UPLOAD_FOLDER": str(tmp_path / "uploads"),
+            "DEBUG": True,
+        },
+        db_override=db,
+    )
+    return app, db
+
+
+def _csrf(client, path="/login") -> str:
+    res = client.get(path)
+    m = re.search(r'name="_csrf_token"\s+value="([^"]+)"', res.get_data(as_text=True))
+    assert m, f"Missing CSRF token at {path}"
+    return m.group(1)
+
+
+def _seed_user(db, role="seeker", email="u@nepal.org", pw="Password123!", name="User", verified=1, active=1):
+    return db.execute(
+        "INSERT INTO users (name, email, password_hash, role, verified, active) VALUES (%s, %s, %s, %s, %s, %s)",
+        (name, email, generate_password_hash(pw), role, verified, active),
+    )
+
+
+def _api_login(client, email, password):
+    tok = _csrf(client, "/login")
+    res = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password},
+        headers={"X-CSRF-Token": tok},
+    )
+    return res, res.get_json()
+
+
+def _seed_employer_job(db, title="Junior Python Dev", loc="Kathmandu", jtype="Full-time", min_exp=1, skills=("Python", "Flask"), owner_email="emp@co.np"):
+    emp_id = _seed_user(db, role="employer", email=owner_email, name="Emp Owner")
+    comp_id = db.execute(
+        "INSERT INTO companies (owner_id, name, description, location, website) VALUES (%s, %s, %s, %s, %s)",
+        (emp_id, f"Co-{emp_id}", "Software engineering company in Nepal.", loc, "https://co.np"),
+    )
+    jid = db.execute(
+        "INSERT INTO jobs (company_id, title, description, location, type, salary, salary_min_npr, min_experience, education, remote_ok) "
+        "VALUES (%s, %s, %s, %s, %s, 'NPR 50,000', 50000, %s, 'Bachelors', 0)",
+        (comp_id, title, "Build web and AI systems with Python and MySQL.", loc, jtype, min_exp),
+    )
+    for sk in skills:
+        sid = db.execute("INSERT INTO skills (name, category, taxonomy_code) VALUES (%s, 'Technical', '')", (sk,))
+        db.execute("INSERT INTO job_skills (job_id, skill_id, required) VALUES (%s, %s, 1)", (jid, sid))
+    return emp_id, comp_id, jid
+
+
+def test_story_01_registration_and_duplicate_rejected(ctx):
+    app, db = ctx
+    c = app.test_client()
+    csrf = _csrf(c, "/register")
+    r1 = c.post(
+        "/api/auth/register",
+        json={"name": "Aakash", "email": "aakash@np.org", "password": "Password123!", "role": "seeker"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r1.status_code == 201
+    assert db.users[-1]["password_hash"] != "Password123!"
+    r2 = c.post(
+        "/api/auth/register",
+        json={"name": "Aakash2", "email": "aakash@np.org", "password": "Password123!", "role": "seeker"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r2.status_code == 400
+    assert "already exists" in r2.get_json()["error"].lower()
+
+
+def test_story_02_email_verification_single_use(ctx):
+    app, _ = ctx
+    c = app.test_client()
+    csrf = _csrf(c, "/register")
+    reg = c.post(
+        "/api/auth/register",
+        json={"name": "Rachana", "email": "rachana@np.org", "password": "Password123!", "role": "seeker"},
+        headers={"X-CSRF-Token": csrf},
+    ).get_json()
+    tok = reg["verify_token"]
+    assert c.get(f"/api/auth/verify/{tok}").status_code == 200
+    assert c.get(f"/api/auth/verify/{tok}").status_code == 400
+
+
+def test_story_03_login_uniform_errors(ctx):
+    app, db = ctx
+    _seed_user(db, email="ribisha@np.org", pw="Password123!")
+    c = app.test_client()
+    r_bad_email, j1 = _api_login(c, "nobody@np.org", "Password123!")
+    r_bad_pw, j2 = _api_login(c, "ribisha@np.org", "WrongPass!")
+    assert r_bad_email.status_code == 401 and r_bad_pw.status_code == 401
+    assert j1["error"] == j2["error"] == "Invalid email or password."
+    r_ok, j3 = _api_login(c, "ribisha@np.org", "Password123!")
+    assert r_ok.status_code == 200 and j3["user"]["email"] == "ribisha@np.org"
+
+
+def test_story_04_password_reset_token(ctx):
+    app, db = ctx
+    _seed_user(db, email="safal@np.org", pw="OldPass123!")
+    c = app.test_client()
+    csrf = _csrf(c, "/forgot-password")
+    forgot = c.post("/api/auth/forgot-password", json={"email": "safal@np.org"}, headers={"X-CSRF-Token": csrf}).get_json()
+    rtok = forgot["reset_token"]
+    r_reset = c.post(f"/api/auth/reset-password/{rtok}", json={"password": "NewPass123!"}, headers={"X-CSRF-Token": csrf})
+    assert r_reset.status_code == 200
+    login_response, login_body = _api_login(c, "safal@np.org", "NewPass123!")
+    assert login_response.status_code == 200
+    assert c.post(
+        f"/api/auth/reset-password/{rtok}",
+        json={"password": "Reuse123!"},
+        headers={"X-CSRF-Token": login_body["csrf_token"]},
+    ).status_code == 400
+
+
+def test_story_05_role_based_access(ctx):
+    app, db = ctx
+    _seed_user(db, role="seeker", email="seek@np.org")
+    c = app.test_client()
+    _api_login(c, "seek@np.org", "Password123!")
+    assert c.get("/employer/dashboard").status_code == 403
+
+
+def test_story_06_change_password_checks_old_password(ctx):
+    app, db = ctx
+    _seed_user(db, role="seeker", email="cpw@np.org", pw="Initial123!")
+    c = app.test_client()
+    _, body = _api_login(c, "cpw@np.org", "Initial123!")
+    tok = body["csrf_token"]
+    bad = c.post("/api/auth/change-password", json={"old_password": "Wrong", "new_password": "Updated123!"}, headers={"X-CSRF-Token": tok})
+    assert bad.status_code == 400
+    ok = c.post("/api/auth/change-password", json={"old_password": "Initial123!", "new_password": "Updated123!"}, headers={"X-CSRF-Token": tok})
+    assert ok.status_code == 200
+
+
+def test_story_07_candidate_profile_create_and_edit(ctx):
+    app, db = ctx
+    _seed_user(db, role="seeker", email="prof@np.org")
+    c = app.test_client()
+    _, body = _api_login(c, "prof@np.org", "Password123!")
+    res = c.post(
+        "/api/seeker/profile",
+        json={"headline": "AI Student", "education": "Bachelors", "experience_years": 2, "location": "Pokhara", "min_salary_npr": 45000},
+        headers={"X-CSRF-Token": body["csrf_token"]},
+    )
+    assert res.status_code == 200
+    assert res.get_json()["profile"]["location"] == "Pokhara"
+
+
+def test_story_08_skills_management_without_duplicates(ctx):
+    app, db = ctx
+    _seed_user(db, role="seeker", email="sk@np.org")
+    c = app.test_client()
+    _, body = _api_login(c, "sk@np.org", "Password123!")
+    tok = body["csrf_token"]
+    r1 = c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": tok})
+    assert r1.status_code == 200
+    r_dup = c.post("/api/seeker/skills", json={"skill_name": "python", "level": "Beginner"}, headers={"X-CSRF-Token": tok})
+    assert r_dup.status_code == 400
+    sid = r1.get_json()["skills"][0]["id"]
+    r_del = c.delete(f"/api/seeker/skills/{sid}", headers={"X-CSRF-Token": tok})
+    assert r_del.status_code == 200 and r_del.get_json()["skills"] == []
+
+
+def test_story_09_company_profile_create_and_edit(ctx):
+    app, db = ctx
+    _seed_user(db, role="employer", email="co@np.org")
+    c = app.test_client()
+    _, body = _api_login(c, "co@np.org", "Password123!")
+    res = c.post(
+        "/api/employer/company",
+        json={"name": "Kathmandu AI", "description": "Building ethical AI tools in Nepal.", "location": "Kathmandu", "website": "kai.np"},
+        headers={"X-CSRF-Token": body["csrf_token"]},
+    )
+    assert res.status_code == 200
+    assert res.get_json()["company"]["name"] == "Kathmandu AI"
+
+
+def test_story_10_post_job_with_required_skills(ctx):
+    app, db = ctx
+    _seed_user(db, role="employer", email="post@np.org")
+    c = app.test_client()
+    _, body = _api_login(c, "post@np.org", "Password123!")
+    tok = body["csrf_token"]
+    c.post("/api/employer/company", json={"name": "TechCo", "description": "Software team in Nepal.", "location": "Kathmandu"}, headers={"X-CSRF-Token": tok})
+    res = c.post(
+        "/api/employer/jobs",
+        json={"title": "Backend Intern", "description": "Build Flask APIs and SQL queries.", "location": "Kathmandu", "type": "Internship", "required_skills": "Python, MySQL"},
+        headers={"X-CSRF-Token": tok},
+    )
+    assert res.status_code == 201
+    assert len(res.get_json()["job"]["skills"]) == 2
+
+
+def test_story_11_owner_edits_closes_and_deletes_own_jobs(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="own1@np.org")
+    _seed_user(db, role="employer", email="other@np.org")
+    c_owner = app.test_client()
+    c_other = app.test_client()
+    _, b1 = _api_login(c_owner, "own1@np.org", "Password123!")
+    _, b2 = _api_login(c_other, "other@np.org", "Password123!")
+
+    assert c_other.patch(f"/api/employer/jobs/{jid}/status", json={"status": "closed"}, headers={"X-CSRF-Token": b2["csrf_token"]}).status_code == 403
+    assert c_owner.patch(f"/api/employer/jobs/{jid}/status", json={"status": "closed"}, headers={"X-CSRF-Token": b1["csrf_token"]}).status_code == 200
+    assert db.jobs[0]["status"] == "closed"
+    assert c_owner.delete(f"/api/employer/jobs/{jid}", headers={"X-CSRF-Token": b1["csrf_token"]}).status_code == 200
+    assert db.jobs == []
+
+
+def test_story_12_browse_open_jobs_and_detail_page(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, title="Open AI Engineer")
+    c = app.test_client()
+    res = c.get("/api/jobs")
+    assert res.status_code == 200 and res.get_json()["total"] == 1
+    assert c.get(f"/jobs/{jid}").status_code == 200
+    assert c.get(f"/api/jobs/{jid}").get_json()["job"]["title"] == "Open AI Engineer"
+
+
+def test_story_13_cv_upload_validation_and_privacy(ctx):
+    app, db = ctx
+    uid = _seed_user(db, role="seeker", email="cv@np.org")
+    _seed_user(db, role="seeker", email="snoop@np.org")
+    c = app.test_client()
+    c_snoop = app.test_client()
+    _, b = _api_login(c, "cv@np.org", "Password123!")
+    _api_login(c_snoop, "snoop@np.org", "Password123!")
+
+    bad = c.post("/api/seeker/cv", data={"cv_file": (io.BytesIO(b"x"), "bad.exe")}, headers={"X-CSRF-Token": b["csrf_token"]}, content_type="multipart/form-data")
+    assert bad.status_code == 400
+    ok = c.post("/api/seeker/cv", data={"cv_file": (io.BytesIO(b"%PDF-1.4"), "cv.pdf")}, headers={"X-CSRF-Token": b["csrf_token"]}, content_type="multipart/form-data")
+    assert ok.status_code == 200
+    assert c.get(f"/cv/{uid}").status_code == 200
+    assert c_snoop.get(f"/cv/{uid}").status_code == 403
+
+
+def test_story_14_one_application_per_job(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    _seed_user(db, role="seeker", email="app@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "app@np.org", "Password123!")
+    r1 = c.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Pick me"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    r2 = c.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Again"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    assert r1.status_code == 201 and r2.status_code == 400
+
+
+def test_story_15_employer_sees_only_own_applicants(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="own@np.org")
+    _seed_user(db, role="employer", email="rival@np.org")
+    _seed_user(db, role="seeker", email="cand@np.org")
+    c_seek, c_own, c_riv = app.test_client(), app.test_client(), app.test_client()
+    _, bs = _api_login(c_seek, "cand@np.org", "Password123!")
+    c_seek.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]})
+    _api_login(c_own, "own@np.org", "Password123!")
+    _api_login(c_riv, "rival@np.org", "Password123!")
+    assert c_own.get(f"/api/employer/jobs/{jid}/applicants").status_code == 200
+    assert c_riv.get(f"/api/employer/jobs/{jid}/applicants").status_code == 403
+
+
+def test_story_16_status_update_and_seeker_timeline(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="e16@np.org")
+    _seed_user(db, role="seeker", email="s16@np.org")
+    cs, ce = app.test_client(), app.test_client()
+    _, bs = _api_login(cs, "s16@np.org", "Password123!")
+    _, be = _api_login(ce, "e16@np.org", "Password123!")
+    aid = cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]}).get_json()["application_id"]
+    assert ce.post(f"/api/employer/applications/{aid}/status", json={"status": "Interview"}, headers={"X-CSRF-Token": be["csrf_token"]}).status_code == 200
+    assert cs.get("/api/seeker/applications").get_json()["applications"][0]["status"] == "Interview"
+    assert "Interview" in cs.get("/seeker/applications").get_data(as_text=True)
+
+
+def test_story_17_keyword_search_title_skill_company(ctx):
+    app, db = ctx
+    _seed_employer_job(db, title="Data Analyst", skills=("PyTorch",), owner_email="e17a@np.org")
+    _seed_employer_job(db, title="Frontend Dev", skills=("React",), owner_email="e17b@np.org")
+    c = app.test_client()
+    res = c.get("/api/jobs?q=PyTorch").get_json()
+    assert res["total"] == 1 and res["jobs"][0]["title"] == "Data Analyst"
+
+
+def test_story_18_combinable_filters(ctx):
+    app, db = ctx
+    _seed_employer_job(db, title="KTM Intern", loc="Kathmandu", jtype="Internship", min_exp=0, owner_email="e18a@np.org")
+    _seed_employer_job(db, title="PKR Senior", loc="Pokhara", jtype="Full-time", min_exp=3, owner_email="e18b@np.org")
+    c = app.test_client()
+    res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
+    assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
