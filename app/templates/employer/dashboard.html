@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar, ui_breadcrumbs, ui_state_banner, ui_empty_state %}
+{% block title %}Employer dashboard — {{ app_name }}{% endblock %}
+{% block breadcrumbs %}
+  <div style="padding-top:16px;">{{ ui_breadcrumbs([('Home', url_for('auth.landing')), ('Employer dashboard', None)]) }}</div>
+{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('employer', 'dashboard') }}
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h1 style="margin:0;">{% if company %}{{ company.name }} — {% endif %}Job postings</h1>
+        <p style="margin:4px 0 0; color:var(--text-secondary);">Create and manage your job postings.</p>
+      </div>
+      <a href="{{ url_for('jobs.create_job') }}" class="btn btn-primary">Publish job</a>
+    </div>
+
+    {% if not company %}
+      {{ ui_state_banner("Complete your company profile before publishing a job.", "warning", "Set up company", url_for('profile.employer_company')) }}
+    {% elif jobs %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Location and type</th>
+              <th>Status</th>
+              <th>Applicants</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for job in jobs %}
+              <tr>
+                <td><strong><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a></strong></td>
+                <td>{{ job.location }} &middot; {{ job.type }}</td>
+                <td><span class="badge {% if job.status=='open' %}badge-success{% else %}badge-neutral{% endif %}">{{ job.status|title }}</span></td>
+                <td><a href="{{ url_for('applications.employer_applicants', job_id=job.id) }}">{{ job.applicant_count }} applicant(s)</a></td>
+                <td>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    <a href="{{ url_for('jobs.edit_job', job_id=job.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                    <form method="post" action="{{ url_for('jobs.change_status', job_id=job.id) }}">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="status" value="{{ 'closed' if job.status=='open' else 'open' }}">
+                      <button type="submit" class="btn btn-ghost btn-sm">{{ 'Close' if job.status=='open' else 'Reopen' }}</button>
+                    </form>
+                    <form method="post" action="{{ url_for('jobs.delete_job', job_id=job.id) }}" data-confirm="Delete '{{ job.title }}' permanently?">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ ui_empty_state("No jobs published yet", "Publish your first job to get started.", "Publish job", url_for('jobs.create_job')) }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
