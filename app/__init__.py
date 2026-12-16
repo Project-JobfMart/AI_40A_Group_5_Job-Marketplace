@@ -1,0 +1,157 @@
+"""Flask application factory, CSRF middleware, session user loader, and CLI commands."""
+
+import hmac
+import os
+import secrets
+from pathlib import Path
+from typing import Optional
+
+
+def create_app(test_config: Optional[dict] = None, db_override: Optional[object] = None):
+    """Create and configure the Jobmart Nepal Flask application."""
+    import click
+    from flask import Flask, g, jsonify, render_template, request, session
+    from werkzeug.security import generate_password_hash
+
+    from config import Config
+    from app.database import Database
+
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+    )
+    app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+    # Attach Database instance (allows test injection without global state mutation)
+    if db_override is not None:
+        app.extensions["db"] = db_override
+    else:
+        app.extensions["db"] = Database(
+            host=app.config["DB_HOST"],
+            port=app.config["DB_PORT"],
+            user=app.config["DB_USER"],
+            password=app.config["DB_PASSWORD"],
+            database=app.config["DB_NAME"],
+        )
+
+    def _get_or_create_csrf() -> str:
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["_csrf_token"] = token
+        return token
+
+    @app.before_request
+    def protect_and_load_context():
+        """Validate CSRF on state-changing requests and load active session user."""
+        _get_or_create_csrf()
+
+        # CSRF check in before_request
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            csrf_enabled = app.config.get("WTF_CSRF_ENABLED", True)
+            if csrf_enabled:
+                expected = session.get("_csrf_token", "")
+                provided = (
+                    request.form.get("_csrf_token")
+                    or request.headers.get("X-CSRF-Token")
+                    or ""
+                )
+                if not expected or not provided or not hmac.compare_digest(expected, provided):
+                    if request.path.startswith("/api/"):
+                        return jsonify({"error": "Invalid or missing CSRF token."}), 403
+                    return render_template("errors/403.html", message="Invalid or expired CSRF token."), 403
+
+        # Load current authenticated user from database if logged in
+        g.current_user = None
+        g.unread_notifications = 0
+        user_id = session.get("user_id")
+        if user_id:
+            db: Database = app.extensions["db"]
+            user = db.fetch_one(
+                "SELECT id, name, email, role, verified, active FROM users WHERE id = %s",
+                (user_id,),
+            )
+            if user and user.get("active"):
+                g.current_user = user
+                cnt_row = db.fetch_one(
+                    "SELECT COUNT(*) AS cnt FROM notifications WHERE user_id = %s AND is_read = 0",
+                    (user_id,),
+                )
+                g.unread_notifications = int(cnt_row["cnt"]) if cnt_row else 0
+            else:
+                session.clear()
+
+    @app.context_processor
+    def inject_globals():
+        return {
+            "csrf_token": _get_or_create_csrf(),
+            "current_user": getattr(g, "current_user", None),
+            "unread_notifications": getattr(g, "unread_notifications", 0),
+            "app_name": app.config["APP_NAME"],
+            "app_tagline": app.config["APP_TAGLINE"],
+        }
+
+    # Register OOP Blueprint route classes
+    from app.routes import register_routes
+
+    register_routes(app)
+
+    # Error handlers
+    @app.errorhandler(403)
+    def forbidden(_err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Access denied (403)."}), 403
+        return render_template("errors/403.html", message="You do not have permission to view this page."), 403
+
+    @app.errorhandler(404)
+    def not_found(_err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Resource not found (404)."}), 404
+        return render_template("errors/404.html"), 404
+
+    @app.errorhandler(500)
+    def server_error(_err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Internal server error (500)."}), 500
+        return render_template("errors/500.html"), 500
+
+    # CLI commands for schema setup and initial administrator creation
+    @app.cli.command("init-db")
+    def init_db_cmd():
+        """Execute schema.sql against configured MySQL database."""
+        schema_path = Path(app.root_path).parent / "schema.sql"
+        sql_text = schema_path.read_text(encoding="utf-8")
+        db: Database = app.extensions["db"]
+        with db.transaction() as cursor:
+            for stmt in sql_text.split(";"):
+                cleaned = stmt.strip()
+                if cleaned and not cleaned.startswith("--"):
+                    cursor.execute(cleaned)
+        click.echo("Initialized MySQL schema in flask_crud.")
+
+    @app.cli.command("create-admin")
+    @click.option("--name", prompt=True)
+    @click.option("--email", prompt=True)
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    def create_admin_cmd(name: str, email: str, password: str):
+        """Create a verified administrator account safely from the CLI."""
+        db: Database = app.extensions["db"]
+        clean_email = email.strip().lower()
+        pw_hash = generate_password_hash(password)
+        db.execute(
+            """
+            INSERT INTO users (name, email, password_hash, role, verified, active)
+            VALUES (%s, %s, %s, 'admin', 1, 1)
+            ON DUPLICATE KEY UPDATE name = VALUES(name), password_hash = VALUES(password_hash),
+            role = 'admin', verified = 1, active = 1
+            """,
+            (name.strip(), clean_email, pw_hash),
+        )
+        click.echo(f"Administrator account ready for {clean_email}.")
+
+    return app

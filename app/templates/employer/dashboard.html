@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar, ui_breadcrumbs, ui_state_banner, ui_empty_state %}
+{% block title %}Employer dashboard — {{ app_name }}{% endblock %}
+{% block breadcrumbs %}
+  <div style="padding-top:16px;">{{ ui_breadcrumbs([('Home', url_for('auth.landing')), ('Employer dashboard', None)]) }}</div>
+{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('employer', 'dashboard') }}
+
+  <div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Open roles</div>
+        <div class="stat-value tabular">{{ stats.open_jobs }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total postings</div>
+        <div class="stat-value tabular">{{ stats.total_jobs }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total applicants</div>
+        <div class="stat-value tabular">{{ stats.total_applicants }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Shortlisted / interview</div>
+        <div class="stat-value tabular">{{ stats.shortlisted_count + stats.interview_count }}</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h1 style="margin:0;">{% if company %}{{ company.name }} — {% endif %}Job postings</h1>
+          <p style="margin:4px 0 0; color:var(--text-secondary);">Manage active postings, inspect applicant rankings, or update role availability.</p>
+        </div>
+        <a href="{{ url_for('jobs.create_job') }}" class="btn btn-primary">Publish job</a>
+      </div>
+
+      {% if not company %}
+        {{ ui_state_banner("Complete your company profile before publishing your first role.", "warning", "Set up company", url_for('profile.employer_company')) }}
+      {% elif jobs %}
+        <div class="bulk-bar" data-bulk-bar="employer-jobs-table" hidden>
+          <span><strong class="tabular" data-bulk-count>0</strong> posting(s) selected</span>
+          <span class="form-hint">Use row actions to close, edit, or rank applicants.</span>
+        </div>
+
+        <div class="table-wrap">
+          <table id="employer-jobs-table" class="data-table" data-sortable-table>
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" aria-label="Select all postings" data-bulk-all></th>
+                <th><button type="button" class="sort-header">Role &uarr;&darr;</button></th>
+                <th><button type="button" class="sort-header">Location &amp; type &uarr;&darr;</button></th>
+                <th><button type="button" class="sort-header">Status &uarr;&darr;</button></th>
+                <th><button type="button" class="sort-header">Applicants &uarr;&darr;</button></th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for job in jobs %}
+                <tr>
+                  <td><input type="checkbox" aria-label="Select {{ job.title }}" data-bulk-row></td>
+                  <td>
+                    <strong><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a></strong>
+                  </td>
+                  <td>{{ job.location }} &middot; {{ job.type }}</td>
+                  <td>
+                    <span class="badge job-status-badge {% if job.status=='open' %}badge-success{% else %}badge-neutral{% endif %}">{{ job.status|title }}</span>
+                  </td>
+                  <td class="tabular">
+                    <a href="{{ url_for('applications.employer_applicants', job_id=job.id) }}" class="btn btn-secondary btn-sm">
+                      Rank &amp; view ({{ job.applicant_count }})
+                    </a>
+                  </td>
+                  <td>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                      <a href="{{ url_for('jobs.edit_job', job_id=job.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                      <form method="post" action="{{ url_for('jobs.change_status', job_id=job.id) }}" data-api-job-status="{{ job.id }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="status" value="{{ 'closed' if job.status=='open' else 'open' }}">
+                        <button type="submit" class="btn btn-ghost btn-sm">{{ 'Close' if job.status=='open' else 'Reopen' }}</button>
+                      </form>
+                      <form method="post" action="{{ url_for('jobs.delete_job', job_id=job.id) }}" data-confirm="Delete '{{ job.title }}' permanently?">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ ui_empty_state("No jobs published yet", "Publish your first open role to begin ranking matched CS and AI candidates.", "Publish job", url_for('jobs.create_job')) }}
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

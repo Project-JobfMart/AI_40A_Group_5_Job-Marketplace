@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}Seeker Profile — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('seeker', 'profile') }}
+
+  <div style="display:grid; gap:1.5rem;">
+    <section class="card">
+      <h1 style="margin-top:0;">Candidate Profile</h1>
+      <p style="color:var(--text-muted);">Keep your education, experience, location, and preferences updated for accurate matching.</p>
+
+      {% set prefs = profile.preferences if profile and profile.preferences else {} %}
+      <form method="post" action="{{ url_for('profile.seeker_profile') }}" class="form-grid" data-loading-form data-api-profile-form>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+        <div class="form-group">
+          <label for="headline" class="form-label">Headline</label>
+          <input id="headline" name="headline" type="text" class="form-control" value="{{ profile.headline if profile else '' }}" placeholder="Final-year BSc CSIT student · Python & ML">
+        </div>
+
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label for="education" class="form-label">Highest Education</label>
+            <select id="education" name="education" class="form-control">
+              {% for edu in ['High School', 'Diploma', 'Bachelors', 'Masters', 'PhD'] %}
+                <option value="{{ edu }}" {% if profile and profile.education == edu %}selected{% endif %}>{{ edu }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="experience_years" class="form-label">Years of Experience</label>
+            <input id="experience_years" name="experience_years" type="number" min="0" max="40" class="form-control" value="{{ profile.experience_years if profile else 0 }}">
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label for="location" class="form-label">Preferred City</label>
+            <select id="location" name="location" class="form-control">
+              {% for loc in locations %}
+                <option value="{{ loc }}" {% if profile and profile.location == loc %}selected{% endif %}>{{ loc }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="min_salary_npr" class="form-label">Expected Minimum Salary (NPR / month)</label>
+            <input id="min_salary_npr" name="min_salary_npr" type="number" min="0" step="1000" class="form-control" value="{{ prefs.get('min_salary_npr', 0) }}">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Preferred Employment Types</span>
+          <div class="checkbox-row">
+            {% set chosen_types = prefs.get('job_types', []) %}
+            {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
+              <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.9rem;">
+                <input type="checkbox" name="job_types" value="{{ jt }}" {% if jt in chosen_types %}checked{% endif %}> {{ jt }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.92rem;">
+          <input type="checkbox" name="remote_preferred" value="1" {% if prefs.get('remote_preferred') %}checked{% endif %}>
+          Prefer remote or hybrid opportunities
+        </label>
+
+        <div>
+          <button type="submit" class="btn btn-primary" data-loading-text="Saving...">Save Profile</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;">Skills Management</h2>
+      <p style="color:var(--text-muted);">Add or remove technical skills (duplicates are automatically prevented).</p>
+
+      <form method="post" action="{{ url_for('profile.add_skill') }}" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;" data-loading-form data-api-skill-form>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label for="skill_name" class="sr-only">Skill name</label>
+        <input id="skill_name" name="skill_name" type="text" class="form-control" style="flex:1 1 200px;" placeholder="e.g. Python, Flask, SQL, PyTorch" required>
+        <label for="skill_level" class="sr-only">Proficiency</label>
+        <select id="skill_level" name="level" class="form-control" style="width:auto;">
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate" selected>Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+        <button type="submit" class="btn btn-primary" data-loading-text="Adding...">Add Skill</button>
+      </form>
+
+      <div id="skill-chips-container" style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+        {% if skills %}
+          {% for s in skills %}
+            <div class="skill-chip" data-skill-id="{{ s.id }}" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.3rem 0.6rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-alt);">
+              <span><strong>{{ s.name }}</strong> <span style="font-size:0.78rem; color:var(--text-muted);">({{ s.level }})</span></span>
+              <form method="post" action="{{ url_for('profile.remove_skill', skill_id=s.id) }}" style="display:inline;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-ghost btn-sm" style="padding:0 0.35rem; min-height:24px;" data-api-skill-delete="{{ s.id }}" aria-label="Remove {{ s.name }}">&times;</button>
+              </form>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div id="skills-empty-state" class="empty-state" style="width:100%;">No skills added yet. Add at least 3 skills to see personalized job matches.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;">Private CV Upload</h2>
+      <p style="color:var(--text-muted);">Accepted formats: PDF, DOCX, or TXT up to {{ config.UPLOAD_MAX_MB }} MB. Stored privately — visible only to you and employers you apply to.</p>
+
+      {% if profile and profile.cv_filename %}
+        <div class="toast toast-success" style="margin-bottom:1rem;">
+          <span>Current CV on file: <strong>{{ profile.cv_filename }}</strong></span>
+          <a href="{{ url_for('profile.download_cv', user_id=current_user.id) }}" class="btn btn-secondary btn-sm">Download My CV</a>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('profile.upload_cv') }}" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;" data-loading-form>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label for="cv_file" class="sr-only">Choose CV file</label>
+        <input id="cv_file" name="cv_file" type="file" accept=".pdf,.docx,.txt" class="form-control" style="flex:1 1 240px;" required>
+        <button type="submit" class="btn btn-amber" data-loading-text="Uploading...">Upload CV</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
