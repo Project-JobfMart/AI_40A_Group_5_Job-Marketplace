@@ -1,18 +1,17 @@
-from flask import Flask
+"""OOP Blueprint router exports for Jobmart Nepal."""
 
-from app.routes.applicant_routes import ApplicantRoutes
-from app.routes.auth_routes import AuthRoutes
-from app.routes.candidate_routes import CandidateRoutes
-from app.routes.company_routes import CompanyRoutes
-from app.routes.job_routes import JobRoutes
+from app.routes.admin_routes import AdminRouter
+from app.routes.application_routes import ApplicationRouter
+from app.routes.auth_routes import AuthRouter
+from app.routes.job_routes import JobRouter
+from app.routes.matching_routes import MatchingRouter
+from app.routes.profile_routes import ProfileRouter
 
-
-def register_routes(app: Flask):
-    for routes in (
-        AuthRoutes(),
-        CandidateRoutes(),
-        CompanyRoutes(),
-        JobRoutes(),
-        ApplicantRoutes(),
-    ):
-        app.register_blueprint(routes.register())
+__all__ = [
+    "AdminRouter",
+    "ApplicationRouter",
+    "AuthRouter",
+    "JobRouter",
+    "MatchingRouter",
+    "ProfileRouter",
+]

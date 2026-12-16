@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Verify Email — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="card" style="max-width:540px; margin:0 auto;">
+    <span class="badge badge-indigo">Email Verification Required</span>
+    <h1 style="margin:0.75rem 0 0.5rem;">Check Your Inbox</h1>
+    <p style="color:var(--text-muted);">
+      We generated a single-use verification link (valid for 24 hours) for <strong>{{ email }}</strong>.
+      Open that link to activate your account before logging in.
+    </p>
+
+    {% if verify_url and config.DEBUG %}
+      <div class="toast toast-warning" style="margin:1rem 0; flex-direction:column; align-items:flex-start;">
+        <strong>Development Mode Preview Link (SMTP not required locally):</strong>
+        <a href="{{ verify_url }}" style="word-break:break-all;">{{ verify_url }}</a>
+      </div>
+    {% endif %}
+
+    <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Go to Login</a>
+  </div>
+</div>
+{% endblock %}

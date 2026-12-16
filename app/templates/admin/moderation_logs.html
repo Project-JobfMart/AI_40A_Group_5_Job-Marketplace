@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}Moderation & Audit Logs — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('admin', 'moderation') }}
+
+  <div style="display:grid; gap:1.5rem;">
+    <section class="card">
+      <h1 style="margin-top:0;">Job Posting Moderation</h1>
+
+      <form method="get" action="{{ url_for('admin.moderation') }}" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+        <input name="q" type="search" value="{{ filters.q }}" class="form-control" style="flex:1 1 200px;" placeholder="Search job title or company...">
+        <select name="status" class="form-control" style="width:auto;">
+          <option value="">All statuses</option>
+          <option value="open" {% if filters.status=='open' %}selected{% endif %}>Open</option>
+          <option value="closed" {% if filters.status=='closed' %}selected{% endif %}>Closed</option>
+          <option value="removed" {% if filters.status=='removed' %}selected{% endif %}>Removed</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      </form>
+
+      {% if jobs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Job Title & Company</th>
+                <th>Status</th>
+                <th>Moderate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for j in jobs %}
+                <tr>
+                  <td class="tabular">{{ j.id }}</td>
+                  <td>
+                    <strong>{{ j.title }}</strong><br>
+                    <span style="font-size:0.84rem; color:var(--text-muted);">{{ j.company_name }} ({{ j.owner_email }})</span>
+                  </td>
+                  <td>
+                    <span class="badge job-mod-status {% if j.status=='open' %}badge-success{% elif j.status=='removed' %}badge-danger{% else %}badge-neutral{% endif %}">
+                      {{ j.status }}
+                    </span>
+                  </td>
+                  <td>
+                    <form method="post" action="{{ url_for('admin.moderate_job', job_id=j.id) }}" data-api-job-moderate="{{ j.id }}" style="display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                      <input name="reason" type="text" class="form-control" style="width:160px;" placeholder="Reason (logged)">
+                      {% if j.status != 'removed' %}
+                        <input type="hidden" name="status" value="removed">
+                        <button type="submit" class="btn btn-danger btn-sm">Remove Job</button>
+                      {% else %}
+                        <input type="hidden" name="status" value="open">
+                        <button type="submit" class="btn btn-secondary btn-sm">Restore Open</button>
+                      {% endif %}
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No jobs found.</div>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;">Audit Logs (Latest 100)</h2>
+      {% if logs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in logs %}
+                <tr>
+                  <td class="tabular">{{ log.created_at }}</td>
+                  <td>{{ log.actor_email or 'System' }}</td>
+                  <td><span class="badge badge-indigo">{{ log.action }}</span></td>
+                  <td>{{ log.target }}</td>
+                  <td>{{ log.details }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No moderation or security actions logged yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

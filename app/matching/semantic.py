@@ -1,3 +1,10 @@
+"""Level 2: Semantic skill similarity using SentenceTransformers all-MiniLM-L6-v2.
+
+Lazily loads sentence-transformers if installed and model files are available.
+If offline environments cannot load all-MiniLM-L6-v2 weights, cleanly falls back
+to a deterministic character n-gram & token cosine similarity scorer and reports
+the active backend explicitly in match explanations.
+"""
 
 import math
 import re

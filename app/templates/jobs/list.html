@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import match_score_widget, match_breakdown_panel %}
+{% block title %}Browse Jobs — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container section">
+  <div class="card-header">
+    <div>
+      <h1 style="margin:0;">Open Technical Roles</h1>
+      <p style="margin:0.25rem 0 0; color:var(--text-muted);">
+        Showing {{ jobs|length }} of {{ total }} open role(s).
+      </p>
+    </div>
+    {% if current_user and current_user.role == 'seeker' %}
+      <form method="get" action="{{ url_for('jobs.list_jobs') }}" style="display:flex; gap:0.5rem; align-items:center;">
+        <input type="hidden" name="q" value="{{ filters.q }}">
+        <input type="hidden" name="location" value="{{ filters.location }}">
+        <input type="hidden" name="type" value="{{ filters.type }}">
+        <input type="hidden" name="max_exp" value="{{ filters.max_exp }}">
+        <input type="hidden" name="sort" value="{{ filters.sort }}">
+        <label for="match-mode" class="form-label" style="margin:0;">Match Mode:</label>
+        <select id="match-mode" name="mode" class="form-control" style="width:auto;" onchange="this.form.submit()">
+          <option value="hybrid" {% if mode=='hybrid' %}selected{% endif %}>Hybrid (Rules + Semantic + ESCO/O*NET)</option>
+          <option value="semantic" {% if mode=='semantic' %}selected{% endif %}>Semantic (all-MiniLM-L6-v2)</option>
+          <option value="rules" {% if mode=='rules' %}selected{% endif %}>Rule-Based Baseline</option>
+        </select>
+      </form>
+    {% endif %}
+  </div>
+
+  <form method="get" action="{{ url_for('jobs.list_jobs') }}" class="card" style="margin-bottom:1.5rem;">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <div class="form-grid form-grid-2">
+      <div class="form-group">
+        <label for="q" class="form-label">Keyword (Title, Skill, Company)</label>
+        <input id="q" name="q" type="search" value="{{ filters.q }}" class="form-control" placeholder="Python, React, Fusemachines...">
+      </div>
+      <div class="form-group">
+        <label for="location" class="form-label">Location</label>
+        <select id="location" name="location" class="form-control">
+          <option value="">All locations</option>
+          {% for loc in locations %}
+            <option value="{{ loc }}" {% if filters.location == loc %}selected{% endif %}>{{ loc }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="type" class="form-label">Employment Type</label>
+        <select id="type" name="type" class="form-control">
+          <option value="">All types</option>
+          {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
+            <option value="{{ jt }}" {% if filters.type == jt %}selected{% endif %}>{{ jt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="max_exp" class="form-label">Max Required Experience (Years)</label>
+        <input id="max_exp" name="max_exp" type="number" min="0" max="15" value="{{ filters.max_exp }}" class="form-control" placeholder="e.g. 2">
+      </div>
+      <div class="form-group">
+        <label for="sort" class="form-label">Sort Order</label>
+        <select id="sort" name="sort" class="form-control">
+          <option value="newest" {% if filters.sort=='newest' %}selected{% endif %}>Newest first</option>
+          <option value="salary_desc" {% if filters.sort=='salary_desc' %}selected{% endif %}>Highest salary</option>
+          <option value="experience_asc" {% if filters.sort=='experience_asc' %}selected{% endif %}>Least experience first</option>
+          <option value="title_asc" {% if filters.sort=='title_asc' %}selected{% endif %}>Title A-Z</option>
+        </select>
+      </div>
+      <div class="form-group" style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:0.5rem;">
+        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Clear</a>
+        <button type="submit" class="btn btn-primary">Apply Filters</button>
+      </div>
+    </div>
+  </form>
+
+  {% if jobs %}
+    <div class="grid-cards">
+      {% for job in jobs %}
+        {% set mres = match_scores.get(job.id) %}
+        <article class="card">
+          <div style="display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">
+                <a href="{{ url_for('jobs.job_detail', job_id=job.id, mode=mode) }}">{{ job.title }}</a>
+              </h2>
+              <div style="font-weight:600;">{{ job.company_name }}</div>
+              <div class="meta-inline" style="margin-top:0.35rem;">
+                <span>{{ job.location }}</span> &middot;
+                <span>{{ job.type }}</span> &middot;
+                <span>{{ job.min_experience }}+ yrs</span> &middot;
+                <span>{{ job.education }}</span> &middot;
+                <span>{{ job.salary }}</span>
+              </div>
+            </div>
+            {% if mres %}
+              {{ match_score_widget(mres, 'list-' ~ job.id) }}
+            {% endif %}
+          </div>
+
+          <p style="margin:0.75rem 0; color:var(--text-muted); font-size:0.93rem;">
+            {{ job.description[:190] }}{% if job.description|length > 190 %}...{% endif %}
+          </p>
+
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              {% for s in job.skills %}
+                <span class="badge badge-indigo">{{ s.name }}</span>
+              {% endfor %}
+            </div>
+            <div style="display:flex; gap:0.5rem;">
+              {% if current_user and current_user.role == 'seeker' %}
+                <form method="post" action="{{ url_for('jobs.toggle_save_job', job_id=job.id) }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                  <button
+                    type="submit"
+                    class="btn btn-secondary btn-sm"
+                    data-async-save="{{ job.id }}"
+                    aria-pressed="{{ 'true' if job.id in saved_ids else 'false' }}"
+                  >{{ 'Saved' if job.id in saved_ids else 'Save job' }}</button>
+                </form>
+              {% endif %}
+              <a href="{{ url_for('jobs.job_detail', job_id=job.id, mode=mode) }}" class="btn btn-primary btn-sm">View Role</a>
+            </div>
+          </div>
+
+          {% if mres %}
+            {{ match_breakdown_panel(mres, 'list-' ~ job.id, False) }}
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+      <nav class="pagination" aria-label="Job list pagination">
+        {% for p in range(1, total_pages + 1) %}
+          <a
+            href="{{ url_for('jobs.list_jobs', page=p, q=filters.q, location=filters.location, type=filters.type, max_exp=filters.max_exp, sort=filters.sort, mode=mode) }}"
+            class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
+          >{{ p }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty-state card">
+      <h2 style="margin-top:0;">No Matching Jobs Found</h2>
+      <p>Try widening your keyword, location, or experience filters.</p>
+      <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Reset Filters</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
