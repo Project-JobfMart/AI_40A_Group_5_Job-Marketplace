@@ -25,7 +25,9 @@ Built with the structure from the course: Routes -> Controllers -> Models -> Dat
    ```sql
    CREATE DATABASE flask_crud;
    ```
-2. Check `config.py` has the right MySQL user and password.
+2. Set your MySQL connection details in `.env` (`DB_HOST`, `DB_PORT`,
+   `DB_USER`, `DB_PASSWORD`, and `DB_NAME`). The app loads these settings on
+   startup; the existing `MYSQL_*` environment variables are also supported.
 3. Install and run:
    ```
    python -m venv venv
