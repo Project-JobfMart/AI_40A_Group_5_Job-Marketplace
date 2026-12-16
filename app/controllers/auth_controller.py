@@ -90,19 +90,18 @@ class AuthController(BaseController):
 
         return render_template("auth/register.html", form={"role": "candidate"}, errors={})
 
-    def verify_email(self, token):
-        if User.verify_by_token(token):
-            return render_template(
-                "auth/verification_result.html",
-                success=True,
-                message="Your email has been verified. You can now sign in.",
-            )
-        return render_template(
-            "auth/verification_result.html",
-            success=False,
-            message="This verification link is invalid or has already been used.",
-        )
 
+    def verify_email_token(self, raw_token: str) -> Tuple[bool, str]:
+        if not raw_token:
+            return False, "Verification token is missing."
+        row = self.users.find_valid_token("verify", hash_token(raw_token.strip()))
+        if not row:
+            return False, "This verification link is invalid or has expired."
+        self.users.verify_user(int(row["user_id"]))
+        self.users.mark_token_used(int(row["id"]))
+        self.admin.log_action(int(row["user_id"]), "email_verified", f"user:{row['user_id']}", "")
+        return True, "Your email is verified! You can now log in."
+        
     def resend_verification(self):
         if request.method == "POST":
             (email,) = self.get_form_data("email")
