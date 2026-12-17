@@ -1014,3 +1014,15 @@ textarea.form-control {
     scroll-behavior: auto !important;
   }
 }
+.match-breakdown {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+.match-breakdown[hidden] { display: none; }
+
+.dim-bar-list { display: grid; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.dim-bar-head { display: flex; justify-content: space-between; font-size: var(--text-sm); font-weight: 600; }
+.dim-track { height: 6px; border-radius: 99px; background: var(--surface-subtle); overflow: hidden; margin: 4px 0; }
+.dim-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width var(--dur-med) var(--ease-out); }
+.dim-reason { font-size: var(--text-xs); color: var(--text-muted); }
