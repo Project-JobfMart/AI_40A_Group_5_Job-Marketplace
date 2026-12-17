@@ -215,20 +215,7 @@ class AuthRouter:
         session.clear()
         return jsonify({"ok": True, "message": "Signed out."})
 
-    def api_forgot_password(self):
-        payload = request.get_json(silent=True) or {}
-        ctrl = AuthController(self._db())
-        ok, msg, raw_token = ctrl.request_password_reset(payload.get("email", ""))
-        resp = {"ok": ok, "message": msg}
-        if raw_token and (current_app.config.get("DEBUG", False) or current_app.config.get("TESTING", False)):
-            resp["reset_token"] = raw_token
-        return jsonify(resp)
-
-    def api_reset_password(self, token: str):
-        payload = request.get_json(silent=True) or {}
-        ctrl = AuthController(self._db())
-        ok, msg = ctrl.reset_password_with_token(token, payload.get("password", ""))
-        return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
+    
 
     @login_required
     def api_change_password(self):
