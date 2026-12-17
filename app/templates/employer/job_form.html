@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}{{ 'Edit Job' if job else 'Post a Job' }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('employer', 'new_job') }}
+
+  <section class="card">
+    <h1 style="margin-top:0;">{{ 'Edit Job Posting' if job else 'Post a New Job' }}</h1>
+    <p style="color:var(--text-muted);">Posting under <strong>{{ company.name }}</strong>.</p>
+
+    <form
+      method="post"
+      action="{{ url_for('jobs.edit_job', job_id=job.id) if job else url_for('jobs.create_job') }}"
+      class="form-grid"
+      data-loading-form
+    >
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="title" class="form-label">Job Title</label>
+        <input id="title" name="title" type="text" class="form-control" required minlength="3" value="{{ job.title if job else '' }}" placeholder="Junior Python & Flask Developer">
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label for="location" class="form-label">Location</label>
+          <select id="location" name="location" class="form-control">
+            {% for loc in locations %}
+              <option value="{{ loc }}" {% if job and job.location == loc %}selected{% endif %}>{{ loc }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="type" class="form-label">Employment Type</label>
+          <select id="type" name="type" class="form-control">
+            {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
+              <option value="{{ jt }}" {% if job and job.type == jt %}selected{% endif %}>{{ jt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label for="min_experience" class="form-label">Minimum Experience (Years)</label>
+          <input id="min_experience" name="min_experience" type="number" min="0" max="20" class="form-control" value="{{ job.min_experience if job else 0 }}">
+        </div>
+        <div class="form-group">
+          <label for="education" class="form-label">Minimum Education</label>
+          <select id="education" name="education" class="form-control">
+            {% for edu in ['High School', 'Diploma', 'Bachelors', 'Masters', 'PhD'] %}
+              <option value="{{ edu }}" {% if job and job.education == edu %}selected{% endif %}>{{ edu }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label for="salary" class="form-label">Display Salary Range</label>
+          <input id="salary" name="salary" type="text" class="form-control" value="{{ job.salary if job else '' }}" placeholder="NPR 45,000 - 65,000">
+        </div>
+        <div class="form-group">
+          <label for="salary_min_npr" class="form-label">Minimum Monthly Salary (NPR)</label>
+          <input id="salary_min_npr" name="salary_min_npr" type="number" min="0" step="1000" class="form-control" value="{{ job.salary_min_npr if job else 0 }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="required_skills" class="form-label">Required Skills (comma-separated)</label>
+        <input id="required_skills" name="required_skills" type="text" class="form-control" required value="{{ req_csv if req_csv is defined else '' }}" placeholder="Python, Flask, MySQL, REST APIs">
+      </div>
+
+      <div class="form-group">
+        <label for="nice_skills" class="form-label">Preferred / Bonus Skills (optional, comma-separated)</label>
+        <input id="nice_skills" name="nice_skills" type="text" class="form-control" value="{{ nice_csv if nice_csv is defined else '' }}" placeholder="Docker, pytest">
+      </div>
+
+      <div class="form-group">
+        <label for="description" class="form-label">Job Description</label>
+        <textarea id="description" name="description" class="form-control" required minlength="20">{{ job.description if job else '' }}</textarea>
+      </div>
+
+      <label style="display:inline-flex; align-items:center; gap:0.45rem;">
+        <input type="checkbox" name="remote_ok" value="1" {% if job and job.remote_ok %}checked{% endif %}>
+        Allows remote or hybrid work
+      </label>
+
+      <div>
+        <button type="submit" class="btn btn-primary" data-loading-text="Saving...">{{ 'Update Job' if job else 'Publish Job' }}</button>
+        <a href="{{ url_for('jobs.employer_dashboard') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

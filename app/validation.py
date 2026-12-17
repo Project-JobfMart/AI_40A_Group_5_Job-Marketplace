@@ -1,12 +1,30 @@
-"""Registration rules as pure functions (no Flask, no database) so they are easy to unit test."""
+"""Pure-Python validation and role normalization rules preserved from GitHub repo.
+
+Contains zero Flask or PyMySQL imports so every rule can be unit tested directly.
+"""
+
+import os
 import re
+from typing import Any, Dict, List, Optional, Tuple
 
 PASSWORD_MIN = 8
 PASSWORD_MAX = 128
-ROLES = ("candidate", "employer")  # "admin" can never be self-registered
+MAX_COVER_NOTE = 1000
+ALLOWED_SELF_ROLES = ("seeker", "employer")
+ALLOWED_CV_EXTENSIONS = {".pdf", ".docx", ".txt"}
+
+VALID_ROLES = {"seeker", "employer", "admin"}
+ROLE_ALIASES = {
+    "job seeker": "seeker",
+    "job_seeker": "seeker",
+    "candidate": "seeker",
+    "seeker": "seeker",
+    "employer": "employer",
+    "administrator": "admin",
+    "admin": "admin",
+}
 
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
-
 _PASSWORD_TEXT = {
     "length": f"at least {PASSWORD_MIN} characters",
     "max_length": f"no more than {PASSWORD_MAX} characters",
@@ -17,8 +35,18 @@ _PASSWORD_TEXT = {
 }
 
 
-def password_failures(password, email=""):
-    failed = []
+def normalize_role(role: Optional[str]) -> Optional[str]:
+    """Normalize role aliases ('candidate'/'job_seeker' -> 'seeker', 'administrator' -> 'admin')."""
+    if not isinstance(role, str):
+        return None
+    normalized = role.strip().lower().replace("-", "_").replace(" ", "_")
+    normalized = ROLE_ALIASES.get(normalized, normalized)
+    return normalized if normalized in VALID_ROLES else None
+
+
+def password_failures(password: str, email: str = "") -> List[str]:
+    """Return a list of rule keys failed by password."""
+    failed: List[str] = []
     if len(password) < PASSWORD_MIN:
         failed.append("length")
     if len(password) > PASSWORD_MAX:
@@ -35,60 +63,60 @@ def password_failures(password, email=""):
     return failed
 
 
-def password_error_message(failed):
+def password_error_message(failed: List[str]) -> str:
     if not failed:
         return ""
     return "Password needs " + ", ".join(_PASSWORD_TEXT[rule] for rule in failed) + "."
 
 
-def valid_email_address(email):
-    return len(email) <= 254 and bool(_EMAIL_RE.fullmatch(email))
+def valid_email_address(email: str) -> bool:
+    return bool(email) and len(email) <= 254 and bool(_EMAIL_RE.fullmatch(email.strip()))
 
 
-def clean_form(raw):
-    """Normalise raw form values: trim, collapse spaces, lower-case the email."""
+def clean_form(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Normalize raw registration form values without trimming passwords."""
     return {
-        "role": raw.get("role", "").strip(),
-        "name": " ".join(raw.get("name", "").split()),
-        "company_name": " ".join(raw.get("company_name", "").split()),
-        "email": raw.get("email", "").strip().lower(),
-        "password": raw.get("password", ""),  # never trimmed
-        "confirm_password": raw.get("confirm_password", ""),
-        "accepted_terms": raw.get("accepted_terms", "") == "yes",
+        "role": normalize_role(raw.get("role")) or "",
+        "name": " ".join((raw.get("name") or "").split()),
+        "company_name": " ".join((raw.get("company_name") or "").split()),
+        "email": (raw.get("email") or "").strip().lower(),
+        "password": raw.get("password") or "",
+        "confirm_password": raw.get("confirm_password") or "",
     }
 
 
-def validate_registration(data):
-    """Return {field: message}. An empty dict means the data is valid."""
-    errors = {}
-    if data["role"] not in ROLES:
-        errors["role"] = "Choose whether you are a job seeker or an employer."
-    if not 2 <= len(data["name"]) <= 100:
-        errors["name"] = "Enter your full name (2 to 100 characters)."
-    if data["role"] == "employer" and not 2 <= len(data["company_name"]) <= 120:
-        errors["company_name"] = "Enter your company name (2 to 120 characters)."
-    if not valid_email_address(data["email"]):
+def validate_registration(form: Dict[str, Any]) -> Dict[str, str]:
+    """Validate normalized registration payload and return field -> error map."""
+    errors: Dict[str, str] = {}
+    if form.get("role") not in ALLOWED_SELF_ROLES:
+        errors["role"] = "Please select Job Seeker or Employer."
+    if len(form.get("name", "")) < 2:
+        errors["name"] = "Full name must be at least 2 characters."
+    if not valid_email_address(form.get("email", "")):
         errors["email"] = "Enter a valid email address."
-    failed = password_failures(data["password"], data["email"])
-    if failed:
-        errors["password"] = password_error_message(failed)
-    if data["confirm_password"] != data["password"]:
-        errors["confirm_password"] = "Passwords don't match."
-    if not data["accepted_terms"]:
-        errors["accepted_terms"] = "Accept the terms to create your account."
+    pw_fails = password_failures(form.get("password", ""), form.get("email", ""))
+    if pw_fails:
+        errors["password"] = password_error_message(pw_fails)
+    if form.get("confirm_password") and form["password"] != form.get("confirm_password"):
+        errors["confirm_password"] = "Passwords do not match."
     return errors
 
 
-def validate_password_change(current, new, confirm, email=""):
-    """Return {field: message} for the Change Password form. An empty dict means valid."""
-    errors = {}
-    if not current:
-        errors["current_password"] = "Enter your current password."
-    failed = password_failures(new, email)
-    if failed:
-        errors["new_password"] = password_error_message(failed)
-    elif current and new == current:
-        errors["new_password"] = "Your new password must be different from your current password."
-    if confirm != new:
-        errors["confirm_new_password"] = "Passwords don't match."
-    return errors
+def validate_cover_note(raw: Any) -> Tuple[Optional[str], Optional[str]]:
+    """Return (clean_note_or_none, error_or_none) for Story 14 applications."""
+    if raw is None:
+        return None, None
+    if not isinstance(raw, str):
+        return None, "Cover note must be text."
+    note = raw.strip()
+    if len(note) > MAX_COVER_NOTE:
+        return None, f"Cover note must be {MAX_COVER_NOTE} characters or fewer."
+    return (note or None), None
+
+
+def validate_cv_extension(filename: str) -> Tuple[bool, str]:
+    """Check allowed CV file extensions for Story 13."""
+    ext = os.path.splitext((filename or "").strip())[1].lower()
+    if ext not in ALLOWED_CV_EXTENSIONS:
+        return False, "Only PDF, DOCX, or TXT files are allowed."
+    return True, ext.lstrip(".")

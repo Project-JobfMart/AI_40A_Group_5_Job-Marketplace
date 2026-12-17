@@ -1,77 +1,455 @@
-import datetime
-import os
-import sys
+"""Pytest fixtures and in-memory Database test double for Stories 1–18."""
 
-import pymysql
-import pytest
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 
-class FakeApplications:
-    """In-memory stand-in for app.models.application.Application (no database needed)."""
+class FakeDatabase:
+    """In-memory relational test double matching app.database.Database's API.
 
-    def __init__(self):
-        self.jobs = {1: {"id": 1, "title": "Junior Python Developer", "status": "open", "company_name": "Himal Tech"},
-                     2: {"id": 2, "title": "Old Role", "status": "closed", "company_name": "Koshi Analytics"}}
-        self.rows = []
+    Used by pytest integration tests and behave BDD scenarios so tests execute
+    repeatably without requiring an external MySQL server running.
+    """
 
-    def ensure_table(self):
-        pass
+    def __init__(self) -> None:
+        self._seq: Dict[str, int] = {
+            "users": 0,
+            "tokens": 0,
+            "companies": 0,
+            "skills": 0,
+            "jobs": 0,
+            "applications": 0,
+        }
+        self.users: List[Dict[str, Any]] = []
+        self.tokens: List[Dict[str, Any]] = []
+        self.candidate_profiles: Dict[int, Dict[str, Any]] = {}
+        self.companies: List[Dict[str, Any]] = []
+        self.skills: List[Dict[str, Any]] = []
+        self.candidate_skills: List[Dict[str, Any]] = []
+        self.jobs: List[Dict[str, Any]] = []
+        self.job_skills: List[Dict[str, Any]] = []
+        self.applications: List[Dict[str, Any]] = []
 
-    def job_for_apply(self, job_id):
-        return self.jobs.get(job_id)
+    def _next_id(self, table: str) -> int:
+        self._seq[table] += 1
+        return self._seq[table]
 
-    def create(self, job_id, candidate_id, note):
-        if any(r["job_id"] == job_id and r["candidate_id"] == candidate_id for r in self.rows):
-            raise pymysql.err.IntegrityError(1062, "Duplicate entry")
-        now = datetime.datetime(2026, 12, 10, 9, 30, len(self.rows))
-        self.rows.append({"id": len(self.rows) + 1, "job_id": job_id, "candidate_id": candidate_id, "cover_note": note,
-                          "status": "submitted", "applied_at": now, "updated_at": now})
-        return len(self.rows)
+    def fetch_one(self, query: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
+        rows = self.fetch_all(query, params)
+        return dict(rows[0]) if rows else None
 
-    def find_for_candidate_job(self, candidate_id, job_id):
-        return next((r for r in self.rows if r["candidate_id"] == candidate_id and r["job_id"] == job_id), None)
+    def fetch_all(self, query: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
+        q = " ".join(query.split())
 
-    def counts_by_status(self, candidate_id):
-        from app.application_rules import STATUSES
-        c = {s: 0 for s in STATUSES}
-        for r in self.rows:
-            if r["candidate_id"] == candidate_id:
-                c[r["status"]] += 1
-        return c
+        if "SELECT id, name, email, role, verified, active FROM users WHERE id = %s" in q:
+            return [u for u in self.users if u["id"] == params[0]]
+        if "SELECT id, name, email, password_hash, role, verified, active, created_at FROM users WHERE email = %s" in q:
+            return [u for u in self.users if u["email"] == params[0]]
+        if "SELECT id, name, email, password_hash, role, verified, active, created_at FROM users WHERE id = %s" in q:
+            return [u for u in self.users if u["id"] == params[0]]
+        if "FROM tokens WHERE purpose = %s AND token_hash = %s AND used_at IS NULL" in q:
+            purpose, thash, now_str = params
+            return [
+                t for t in reversed(self.tokens)
+                if t["purpose"] == purpose and t["token_hash"] == thash
+                and t["used_at"] is None and t["expires_at"] >= now_str
+            ][:1]
+        if "FROM users u LEFT JOIN candidate_profiles cp ON cp.user_id = u.id WHERE u.id = %s" in q:
+            uid = params[0]
+            user = next((u for u in self.users if u["id"] == uid), None)
+            if not user:
+                return []
+            cp = self.candidate_profiles.get(uid, {})
+            return [{
+                "user_id": uid,
+                "name": user["name"],
+                "email": user["email"],
+                "headline": cp.get("headline", ""),
+                "education": cp.get("education", "Bachelors"),
+                "experience_years": cp.get("experience_years", 0),
+                "location": cp.get("location", "Kathmandu"),
+                "preferences_json": cp.get("preferences_json", "{}"),
+                "cv_filename": cp.get("cv_filename"),
+                "cv_path": cp.get("cv_path"),
+                "updated_at": cp.get("updated_at"),
+            }]
+        if "SELECT user_id FROM candidate_profiles WHERE user_id = %s" in q:
+            return [{"user_id": params[0]}] if params[0] in self.candidate_profiles else []
+        if "FROM candidate_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.user_id = %s" in q:
+            uid = params[0]
+            out = []
+            for cs in self.candidate_skills:
+                if cs["user_id"] == uid:
+                    sk = next((s for s in self.skills if s["id"] == cs["skill_id"]), None)
+                    if sk:
+                        out.append({**sk, "level": cs["level"]})
+            return sorted(out, key=lambda x: x["name"])
+        if "SELECT id FROM skills WHERE LOWER(name) = LOWER(%s)" in q:
+            target = params[0].lower()
+            return [{"id": s["id"]} for s in self.skills if s["name"].lower() == target]
+        if "SELECT skill_id FROM candidate_skills WHERE user_id = %s AND skill_id = %s" in q:
+            return [cs for cs in self.candidate_skills if cs["user_id"] == params[0] and cs["skill_id"] == params[1]]
+        if "FROM companies WHERE owner_id = %s" in q:
+            return [c for c in self.companies if c["owner_id"] == params[0]]
+        if "FROM companies WHERE id = %s" in q:
+            return [c for c in self.companies if c["id"] == params[0]]
+        if "FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = %s" in q:
+            jid = params[0]
+            out = []
+            for js in self.job_skills:
+                if js["job_id"] == jid:
+                    sk = next((s for s in self.skills if s["id"] == js["skill_id"]), None)
+                    if sk:
+                        out.append({**sk, "required": js["required"]})
+            return out
+        if "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = %s" in q:
+            jid = params[0]
+            j = next((x for x in self.jobs if x["id"] == jid), None)
+            if not j:
+                return []
+            c = next((x for x in self.companies if x["id"] == j["company_id"]), {})
+            return [{
+                **j,
+                "company_name": c.get("name", ""),
+                "company_description": c.get("description", ""),
+                "company_location": c.get("location", ""),
+                "company_website": c.get("website", ""),
+                "employer_user_id": c.get("owner_id"),
+            }]
+        if "FROM jobs j WHERE j.company_id = %s" in q:
+            cid = params[0]
+            rows = []
+            for j in reversed(self.jobs):
+                if j["company_id"] == cid:
+                    cnt = sum(1 for a in self.applications if a["job_id"] == j["id"])
+                    rows.append({**j, "applicant_count": cnt})
+            return rows
+        if "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q and "LIMIT %s" in q:
+            rows = []
+            for j in reversed(self.jobs):
+                if j["status"] == "open":
+                    c = next((x for x in self.companies if x["id"] == j["company_id"]), {})
+                    rows.append({**j, "company_name": c.get("name", ""), "company_location": c.get("location", "")})
+            return rows[: params[0]]
+        if "SELECT COUNT(*) AS total FROM jobs j JOIN companies c ON c.id = j.company_id WHERE" in q:
+            filtered = self._filter_jobs(q, params)
+            return [{"total": len(filtered)}]
+        if "SELECT j.*, c.name AS company_name, c.location AS company_location FROM jobs j JOIN companies c ON c.id = j.company_id WHERE" in q:
+            return self._filter_jobs(q, params)
+        if "FROM applications WHERE job_id = %s AND user_id = %s" in q:
+            return [a for a in self.applications if a["job_id"] == params[0] and a["user_id"] == params[1]]
+        if "FROM applications a JOIN jobs j ON j.id = a.job_id" in q and "WHERE a.id = %s" in q:
+            a = next((x for x in self.applications if x["id"] == params[0]), None)
+            if not a:
+                return []
+            j = next((x for x in self.jobs if x["id"] == a["job_id"]), {})
+            c = next((x for x in self.companies if x["id"] == j.get("company_id")), {})
+            u = next((x for x in self.users if x["id"] == a["user_id"]), {})
+            return [{
+                **a,
+                "job_title": j.get("title", ""),
+                "company_id": j.get("company_id"),
+                "employer_user_id": c.get("owner_id"),
+                "company_name": c.get("name", ""),
+                "candidate_name": u.get("name", ""),
+                "candidate_email": u.get("email", ""),
+            }]
+        if "FROM applications a JOIN jobs j ON j.id = a.job_id" in q and "WHERE a.user_id = %s" in q:
+            out = []
+            for a in reversed(self.applications):
+                if a["user_id"] == params[0]:
+                    j = next((x for x in self.jobs if x["id"] == a["job_id"]), {})
+                    c = next((x for x in self.companies if x["id"] == j.get("company_id")), {})
+                    out.append({
+                        **a,
+                        "job_title": j.get("title", ""),
+                        "job_location": j.get("location", ""),
+                        "job_type": j.get("type", ""),
+                        "job_status": j.get("status", ""),
+                        "company_name": c.get("name", ""),
+                    })
+            return out
+        if "FROM applications a JOIN users u ON u.id = a.user_id" in q and "WHERE a.job_id = %s" in q:
+            jid = params[0]
+            out = []
+            for a in self.applications:
+                if a["job_id"] == jid:
+                    u = next((x for x in self.users if x["id"] == a["user_id"]), {})
+                    cp = self.candidate_profiles.get(a["user_id"], {})
+                    out.append({
+                        **a,
+                        "candidate_name": u.get("name", ""),
+                        "candidate_email": u.get("email", ""),
+                        "headline": cp.get("headline", ""),
+                        "education": cp.get("education", "Bachelors"),
+                        "experience_years": cp.get("experience_years", 0),
+                        "location": cp.get("location", "Kathmandu"),
+                        "cv_filename": cp.get("cv_filename"),
+                        "cv_path": cp.get("cv_path"),
+                        "preferences_json": cp.get("preferences_json", "{}"),
+                    })
+            return out
+        if "SELECT a.id FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id WHERE c.owner_id = %s AND a.user_id = %s" in q:
+            emp_id, cand_id = params
+            for a in self.applications:
+                if a["user_id"] == cand_id:
+                    j = next((x for x in self.jobs if x["id"] == a["job_id"]), None)
+                    c = next((x for x in self.companies if j and x["id"] == j["company_id"]), None)
+                    if c and c["owner_id"] == emp_id:
+                        return [{"id": a["id"]}]
+            return []
+        return []
 
-    def list_for_candidate(self, candidate_id, status="", page=1, per_page=10):
-        mine = [r for r in self.rows if r["candidate_id"] == candidate_id and (not status or r["status"] == status)]
-        mine.sort(key=lambda r: -r["id"])
-        out = []
-        for r in mine[(page - 1) * per_page: page * per_page]:
-            j = self.jobs[r["job_id"]]
-            out.append({**r, "title": j["title"], "location": "Kathmandu", "job_status": j["status"],
-                        "company_name": j["company_name"]})
-        return out, len(mine)
+    def _filter_jobs(self, q: str, params: Tuple[Any, ...]) -> List[Dict[str, Any]]:
+        idx = 0
+        keyword = ""
+        if "j.title LIKE %s" in q:
+            keyword = str(params[idx]).strip("%").lower()
+            idx += 3
+        loc = ""
+        if "LOWER(j.location) = LOWER(%s)" in q:
+            loc = str(params[idx]).lower()
+            idx += 1
+        jtype = ""
+        if "j.type = %s" in q:
+            jtype = str(params[idx])
+            idx += 1
+        max_exp = None
+        if "j.min_experience <= %s" in q:
+            max_exp = int(params[idx])
 
+        results = []
+        for j in reversed(self.jobs):
+            if j["status"] != "open":
+                continue
+            c = next((x for x in self.companies if x["id"] == j["company_id"]), {})
+            if keyword:
+                skill_names = [
+                    next((s["name"].lower() for s in self.skills if s["id"] == js["skill_id"]), "")
+                    for js in self.job_skills if js["job_id"] == j["id"]
+                ]
+                hay = f"{j['title']} {c.get('name', '')} {' '.join(skill_names)}".lower()
+                if keyword not in hay:
+                    continue
+            if loc and j["location"].lower() != loc:
+                continue
+            if jtype and j["type"] != jtype:
+                continue
+            if max_exp is not None and int(j["min_experience"]) > max_exp:
+                continue
+            results.append({**j, "company_name": c.get("name", ""), "company_location": c.get("location", "")})
+        return results
 
-@pytest.fixture()
-def fake(monkeypatch):
-    f = FakeApplications()
-    monkeypatch.setattr("app.controllers.application.Application", lambda: f)
-    return f
+    def execute(self, query: str, params: Tuple[Any, ...] = ()) -> int:
+        q = " ".join(query.split())
+        now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
-
-@pytest.fixture()
-def client(fake):
-    from app import create_app
-    app = create_app(init_db=False)
-    app.config["TESTING"] = True
-    with app.test_client() as c:
-        yield c
-
-
-def login_as(client, role="candidate", user_id=7):
-    with client.session_transaction() as s:
-        s.update(user_id=user_id, user_name="Test", user_email="t@x.np", role=role, csrf_token="tok")
-
-
-def api_post(client, url, json=None):
-    return client.post(url, json=json if json is not None else {}, headers={"X-CSRF-Token": "tok"})
+        if q.startswith("INSERT INTO users"):
+            uid = self._next_id("users")
+            verified = params[4] if len(params) > 4 else 1
+            active = params[5] if len(params) > 5 else 1
+            role = params[3] if len(params) > 3 else ("employer" if "'employer'" in q else "seeker")
+            self.users.append({
+                "id": uid,
+                "name": params[0],
+                "email": params[1],
+                "password_hash": params[2],
+                "role": role,
+                "verified": verified,
+                "active": active,
+                "created_at": now,
+            })
+            return uid
+        if q.startswith("UPDATE users SET verified = 1"):
+            for u in self.users:
+                if u["id"] == params[0]:
+                    u["verified"] = 1
+                    return 1
+            return 0
+        if q.startswith("UPDATE users SET password_hash"):
+            for u in self.users:
+                if u["id"] == params[1]:
+                    u["password_hash"] = params[0]
+                    return 1
+            return 0
+        if q.startswith("UPDATE users SET active"):
+            for u in self.users:
+                if u["id"] == params[1]:
+                    u["active"] = params[0]
+                    return 1
+            return 0
+        if q.startswith("UPDATE tokens SET used_at = NOW()"):
+            for t in self.tokens:
+                if t["user_id"] == params[0] and t["purpose"] == params[1] and t["used_at"] is None:
+                    t["used_at"] = now
+            return 1
+        if q.startswith("INSERT INTO tokens"):
+            tid = self._next_id("tokens")
+            self.tokens.append({
+                "id": tid,
+                "user_id": params[0],
+                "purpose": params[1],
+                "token_hash": params[2],
+                "expires_at": params[3],
+                "used_at": None,
+            })
+            return tid
+        if q.startswith("UPDATE tokens SET used_at = %s"):
+            for t in self.tokens:
+                if t["id"] == params[1]:
+                    t["used_at"] = params[0]
+                    return 1
+            return 0
+        if q.startswith("INSERT INTO candidate_profiles"):
+            uid = params[0]
+            existing = self.candidate_profiles.get(uid, {})
+            self.candidate_profiles[uid] = {
+                **existing,
+                "user_id": uid,
+                "headline": params[1],
+                "education": params[2],
+                "experience_years": params[3],
+                "location": params[4],
+                "preferences_json": params[5],
+                "updated_at": now,
+            }
+            return 1
+        if q.startswith("UPDATE candidate_profiles SET cv_filename"):
+            uid = params[2]
+            if uid in self.candidate_profiles:
+                self.candidate_profiles[uid]["cv_filename"] = params[0]
+                self.candidate_profiles[uid]["cv_path"] = params[1]
+                return 1
+            return 0
+        if q.startswith("INSERT INTO skills"):
+            sid = self._next_id("skills")
+            category = params[1] if len(params) > 1 else "Technical"
+            taxonomy_code = params[2] if len(params) > 2 else ""
+            self.skills.append({"id": sid, "name": params[0], "category": category, "taxonomy_code": taxonomy_code})
+            return sid
+        if q.startswith("INSERT INTO candidate_skills"):
+            self.candidate_skills.append({"user_id": params[0], "skill_id": params[1], "level": params[2]})
+            return 1
+        if q.startswith("DELETE FROM candidate_skills"):
+            before = len(self.candidate_skills)
+            self.candidate_skills = [
+                cs for cs in self.candidate_skills
+                if not (cs["user_id"] == params[0] and cs["skill_id"] == params[1])
+            ]
+            return before - len(self.candidate_skills)
+        if q.startswith("INSERT INTO companies"):
+            cid = self._next_id("companies")
+            self.companies.append({
+                "id": cid,
+                "owner_id": params[0],
+                "name": params[1],
+                "description": params[2],
+                "location": params[3],
+                "website": params[4],
+                "created_at": now,
+            })
+            return cid
+        if q.startswith("UPDATE companies"):
+            for c in self.companies:
+                if c["owner_id"] == params[4]:
+                    c.update({"name": params[0], "description": params[1], "location": params[2], "website": params[3]})
+                    return 1
+            return 0
+        if q.startswith("DELETE FROM job_skills"):
+            self.job_skills = [js for js in self.job_skills if js["job_id"] != params[0]]
+            return 1
+        if q.startswith("INSERT INTO job_skills"):
+            req = 1 if "VALUES (%s, %s, 1)" in q else 0
+            self.job_skills.append({"job_id": params[0], "skill_id": params[1], "required": req})
+            return 1
+        if q.startswith("INSERT INTO jobs"):
+            jid = self._next_id("jobs")
+            if len(params) >= 10:
+                job_type = params[4]
+                salary = params[5]
+                salary_min_npr = params[6]
+                min_experience = params[7]
+                education = params[8]
+                remote_ok = params[9]
+            elif len(params) == 6:
+                job_type = params[4]
+                salary = "NPR 50,000"
+                salary_min_npr = 50000
+                min_experience = params[5]
+                education = "Bachelors"
+                remote_ok = 0
+            else:
+                job_type = "Full-time"
+                salary = "NPR 45,000"
+                salary_min_npr = 45000
+                min_experience = 1
+                education = "Bachelors"
+                remote_ok = 0
+            self.jobs.append({
+                "id": jid,
+                "company_id": params[0],
+                "title": params[1],
+                "description": params[2],
+                "location": params[3],
+                "type": job_type,
+                "salary": salary,
+                "salary_min_npr": salary_min_npr,
+                "min_experience": min_experience,
+                "education": education,
+                "remote_ok": remote_ok,
+                "status": "open",
+                "created_at": now,
+            })
+            return jid
+        if q.startswith("UPDATE jobs SET title"):
+            for j in self.jobs:
+                if j["id"] == params[9] and j["company_id"] == params[10]:
+                    j.update({
+                        "title": params[0],
+                        "description": params[1],
+                        "location": params[2],
+                        "type": params[3],
+                        "salary": params[4],
+                        "salary_min_npr": params[5],
+                        "min_experience": params[6],
+                        "education": params[7],
+                        "remote_ok": params[8],
+                    })
+                    return 1
+            return 0
+        if q.startswith("UPDATE jobs SET status = %s WHERE id = %s AND company_id = %s"):
+            for j in self.jobs:
+                if j["id"] == params[1] and j["company_id"] == params[2]:
+                    j["status"] = params[0]
+                    return 1
+            return 0
+        if q.startswith("UPDATE jobs SET status = %s WHERE id = %s"):
+            for j in self.jobs:
+                if j["id"] == params[1]:
+                    j["status"] = params[0]
+                    return 1
+            return 0
+        if q.startswith("DELETE FROM jobs"):
+            before = len(self.jobs)
+            self.jobs = [j for j in self.jobs if not (j["id"] == params[0] and j["company_id"] == params[1])]
+            return before - len(self.jobs)
+        if q.startswith("INSERT INTO applications"):
+            aid = self._next_id("applications")
+            self.applications.append({
+                "id": aid,
+                "job_id": params[0],
+                "user_id": params[1],
+                "status": "Applied",
+                "cover_note": params[2],
+                "created_at": now,
+                "updated_at": now,
+            })
+            return aid
+        if q.startswith("UPDATE applications SET status"):
+            for a in self.applications:
+                if a["id"] == params[1]:
+                    a["status"] = params[0]
+                    a["updated_at"] = now
+                    return 1
+            return 0
+        return 0

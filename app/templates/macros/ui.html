@@ -1,0 +1,71 @@
+{% macro ui_breadcrumbs(items) %}
+  {% if items %}
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      {% for label, href in items %}
+        {% if href and not loop.last %}
+          <a href="{{ href }}">{{ label }}</a>
+          <span aria-hidden="true">/</span>
+        {% else %}
+          <span aria-current="page">{{ label }}</span>
+        {% endif %}
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro ui_avatar(name, size='md') %}
+  {% set initials = (name or 'U')[:2]|upper %}
+  <span class="avatar avatar-{{ size }}" aria-hidden="true">{{ initials }}</span>
+{% endmacro %}
+
+{% macro ui_badge(text, variant='neutral') %}
+  <span class="badge badge-{{ variant }}">{{ text }}</span>
+{% endmacro %}
+
+{% macro ui_state_banner(message, variant='info', action_label=None, action_href=None) %}
+  <div class="state-banner state-banner--{{ variant }}" role="{{ 'alert' if variant == 'error' else 'status' }}">
+    <span>{{ message }}</span>
+    {% if action_label and action_href %}
+      <a href="{{ action_href }}" class="btn btn-secondary btn-sm">{{ action_label }}</a>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro ui_empty_state(title, message, action_label=None, action_href=None) %}
+  <div class="empty-state">
+    <h2 style="margin:0 0 8px; font-size:var(--text-lg);">{{ title }}</h2>
+    <p style="margin:0 auto 16px; color:var(--text-secondary);">{{ message }}</p>
+    {% if action_label and action_href %}
+      <a href="{{ action_href }}" class="btn btn-primary btn-sm">{{ action_label }}</a>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro ui_skeleton_rows(count=3) %}
+  <div aria-hidden="true">
+    {% for _ in range(count) %}
+      <div class="skeleton skeleton-row"></div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro role_sidebar(role, active_key) %}
+  <aside class="sidebar" aria-label="Workspace navigation">
+    {% if role == 'seeker' %}
+      <div class="sidebar-title">Job seeker</div>
+      <a href="{{ url_for('jobs.list_jobs') }}" class="sidebar-link {% if active_key=='jobs' %}is-active{% endif %}">Find jobs</a>
+      <a href="{{ url_for('profile.seeker_profile') }}" class="sidebar-link {% if active_key=='profile' %}is-active{% endif %}">Profile, skills &amp; CV</a>
+      <a href="{{ url_for('applications.seeker_applications') }}" class="sidebar-link {% if active_key=='applications' %}is-active{% endif %}">My applications</a>
+      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+    {% elif role == 'employer' %}
+      <div class="sidebar-title">Employer</div>
+      <a href="{{ url_for('jobs.employer_dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">Dashboard &amp; jobs</a>
+      <a href="{{ url_for('jobs.create_job') }}" class="sidebar-link {% if active_key=='new_job' %}is-active{% endif %}">Publish job</a>
+      <a href="{{ url_for('profile.employer_company') }}" class="sidebar-link {% if active_key=='company' %}is-active{% endif %}">Company profile</a>
+      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+    {% elif role == 'admin' %}
+      <div class="sidebar-title">Administrator</div>
+      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+    {% endif %}
+  </aside>
+{% endmacro %}
