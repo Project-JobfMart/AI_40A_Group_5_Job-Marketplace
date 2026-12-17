@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}My Applications — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('seeker', 'applications') }}
+
+  <section class="card">
+    <h1 style="margin-top:0;">My Applications & Status Timeline</h1>
+    <p style="color:var(--text-muted);">Track every application in real time as employers review your profile.</p>
+
+    {% if applications %}
+      <div class="grid-cards">
+        {% for app_item in applications %}
+          <article class="card">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+              <div>
+                <h2 style="margin:0; font-size:1.1rem;">
+                  <a href="{{ url_for('jobs.job_detail', job_id=app_item.job_id) }}">{{ app_item.job_title }}</a>
+                </h2>
+                <div class="meta-inline">{{ app_item.company_name }} &middot; {{ app_item.job_location }} &middot; {{ app_item.job_type }}</div>
+              </div>
+              <span class="badge {% if app_item.status == 'Rejected' %}badge-danger{% elif app_item.status == 'Offered' %}badge-success{% else %}badge-indigo{% endif %}">
+                {{ app_item.status }}
+              </span>
+            </div>
+
+            {% if app_item.status == 'Rejected' %}
+              <div class="toast toast-error" style="margin-top:0.75rem;">
+                <span>Status: Not selected for this role.</span>
+              </div>
+            {% else %}
+              {% set cur_idx = pipeline_stages.index(app_item.status) if app_item.status in pipeline_stages else 0 %}
+              <div class="timeline" aria-label="Application progress timeline">
+                {% for stage in pipeline_stages %}
+                  {% set st_idx = loop.index0 %}
+                  <div class="timeline-step {% if st_idx < cur_idx %}is-done{% elif st_idx == cur_idx %}is-current{% endif %}">
+                    {{ stage }}
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p>You have not applied to any jobs yet.</p>
+        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-primary">Explore Open Roles</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

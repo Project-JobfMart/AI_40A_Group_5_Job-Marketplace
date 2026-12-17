@@ -1,39 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Applicants for {{ job.title }} &mdash; JobMart{% endblock %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}Applicants for {{ job.title }} — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h2>Applicants</h2>
-        <p class="muted">{{ job.title }}{% if job.location %} &mdash; {{ job.location }}{% endif %}</p>
-    </div>
-    <a href="{{ url_for('job.my_jobs') }}" class="btn btn-secondary">Back to My Jobs</a>
-</div>
+<div class="container workspace-layout">
+  {{ role_sidebar('employer', 'dashboard') }}
 
-<div class="table-wrap">
-    <table>
-        <thead>
-            <tr><th>Candidate</th><th>Headline</th><th>Location</th><th>Applied</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
-            {% for applicant in applicants %}
-            <tr>
-                <td>{{ applicant.candidate_name }}</td>
-                <td>{{ applicant.headline or '-' }}</td>
-                <td>{{ applicant.location or '-' }}</td>
-                <td>{{ applicant.applied_at.strftime('%Y-%m-%d') if applicant.applied_at else '-' }}</td>
-                <td>{{ applicant.status }}</td>
-                <td>
-                    <a class="btn btn-small btn-primary"
-                       href="{{ url_for('applicant.view_applicant', job_id=job.id, application_id=applicant.application_id) }}">
-                        View profile
-                    </a>
-                </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="6" class="muted" style="text-align:center;">No applicants yet.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h1 style="margin:0;">Applicants: {{ job.title }}</h1>
+        <p style="margin:0.25rem 0 0; color:var(--text-muted);">Review applicants and update their status.</p>
+      </div>
+    </div>
+
+    {% if applicants %}
+      <div class="grid-cards">
+        {% for item in applicants %}
+          <article class="card">
+            <div>
+              <h2 style="margin:0; font-size:1.15rem;">{{ item.candidate_name }}</h2>
+              <div class="meta-inline">{{ item.candidate_email }} &middot; {{ item.location or 'N/A' }} &middot; {{ item.experience_years or 0 }} yrs &middot; {{ item.education or 'Bachelors' }}</div>
+              {% if item.headline %}<div style="font-size:0.9rem; margin-top:0.25rem;">{{ item.headline }}</div>{% endif %}
+            </div>
+
+            {% if item.cover_note %}
+              <p style="margin:0.75rem 0; color:var(--text-muted); font-size:0.9rem;">
+                <strong>Cover note:</strong> {{ item.cover_note }}
+              </p>
+            {% endif %}
+
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem; margin-top:0.75rem;">
+              <div style="display:flex; gap:0.5rem; align-items:center;">
+                {% if item.cv_filename %}
+                  <a href="{{ url_for('profile.download_cv', user_id=item.user_id) }}" class="btn btn-secondary btn-sm">Download CV</a>
+                {% endif %}
+                <span class="badge badge-indigo app-status-badge">Current: {{ item.status }}</span>
+              </div>
+              <form method="post" action="{{ url_for('applications.update_status', app_id=item.id) }}" style="display:flex; gap:0.4rem; align-items:center;" data-api-app-status="{{ item.id }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <label for="status-{{ item.id }}" class="sr-only">Update status</label>
+                <select id="status-{{ item.id }}" name="status" class="form-control" style="width:auto;">
+                  {% for status in statuses %}
+                    <option value="{{ status }}" {% if item.status == status %}selected{% endif %}>{{ status }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Update</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><p style="margin:0;">No candidates have applied to this job yet.</p></div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

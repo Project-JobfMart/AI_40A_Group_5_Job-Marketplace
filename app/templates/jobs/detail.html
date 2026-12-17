@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container section">
+  <div style="margin-bottom:1rem;">
+    <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-ghost btn-sm">&larr; Back to jobs</a>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-success">{{ job.status|title }}</span>
+    <h1 style="margin:0.5rem 0 0.25rem;">{{ job.title }}</h1>
+    <div style="font-size:1.05rem; font-weight:600;">{{ job.company_name }}</div>
+    <div class="meta-inline" style="margin-top:0.4rem;">
+      <span>{{ job.location }}</span> &middot;
+      <span>{{ job.type }}</span> &middot;
+      <span>{{ job.min_experience }}+ yrs experience</span> &middot;
+      <span>{{ job.education }}</span> &middot;
+      <span>{{ job.salary }}</span>
+    </div>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:1.5rem 0;">
+    <h2 style="font-size:1.1rem;">Role description</h2>
+    <p style="white-space:pre-line;">{{ job.description }}</p>
+
+    <h2 style="font-size:1.1rem; margin-top:1.5rem;">Required and preferred skills</h2>
+    <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+      {% for skill in job.skills %}
+        <span class="badge {% if skill.required %}badge-indigo{% else %}badge-neutral{% endif %}">
+          {{ skill.name }}{% if skill.required %} (Required){% else %} (Preferred){% endif %}
+        </span>
+      {% endfor %}
+    </div>
+
+    <h2 style="font-size:1.1rem; margin-top:1.5rem;">About {{ job.company_name }}</h2>
+    <p style="color:var(--text-muted);">{{ job.company_description }}</p>
+    {% if job.company_website %}
+      <p><a href="{{ job.company_website }}" target="_blank" rel="noopener noreferrer">{{ job.company_website }}</a></p>
+    {% endif %}
+
+    {% if current_user and current_user.role == 'seeker' %}
+      <hr style="border:none; border-top:1px solid var(--border); margin:1.5rem 0;">
+      {% if existing_app %}
+        <div class="toast toast-success" style="margin-top:1rem;">
+          <span>You already applied for this role. Current status: <strong>{{ existing_app.status }}</strong></span>
+          <a href="{{ url_for('applications.seeker_applications') }}" class="btn btn-secondary btn-sm">View application</a>
+        </div>
+      {% else %}
+        <form method="post" action="{{ url_for('applications.apply', job_id=job.id) }}" class="form-grid" data-loading-form data-api-apply-form="{{ job.id }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="form-group">
+            <label for="cover_note" class="form-label">Application cover note</label>
+            <textarea id="cover_note" name="cover_note" class="form-control" placeholder="Tell the employer why you are a good fit."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" data-loading-text="Submitting...">Submit application</button>
+        </form>
+      {% endif %}
+    {% elif not current_user %}
+      <div class="toast toast-warning" style="margin-top:1.25rem;">
+        <span>Log in as a job seeker to apply.</span>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm">Log in</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
