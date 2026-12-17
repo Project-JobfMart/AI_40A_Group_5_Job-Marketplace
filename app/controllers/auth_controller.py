@@ -130,24 +130,7 @@ class AuthController(BaseController):
         # Uniform error message prevents account enumeration (Story 3)
         uniform_err = "Invalid email or password."
 
-        if not user or not check_password_hash(user["password_hash"], password or ""):
-            return False, uniform_err, None
-        if not user.get("active"):
-            return False, "This account is inactive.", None
-        if not user.get("verified"):
-            return False, "Please verify your email address before logging in.", None
 
-        session.clear()
-        session.permanent = True
-        session["user_id"] = int(user["id"])
-        session["role"] = user["role"]
-        session["_csrf_token"] = secrets.token_urlsafe(32)
-        return True, f"Welcome back, {user['name']}.", user
-
-  def request_password_reset(self, email: str) -> Tuple[bool, str, Optional[str]]:
-        clean_email = (email or "").strip().lower()
-        user = self.users.find_by_email(clean_email)
-        generic_msg = (
             "If an account exists for that email, a single-use password reset link has been sent."
         )
         if not user or not user.get("active"):
