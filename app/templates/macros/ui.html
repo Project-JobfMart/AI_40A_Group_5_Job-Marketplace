@@ -69,3 +69,74 @@
     {% endif %}
   </aside>
 {% endmacro %}
+{% macro match_breakdown_panel(match_result, widget_id, open_by_default=False) %}
+  {% if match_result %}
+    {% set exp = match_result.explanation %}
+    {% set reasons = exp.reasons if exp and exp.reasons else {} %}
+    {% set w = match_result.weights if match_result.weights else {'skills':40,'experience':20,'education':15,'location':15,'preferences':10} %}
+    <div id="breakdown-{{ widget_id }}" class="match-breakdown" {% if not open_by_default %}hidden{% endif %}>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;">
+        <strong>Explainable match breakdown ({{ exp.mode|default('hybrid')|title }})</strong>
+        <span class="meta-inline">Backend: {{ exp.semantic_backend|default('exact-rules-only') }}</span>
+      </div>
+      {% if exp.semantic_backend == 'lexical-cosine-fallback' %}
+        <div class="state-banner state-banner--stale" style="margin-top:8px;">
+          <span>Using offline lexical similarity fallback; neural semantic embeddings are inactive in this environment.</span>
+        </div>
+      {% endif %}
+      {% if reasons.summary %}
+        <p style="margin:8px 0 12px; font-size:var(--text-sm); color:var(--text-secondary);">{{ reasons.summary }}</p>
+      {% endif %}
+
+      <div class="dim-bar-list">
+        {% for dim, label, max_w in [('skills','Skills',w.skills), ('experience','Experience',w.experience), ('education','Education',w.education), ('location','Location',w.location), ('preferences','Preferences',w.preferences)] %}
+          {% set val = match_result[dim] | int %}
+          {% set pct = (val / max_w * 100) if max_w > 0 else 0 %}
+          <div>
+            <div class="dim-bar-head">
+              <span>{{ label }}</span>
+              <span class="tabular">{{ val }} / {{ max_w }} pts</span>
+            </div>
+            <div class="dim-track"><div class="dim-fill" style="width: {{ '%.0f'|format(pct) }}%;"></div></div>
+            {% if reasons[dim] %}
+              <div class="dim-reason">{{ reasons[dim] }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <div style="display:grid; gap:8px; margin-top:12px; font-size:var(--text-sm);">
+        <div>
+          <strong>Matched skills:</strong>
+          {% if exp.matched_skills %}
+            {% for m in exp.matched_skills %}
+              <span class="badge badge-success">{{ m.skill }} (100%)</span>
+            {% endfor %}
+          {% else %}
+            <span style="color:var(--text-muted);">None</span>
+          {% endif %}
+        </div>
+        <div>
+          <strong>Partial credit:</strong>
+          {% if exp.partial_skills %}
+            {% for p in exp.partial_skills %}
+              <span class="badge badge-warning">{{ p.required_skill }} &larr; {{ p.candidate_skill }} ({{ (p.credit * 100)|int }}% {{ p.match_type }})</span>
+            {% endfor %}
+          {% else %}
+            <span style="color:var(--text-muted);">None</span>
+          {% endif %}
+        </div>
+        <div>
+          <strong>Missing skills:</strong>
+          {% if exp.missing_skills %}
+            {% for ms in exp.missing_skills %}
+              <span class="badge badge-danger">{{ ms.skill }}{% if ms.required %}*{% endif %}</span>
+            {% endfor %}
+          {% else %}
+            <span style="color:var(--text-muted);">None</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endmacro %}
