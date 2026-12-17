@@ -50,6 +50,12 @@ class JobRouter:
             view_func=self.api_change_status,
             methods=["PATCH", "POST"],
         )
+        bp.add_url_rule(
+            "/api/jobs/<int:job_id>/save",
+            view_func=self.api_toggle_save,
+            methods=["POST"],
+        )
+        bp.add_url_rule("/api/jobs/saved", view_func=self.api_saved_jobs, methods=["GET"])
 
     def _browse_data(self):
         return JobController(self._db()).browse_jobs(
@@ -201,3 +207,20 @@ class JobRouter:
             status,
         )
         return jsonify({"ok": ok, "message": msg, "status": status}), (200 if ok else 403)
+
+    @role_required("seeker")
+    def api_toggle_save(self, job_id: int):
+        ctrl = JobController(self._db())
+        uid = int(g.current_user["id"])
+        saved = set(ctrl.jobs.get_saved_job_ids(uid))
+        if job_id in saved:
+            ctrl.jobs.unsave_job(uid, job_id)
+            return jsonify({"ok": True, "saved": False, "job_id": job_id})
+        ctrl.jobs.save_job(uid, job_id)
+        return jsonify({"ok": True, "saved": True, "job_id": job_id})
+
+    @role_required("seeker")
+    def api_saved_jobs(self):
+        ctrl = JobController(self._db())
+        jobs = ctrl.jobs.list_saved_jobs(int(g.current_user["id"]))
+        return jsonify({"jobs": jobs})
