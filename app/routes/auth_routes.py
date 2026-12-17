@@ -163,7 +163,58 @@ class AuthRouter:
 
     # --- JSON API endpoints (Stories 1-6) ---
 
- 
+    def api_session(self):
+        return jsonify({
+            "user": getattr(g, "current_user", None),
+            "csrf_token": session.get("_csrf_token"),
+        })
+
+    def api_register(self):
+        payload = request.get_json(silent=True) or {}
+        ctrl = AuthController(self._db())
+        ok, msg, info = ctrl.register(
+            name=payload.get("name", ""),
+            email=payload.get("email", ""),
+            password=payload.get("password", ""),
+            role=payload.get("role", "seeker"),
+        )
+        if not ok:
+            return jsonify({"ok": False, "error": msg}), 400
+        resp = {"ok": True, "message": msg, "user_id": info["user_id"]}
+        if current_app.config.get("DEBUG", False) or current_app.config.get("TESTING", False):
+            resp["verify_token"] = info["verify_token"]
+        return jsonify(resp), 201
+
+    def api_verify_email(self, token: str):
+        ctrl = AuthController(self._db())
+        ok, msg = ctrl.verify_email_token(token)
+        return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
+
+    def api_login(self):
+        payload = request.get_json(silent=True) or {}
+        ctrl = AuthController(self._db())
+        ok, msg, user = ctrl.login(
+            email=payload.get("email", ""),
+            password=payload.get("password", ""),
+        )
+        if not ok or not user:
+            return jsonify({"ok": False, "error": msg}), 401
+        return jsonify({
+            "ok": True,
+            "message": msg,
+            "csrf_token": session.get("_csrf_token"),
+            "user": {
+                "id": user["id"],
+                "name": user["name"],
+                "email": user["email"],
+                "role": user["role"],
+            },
+        })
+
+    def api_logout(self):
+        session.clear()
+        return jsonify({"ok": True, "message": "Signed out."})
+
     def api_forgot_password(self):
         payload = request.get_json(silent=True) or {}
         ctrl = AuthController(self._db())
