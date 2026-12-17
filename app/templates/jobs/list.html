@@ -81,3 +81,20 @@
   {% endif %}
 </div>
 {% endblock %}
+      <nav class="pagination" aria-label="Job list pagination">
+        {% for p in range(1, total_pages + 1) %}
+          <a
+            href="{{ url_for('jobs.list_jobs', page=p, q=filters.q, location=filters.location, type=filters.type, max_exp=filters.max_exp, sort=filters.sort, mode=mode) }}"
+            class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
+          >{{ p }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty-state card">
+      <h2 style="margin-top:0;">No Matching Jobs Found</h2>
+      <p>Try widening your keyword, location, or experience filters.</p>
+      <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Reset Filters</a>
+    </div>
+  {% endif %}
+</div>
