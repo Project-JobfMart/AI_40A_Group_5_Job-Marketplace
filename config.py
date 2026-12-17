@@ -22,10 +22,10 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
 
     # MySQL / PyMySQL settings (database: flask_crud)
-    DB_HOST = os.environ.get("DB_HOST") or os.environ.get("MYSQL_HOST", "localhost")
-    DB_PORT = int(os.environ.get("DB_PORT") or os.environ.get("MYSQL_PORT", "3306"))
+    DB_HOST = os.environ.get("DB_HOST") or os.environ.get("MYSQL_HOST", 'localhost')
+    DB_PORT = int(os.environ.get("DB_PORT") or os.environ.get("MYSQL_PORT", 3306))
     DB_USER = os.environ.get("DB_USER") or os.environ.get("MYSQL_USER", "root")
-    DB_PASSWORD = os.environ.get("DB_PASSWORD") or os.environ.get("MYSQL_PASSWORD", "")
+    DB_PASSWORD = os.environ.get("DB_PASSWORD") or os.environ.get("MYSQL_PASSWORD","")
     DB_NAME = os.environ.get("DB_NAME") or os.environ.get("MYSQL_DATABASE", "flask_crud")
 
     # Session & security
@@ -47,7 +47,7 @@ class Config:
 
     # SMTP settings (optional; console log fallback in dev)
     MAIL_SERVER = os.environ.get("MAIL_SERVER") or os.environ.get("SMTP_HOST", "")
-    MAIL_PORT = int(os.environ.get("MAIL_PORT") or os.environ.get("SMTP_PORT", "587"))
+    MAIL_PORT = int(os.environ.get("MAIL_PORT") or os.environ.get("SMTP_PORT", 587))
     MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "true").lower() == "true"
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME") or os.environ.get("SMTP_USER", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD") or os.environ.get("SMTP_PASSWORD", "")

@@ -313,3 +313,16 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
+
+
+def test_story_23_and_24_semantic_partial_credit_and_explanation(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python3",))
+    _seed_user(db, role="seeker", email="m23@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "m23@np.org", "Password123!")
+    c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    sem = c.get(f"/api/match/{jid}?mode=semantic").get_json()
+    exp = sem["explanation"]
+    assert "matched_skills" in exp and "partial_skills" in exp and "missing_skills" in exp
+    assert len(exp["partial_skills"]) == 1
