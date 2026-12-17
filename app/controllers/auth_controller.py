@@ -144,38 +144,7 @@ class AuthController(BaseController):
         session["_csrf_token"] = secrets.token_urlsafe(32)
         return True, f"Welcome back, {user['name']}.", user
 
-    def request_password_reset(self, email: str) -> Tuple[bool, str, Optional[str]]:
-        clean_email = (email or "").strip().lower()
-        user = self.users.find_by_email(clean_email)
-        generic_msg = (
-            "If an account exists for that email, a single-use password reset link has been sent."
-        )
-        if not user or not user.get("active"):
-            return True, generic_msg, None
-
-        raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.utcnow() + timedelta(
-            minutes=int(current_app.config.get("RESET_TOKEN_EXPIRY_MINUTES", 30))
-        )
-        self.users.create_token(int(user["id"]), "reset", hash_token(raw_token), expires_at)
-        reset_url = url_for("auth.reset_password", token=raw_token, _external=True)
-        self._send_email_or_log(
-            clean_email,
-            "Jobmart Nepal Password Reset",
-            f"Use this single-use link within 30 minutes to reset your password:\n{reset_url}",
-        )
-        return True, generic_msg, raw_token
-
-    def reset_password_with_token(self, raw_token: str, new_password: str) -> Tuple[bool, str]:
-        if len(new_password or "") < 8:
-            return False, "New password must be at least 8 characters."
-        row = self.users.find_valid_token("reset", hash_token((raw_token or "").strip()))
-        if not row:
-            return False, "Reset link is invalid or has expired."
-        pw_hash = generate_password_hash(new_password)
-        self.users.update_password(int(row["user_id"]), pw_hash)
-        self.users.mark_token_used(int(row["id"]))
-        return True, "Password updated successfully. Please log in."
+  
 
     def change_password(
         self,
