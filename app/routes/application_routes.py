@@ -142,3 +142,25 @@ class ApplicationRouter:
         )
         code = 200 if ok else (403 if "Forbidden" in msg else 400)
         return jsonify({"ok": ok, "message": msg, "job_id": job_id, "status": payload.get("status", "")}), code
+
+    def api_notifications(self):
+        ctrl = ApplicationController(self._db())
+        items = ctrl.apps.list_notifications(int(g.current_user["id"]))
+        unread = sum(1 for item in items if not item.get("is_read"))
+        return jsonify({"notifications": items, "unread_count": unread})
+
+    @login_required
+    def api_mark_read(self, notif_id: int):
+        ctrl = ApplicationController(self._db())
+        uid = int(g.current_user["id"])
+        affected = ctrl.apps.mark_notification_read(notif_id, uid)
+        items = ctrl.apps.list_notifications(uid)
+        unread = sum(1 for item in items if not item.get("is_read"))
+        return jsonify({"ok": affected > 0, "unread_count": unread})
+
+    @login_required
+    def api_mark_all_read(self):
+        ctrl = ApplicationController(self._db())
+        ctrl.apps.mark_all_notifications_read(int(g.current_user["id"]))
+        return jsonify({"ok": True, "unread_count": 0})
+

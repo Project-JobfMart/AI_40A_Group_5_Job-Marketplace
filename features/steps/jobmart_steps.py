@@ -381,3 +381,12 @@ def step_import_taxonomy(context, src, tgt, weight):
         data={"_csrf_token": csrf, "taxonomy_text": csv_text},
         follow_redirects=True,
     )
+
+@when("I mark all notifications read via API")
+def step_mark_all_notif(context):
+    csrf = _csrf_for(context, "/seeker/notifications")
+    context.last_response = context.client.post(
+        "/api/notifications/read-all",
+        headers={"X-CSRF-Token": csrf},
+        json={},
+    )
