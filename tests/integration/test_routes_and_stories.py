@@ -297,6 +297,19 @@ def test_story_16_status_update_and_seeker_timeline(ctx):
     assert "Interview" in cs.get("/seeker/applications").get_data(as_text=True)
 
 
+def test_seeker_can_find_and_open_notifications(ctx):
+    app, db = ctx
+    _seed_user(db, email="notify-nav@np.org")
+    client = app.test_client()
+    _api_login(client, "notify-nav@np.org", "Password123!")
+
+    jobs_page = client.get("/jobs")
+    assert b'href="/seeker/notifications"' in jobs_page.data
+    notifications_page = client.get("/seeker/notifications")
+    assert notifications_page.status_code == 200
+    assert b"Notifications" in notifications_page.data
+
+
 def test_story_17_keyword_search_title_skill_company(ctx):
     app, db = ctx
     _seed_employer_job(db, title="Data Analyst", skills=("PyTorch",), owner_email="e17a@np.org")
@@ -313,3 +326,58 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
+def test_story_23_and_24_semantic_partial_credit_and_explanation(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python3",))
+    _seed_user(db, role="seeker", email="m23@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "m23@np.org", "Password123!")
+    c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    sem = c.get(f"/api/match/{jid}?mode=semantic").get_json()
+    exp = sem["explanation"]
+    assert "matched_skills" in exp and "partial_skills" in exp and "missing_skills" in exp
+    assert len(exp["partial_skills"]) == 1
+
+def test_story_20_save_list_and_unsave_jobs(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    _seed_user(db, role="seeker", email="sv@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "sv@np.org", "Password123!")
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is True
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 1
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is False
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 0
+
+def test_story_22_notifications_and_mark_read(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="e22@np.org")
+    _seed_user(db, role="seeker", email="s22@np.org")
+    cs, ce = app.test_client(), app.test_client()
+    _, bs = _api_login(cs, "s22@np.org", "Password123!")
+    _, be = _api_login(ce, "e22@np.org", "Password123!")
+    aid = cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]}).get_json()["application_id"]
+    ce.post(f"/api/employer/applications/{aid}/status", json={"status": "Shortlisted"}, headers={"X-CSRF-Token": be["csrf_token"]})
+    notifs = cs.get("/api/notifications").get_json()
+    assert notifs["unread_count"] == 1
+    cs.post("/api/notifications/read-all", headers={"X-CSRF-Token": bs["csrf_token"]})
+    assert cs.get("/api/notifications").get_json()["unread_count"] == 0
+
+def test_story_19_sort_and_pagination_keep_filters(ctx):
+    app, db = ctx
+    for idx in range(21):
+        _seed_employer_job(db, title=f"Python Role {idx}", loc="Kathmandu", owner_email=f"e19_{idx}@np.org")
+    c = app.test_client()
+    p2 = c.get("/jobs?location=Kathmandu&sort=title_asc&page=2").get_data(as_text=True)
+    assert "location=Kathmandu" in p2 and "sort=title_asc" in p2
+
+def test_story_21_rule_based_match_five_weighted_scores(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python", "Flask"))
+    _seed_user(db, role="seeker", email="m21@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "m21@np.org", "Password123!")
+    c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Intermediate"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    m = c.get(f"/api/match/{jid}?mode=rules").get_json()
+    assert 0 <= m["total"] <= 100
+    assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]

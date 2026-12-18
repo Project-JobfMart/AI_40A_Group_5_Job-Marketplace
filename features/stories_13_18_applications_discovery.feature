@@ -66,3 +66,20 @@ Feature: CV Upload, Applications, Discovery Search, and Filters (Stories 13 to 1
     And an open job "Senior Architect" by "Pokhara Co" in "Pokhara" requiring "Java"
     When I visit "/jobs?location=Kathmandu&type=Full-time&max_exp=1"
     Then the response should contain "ML Intern"
+
+ Scenario: Story 20 - Seeker saves, lists, and unsaves a job
+    Given an open job "QA Analyst" by "Nepal QA" in "Kathmandu" requiring "Pytest"
+    And a verified "seeker" user "saver@nepal.org" with password "Password123!"
+    When I log in with email "saver@nepal.org" and password "Password123!"
+    And I toggle save on the first job
+    And I visit "/seeker/saved"
+    Then the response should contain "QA Analyst"
+    When I toggle save on the first job
+    And I visit "/api/seeker/saved"
+    Then the JSON saved jobs count should be 0
+
+  Scenario: Story 19 - Sort selection preserves active search filters
+    Given an open job "Frontend Dev" by "Lalitpur Digital" in "Lalitpur" requiring "JavaScript"
+    When I visit "/jobs?location=Lalitpur&sort=newest&page=1"
+    Then the response status should be 200
+    And the job search filters should retain location "Lalitpur" and sort "newest"

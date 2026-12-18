@@ -571,4 +571,88 @@
       }
     });
   }
+  // Expandable circular match score breakdowns (Stories 12, 21, 24, 27)
+  document.querySelectorAll("[data-match-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const targetId = btn.getAttribute("data-match-toggle");
+      const panel = document.getElementById(targetId);
+      if (!panel) return;
+      const willOpen = panel.hasAttribute("hidden");
+      if (willOpen) panel.removeAttribute("hidden");
+      else panel.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+    });
+
+  // Story 20: Async save/unsave bookmark buttons
+  document.querySelectorAll("[data-async-save]").forEach(function (btn) {
+    btn.addEventListener("click", async function (event) {
+      event.preventDefault();
+      const jobId = btn.getAttribute("data-async-save");
+      btn.disabled = true;
+      try {
+        const resp = await apiJson("/api/jobs/" + encodeURIComponent(jobId) + "/save", "POST");
+        if (resp.ok) {
+          btn.textContent = resp.data.saved ? "Saved" : "Save job";
+          btn.setAttribute("aria-pressed", resp.data.saved ? "true" : "false");
+          showToast("success", resp.data.saved ? "Saved job to your list." : "Removed job from saved list.");
+        }
+      } catch (_err) {
+        const form = btn.closest("form");
+        if (form) form.submit();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+  const markAllForm = document.querySelector("form[data-api-notif-read-all]");
+  if (markAllForm) {
+    markAllForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const resp = await apiJson("/api/notifications/read-all", "POST");
+      if (resp.ok) {
+        document.querySelectorAll(".notif-card").forEach(function (card) {
+          card.style.borderLeft = "";
+          const msg = card.querySelector(".notif-msg");
+          if (msg) msg.style.fontWeight = "400";
+          const readForm = card.querySelector("form[data-api-notif-read]");
+          if (readForm) {
+            const badge = document.createElement("span");
+            badge.className = "badge badge-neutral";
+            badge.textContent = "Read";
+            readForm.replaceWith(badge);
+          }
+        });
+        showToast("success", "All notifications marked as read.");
+      }
+    });
+  }
+
+  document.querySelectorAll("form[data-api-notif-read]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const nid = form.getAttribute("data-api-notif-read");
+      const resp = await apiJson("/api/notifications/" + encodeURIComponent(nid) + "/read", "POST");
+      if (resp.ok) {
+        const card = form.closest(".notif-card");
+        if (card) {
+          card.style.borderLeft = "";
+          const msg = card.querySelector(".notif-msg");
+          if (msg) msg.style.fontWeight = "400";
+        }
+        const badge = document.createElement("span");
+        badge.className = "badge badge-neutral";
+        badge.textContent = "Read";
+        form.replaceWith(badge);
+      }
+    });
+  });
+  // Stories 17, 18, 19, 23: Job discovery sort auto-submit
+  const sortSelect = document.querySelector('form[action*="/jobs"] select[name="sort"]');
+  if (sortSelect) {
+    sortSelect.addEventListener("change", function () {
+      const form = sortSelect.closest("form");
+      if (form) form.submit();
+    });
+  }
 })();

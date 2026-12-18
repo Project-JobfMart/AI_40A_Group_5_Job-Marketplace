@@ -104,3 +104,32 @@ class ApplicationModel(BaseModel):
             "UPDATE applications SET status = %s WHERE id = %s",
             (status, int(app_id)),
         )
+
+    def create_notification(self, user_id: int, message: str, link: str = "") -> int:
+        return self.db.execute(
+            "INSERT INTO notifications (user_id, message, link) VALUES (%s, %s, %s)",
+            (int(user_id), message.strip(), link.strip()),
+        )
+
+    def list_notifications(self, user_id: int) -> List[Dict[str, Any]]:
+        return self.db.fetch_all(
+            """
+            SELECT id, user_id, message, link, is_read, created_at
+            FROM notifications
+            WHERE user_id = %s
+            ORDER BY created_at DESC, id DESC
+            """,
+            (int(user_id),),
+        )
+
+    def mark_notification_read(self, notif_id: int, user_id: int) -> int:
+        return self.db.execute(
+            "UPDATE notifications SET is_read = 1 WHERE id = %s AND user_id = %s",
+            (int(notif_id), int(user_id)),
+        )
+
+    def mark_all_notifications_read(self, user_id: int) -> int:
+        return self.db.execute(
+            "UPDATE notifications SET is_read = 1 WHERE user_id = %s",
+            (int(user_id),),
+        )

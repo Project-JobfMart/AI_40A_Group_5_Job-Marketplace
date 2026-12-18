@@ -19,6 +19,8 @@ class FakeDatabase:
             "skills": 0,
             "jobs": 0,
             "applications": 0,
+            "notifications": 0,
+            "saved_jobs": 0,
         }
         self.users: List[Dict[str, Any]] = []
         self.tokens: List[Dict[str, Any]] = []
@@ -29,6 +31,9 @@ class FakeDatabase:
         self.jobs: List[Dict[str, Any]] = []
         self.job_skills: List[Dict[str, Any]] = []
         self.applications: List[Dict[str, Any]] = []
+        self.notifications: List[Dict[str, Any]] = []
+        self.saved_jobs: List[Dict[str, Any]] = []
+        self.skill_taxonomy: List[Dict[str, Any]] = []
 
     def _next_id(self, table: str) -> int:
         self._seq[table] += 1
@@ -102,6 +107,40 @@ class FakeDatabase:
                     if sk:
                         out.append({**sk, "required": js["required"]})
             return out
+        if "FROM notifications WHERE user_id = %s" in q:
+            return sorted(
+                (notification for notification in self.notifications if notification["user_id"] == params[0]),
+                key=lambda notification: (notification["created_at"], notification["id"]),
+                reverse=True,
+            )
+        if "FROM saved_jobs WHERE user_id = %s" in q:
+            return [
+                {"job_id": item["job_id"]}
+                for item in self.saved_jobs
+                if item["user_id"] == params[0]
+            ]
+        if "FROM saved_jobs sj JOIN jobs j ON j.id = sj.job_id" in q:
+            rows = []
+            for item in self.saved_jobs:
+                if item["user_id"] != params[0]:
+                    continue
+                job = next((job for job in self.jobs if job["id"] == item["job_id"]), None)
+                company = next(
+                    (company for company in self.companies if job and company["id"] == job["company_id"]),
+                    {},
+                )
+                if job:
+                    rows.append({**job, "company_name": company.get("name", "")})
+            return sorted(
+                rows,
+                key=lambda job: next(
+                    (item["created_at"] for item in self.saved_jobs if item["job_id"] == job["id"]),
+                    "",
+                ),
+                reverse=True,
+            )
+        if "FROM skill_taxonomy" in q:
+            return list(self.skill_taxonomy)
         if "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = %s" in q:
             jid = params[0]
             j = next((x for x in self.jobs if x["id"] == jid), None)
@@ -124,7 +163,11 @@ class FakeDatabase:
                     cnt = sum(1 for a in self.applications if a["job_id"] == j["id"])
                     rows.append({**j, "applicant_count": cnt})
             return rows
-        if "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q and "LIMIT %s" in q:
+        if (
+            "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q
+            and "LIMIT %s" in q
+            and "OFFSET %s" not in q
+        ):
             rows = []
             for j in reversed(self.jobs):
                 if j["status"] == "open":
@@ -135,7 +178,17 @@ class FakeDatabase:
             filtered = self._filter_jobs(q, params)
             return [{"total": len(filtered)}]
         if "SELECT j.*, c.name AS company_name, c.location AS company_location FROM jobs j JOIN companies c ON c.id = j.company_id WHERE" in q:
-            return self._filter_jobs(q, params)
+            rows = self._filter_jobs(q, params)
+            if "ORDER BY j.salary_min_npr DESC" in q:
+                rows.sort(key=lambda job: job.get("salary_min_npr", 0), reverse=True)
+            elif "ORDER BY j.min_experience ASC" in q:
+                rows.sort(key=lambda job: job.get("min_experience", 0))
+            elif "ORDER BY j.title ASC" in q:
+                rows.sort(key=lambda job: job.get("title", "").lower())
+            if "LIMIT %s OFFSET %s" in q:
+                limit, offset = params[-2:]
+                rows = rows[int(offset):int(offset) + int(limit)]
+            return rows
         if "FROM applications WHERE job_id = %s AND user_id = %s" in q:
             return [a for a in self.applications if a["job_id"] == params[0] and a["user_id"] == params[1]]
         if "FROM applications a JOIN jobs j ON j.id = a.job_id" in q and "WHERE a.id = %s" in q:
@@ -452,4 +505,78 @@ class FakeDatabase:
                     a["updated_at"] = now
                     return 1
             return 0
+        if q.startswith("INSERT INTO notifications"):
+            notif_id = self._next_id("notifications")
+            self.notifications.append(
+                {
+                    "id": notif_id,
+                    "user_id": params[0],
+                    "message": params[1],
+                    "link": params[2],
+                    "is_read": 0,
+                    "created_at": now,
+                }
+            )
+            return notif_id
+        if q.startswith("UPDATE notifications SET is_read = 1 WHERE id = %s"):
+            for notification in self.notifications:
+                if notification["id"] == params[0] and notification["user_id"] == params[1]:
+                    notification["is_read"] = 1
+                    return 1
+            return 0
+        if q.startswith("UPDATE notifications SET is_read = 1 WHERE user_id = %s"):
+            updated = 0
+            for notification in self.notifications:
+                if notification["user_id"] == params[0] and not notification["is_read"]:
+                    notification["is_read"] = 1
+                    updated += 1
+            return updated
+        if q.startswith("INSERT IGNORE INTO saved_jobs"):
+            user_id, job_id = params
+            if any(
+                item["user_id"] == user_id and item["job_id"] == job_id
+                for item in self.saved_jobs
+            ):
+                return 0
+            saved_id = self._next_id("saved_jobs")
+            self.saved_jobs.append(
+                {
+                    "id": saved_id,
+                    "user_id": user_id,
+                    "job_id": job_id,
+                    "created_at": now,
+                }
+            )
+            return saved_id
+        if q.startswith("DELETE FROM saved_jobs WHERE user_id = %s AND job_id = %s"):
+            before = len(self.saved_jobs)
+            self.saved_jobs = [
+                item
+                for item in self.saved_jobs
+                if not (item["user_id"] == params[0] and item["job_id"] == params[1])
+            ]
+            return before - len(self.saved_jobs)
+        if q.startswith("INSERT INTO skill_taxonomy"):
+            relation = {
+                "source_skill": params[0],
+                "target_skill": params[1],
+                "relation_type": params[2],
+                "similarity_weight": float(params[3]),
+                "source_standard": params[4],
+            }
+            existing = next(
+                (
+                    item
+                    for item in self.skill_taxonomy
+                    if item["source_skill"] == relation["source_skill"]
+                    and item["target_skill"] == relation["target_skill"]
+                    and item["source_standard"] == relation["source_standard"]
+                ),
+                None,
+            )
+            if existing:
+                existing.update(relation)
+            else:
+                self.skill_taxonomy.append(relation)
+            return 1
         return 0
