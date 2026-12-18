@@ -572,3 +572,49 @@
     });
   }
 })();
+
+ const markAllForm = document.querySelector("form[data-api-notif-read-all]");
+  if (markAllForm) {
+    markAllForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const resp = await apiJson("/api/notifications/read-all", "POST");
+      if (resp.ok) {
+        updateHeaderUnreadBadge(0);
+        document.querySelectorAll(".notif-card").forEach(function (card) {
+          card.style.borderLeft = "";
+          const msg = card.querySelector(".notif-msg");
+          if (msg) msg.style.fontWeight = "400";
+          const readForm = card.querySelector("form[data-api-notif-read]");
+          if (readForm) {
+            const badge = document.createElement("span");
+            badge.className = "badge badge-neutral";
+            badge.textContent = "Read";
+            readForm.replaceWith(badge);
+          }
+        });
+        showToast("success", "All notifications marked as read.");
+      }
+    });
+  }
+
+  document.querySelectorAll("form[data-api-notif-read]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const nid = form.getAttribute("data-api-notif-read");
+      const resp = await apiJson("/api/notifications/" + encodeURIComponent(nid) + "/read", "POST");
+      if (resp.ok) {
+        updateHeaderUnreadBadge(resp.data.unread_count);
+        const card = form.closest(".notif-card");
+        if (card) {
+          card.style.borderLeft = "";
+          const msg = card.querySelector(".notif-msg");
+          if (msg) msg.style.fontWeight = "400";
+        }
+        const badge = document.createElement("span");
+        badge.className = "badge badge-neutral";
+        badge.textContent = "Read";
+        form.replaceWith(badge);
+      }
+    });
+  });
+
