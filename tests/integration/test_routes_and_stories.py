@@ -313,3 +313,11 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
+
+def test_story_19_sort_and_pagination_keep_filters(ctx):
+    app, db = ctx
+    for idx in range(3):
+        _seed_employer_job(db, title=f"Python Role {idx}", loc="Kathmandu", owner_email=f"e19_{idx}@np.org")
+    c = app.test_client()
+    p2 = c.get("/jobs?location=Kathmandu&sort=title_asc&page=2").get_data(as_text=True)
+    assert "location=Kathmandu" in p2 and "sort=title_asc" in p2
