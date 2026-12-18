@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} — JobMart{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('job.browse_jobs') }}" class="muted">&larr; Back to Browse Jobs</a>
+        <h2 style="margin-top:6px;">{{ job.title }}</h2>
+        <p class="muted">
+            {{ job.company_name or 'Hiring Company' }} &bull; {{ job.location }}
+        </p>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <span class="badge">{{ job.job_type }}</span>
+        <span class="badge badge-{{ job.status }}">{{ job.status }}</span>
+        {% if session.get('user_id') == job.employer_id %}
+            <a href="{{ url_for('job.edit_job', job_id=job.id) }}" class="btn btn-small btn-secondary">Edit Job</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card-row">
+    <div class="card">
+        <div class="muted">Experience Required</div>
+        <strong style="font-size:18px; color:var(--navy);">{{ job.experience_required }} year(s)</strong>
+    </div>
+    <div class="card">
+        <div class="muted">Salary Range</div>
+        <strong style="font-size:18px; color:var(--navy);">{{ job.salary_range or 'Not specified' }}</strong>
+    </div>
+    <div class="card">
+        <div class="muted">Education</div>
+        <strong style="font-size:18px; color:var(--navy);">{{ job.education or 'Any / Not specified' }}</strong>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Job Description</h3>
+    <p style="white-space: pre-line; color: var(--text-2); margin-top: 8px;">{{ job.description }}</p>
+
+    {% set required_skills = job.skills_required %}
+    {% if required_skills is string %}
+        {% set required_skills = required_skills.split(',') %}
+    {% endif %}
+    {% if required_skills %}
+        <h3 style="margin-top: 22px;">Required Skills</h3>
+        <div class="chip-list">
+            {% for skill in required_skills %}
+                {% set skill = skill|string|trim %}
+                {% if skill %}
+                    <span class="chip">{{ skill }}</span>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if company is defined and company %}
+        {% include "employer/_company_card.html" %}
+    {% endif %}
+</div>
+{% endblock %}
