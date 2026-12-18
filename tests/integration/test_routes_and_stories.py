@@ -313,3 +313,18 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
+
+def test_story_22_notifications_and_mark_read(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="e22@np.org")
+    _seed_user(db, role="seeker", email="s22@np.org")
+    cs, ce = app.test_client(), app.test_client()
+    _, bs = _api_login(cs, "s22@np.org", "Password123!")
+    _, be = _api_login(ce, "e22@np.org", "Password123!")
+    aid = cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]}).get_json()["application_id"]
+    ce.post(f"/api/employer/applications/{aid}/status", json={"status": "Shortlisted"}, headers={"X-CSRF-Token": be["csrf_token"]})
+    notifs = cs.get("/api/notifications").get_json()
+    assert notifs["unread_count"] == 1
+    cs.post("/api/notifications/read-all", headers={"X-CSRF-Token": bs["csrf_token"]})
+    assert cs.get("/api/notifications").get_json()["unread_count"] == 0
+
