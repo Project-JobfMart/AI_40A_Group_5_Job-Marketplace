@@ -66,3 +66,9 @@ Feature: CV Upload, Applications, Discovery Search, and Filters (Stories 13 to 1
     And an open job "Senior Architect" by "Pokhara Co" in "Pokhara" requiring "Java"
     When I visit "/jobs?location=Kathmandu&type=Full-time&max_exp=1"
     Then the response should contain "ML Intern"
+
+  Scenario: Story 19 - Sort and pagination preserve active query filters
+    Given an open job "Frontend Dev" by "Lalitpur Digital" in "Lalitpur" requiring "JavaScript"
+    When I visit "/jobs?location=Lalitpur&sort=newest&page=1"
+    Then the response status should be 200
+    And the response should contain "location=Lalitpur"
