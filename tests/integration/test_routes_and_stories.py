@@ -313,3 +313,14 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
+      
+def test_story_20_save_list_and_unsave_jobs(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    _seed_user(db, role="seeker", email="sv@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "sv@np.org", "Password123!")
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is True
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 1
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is False
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 0
