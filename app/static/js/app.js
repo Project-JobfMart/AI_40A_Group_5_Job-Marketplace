@@ -572,3 +572,11 @@
     });
   }
 })();
+  // Stories 17, 18, 19, 23: Job discovery sort auto-submit
+  const sortSelect = document.querySelector('form[action*="/jobs"] select[name="sort"]');
+  if (sortSelect) {
+    sortSelect.addEventListener("change", function () {
+      const form = sortSelect.closest("form");
+      if (form) form.submit();
+    });
+  }
