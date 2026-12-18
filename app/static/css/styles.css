@@ -1027,3 +1027,25 @@ textarea.form-control {
 .dim-track { height: 6px; border-radius: 99px; background: var(--surface-subtle); overflow: hidden; margin: 4px 0; }
 .dim-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width var(--dur-med) var(--ease-out); }
 .dim-reason { font-size: var(--text-xs); color: var(--text-muted); }
+
+.btn:disabled,
+.btn.is-loading {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  padding: 6px var(--sp-3);
+  font-size: var(--text-xs);
+  min-height: 32px;
+}
+.btn-lg {
+  padding: var(--sp-3) var(--sp-6);
+  font-size: var(--text-base);
+  min-height: 44px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+}

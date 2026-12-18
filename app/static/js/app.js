@@ -584,3 +584,25 @@
       btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     });
     });
+
+// Story 20: Async save/unsave bookmark buttons
+  document.querySelectorAll("[data-async-save]").forEach(function (btn) {
+    btn.addEventListener("click", async function (event) {
+      event.preventDefault();
+      const jobId = btn.getAttribute("data-async-save");
+      btn.disabled = true;
+      try {
+        const resp = await apiJson("/api/jobs/" + encodeURIComponent(jobId) + "/save", "POST");
+        if (resp.ok) {
+          btn.textContent = resp.data.saved ? "Saved" : "Save job";
+          btn.setAttribute("aria-pressed", resp.data.saved ? "true" : "false");
+          showToast("success", resp.data.saved ? "Saved job to your list." : "Removed job from saved list.");
+        }
+      } catch (_err) {
+        const form = btn.closest("form");
+        if (form) form.submit();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });

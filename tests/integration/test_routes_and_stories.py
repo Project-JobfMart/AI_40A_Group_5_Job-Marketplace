@@ -324,3 +324,14 @@ def test_story_23_and_24_semantic_partial_credit_and_explanation(ctx):
     exp = sem["explanation"]
     assert "matched_skills" in exp and "partial_skills" in exp and "missing_skills" in exp
     assert len(exp["partial_skills"]) == 1
+
+def test_story_20_save_list_and_unsave_jobs(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    _seed_user(db, role="seeker", email="sv@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "sv@np.org", "Password123!")
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is True
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 1
+    assert c.post(f"/api/jobs/{jid}/save", headers={"X-CSRF-Token": b["csrf_token"]}).get_json()["saved"] is False
+    assert len(c.get("/api/seeker/saved").get_json()["jobs"]) == 0
