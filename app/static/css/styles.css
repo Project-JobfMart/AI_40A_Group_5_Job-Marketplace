@@ -1014,3 +1014,24 @@ textarea.form-control {
     scroll-behavior: auto !important;
   }
 }
+.btn:disabled,
+.btn.is-loading {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  padding: 6px var(--sp-3);
+  font-size: var(--text-xs);
+  min-height: 32px;
+}
+.btn-lg {
+  padding: var(--sp-3) var(--sp-6);
+  font-size: var(--text-base);
+  min-height: 44px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+}
