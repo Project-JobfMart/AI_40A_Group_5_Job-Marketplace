@@ -297,6 +297,19 @@ def test_story_16_status_update_and_seeker_timeline(ctx):
     assert "Interview" in cs.get("/seeker/applications").get_data(as_text=True)
 
 
+def test_seeker_can_find_and_open_notifications(ctx):
+    app, db = ctx
+    _seed_user(db, email="notify-nav@np.org")
+    client = app.test_client()
+    _api_login(client, "notify-nav@np.org", "Password123!")
+
+    jobs_page = client.get("/jobs")
+    assert b'href="/seeker/notifications"' in jobs_page.data
+    notifications_page = client.get("/seeker/notifications")
+    assert notifications_page.status_code == 200
+    assert b"Notifications" in notifications_page.data
+
+
 def test_story_17_keyword_search_title_skill_company(ctx):
     app, db = ctx
     _seed_employer_job(db, title="Data Analyst", skills=("PyTorch",), owner_email="e17a@np.org")
