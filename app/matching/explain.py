@@ -13,6 +13,14 @@ from app.matching.rules import (
 from app.matching.semantic import SemanticSkillScorer
 from app.matching.taxonomy import best_taxonomy_match
 
+DEFAULT_WEIGHTS = {
+    "skills": 40,
+    "experience": 20,
+    "education": 15,
+    "location": 15,
+    "preferences": 10,
+}
+
 
 def _build_explanation(
     skill_score: int,
@@ -183,3 +191,98 @@ def _score_skills_enhanced(
         f"({score}/{weight} pts)."
     )
     return score, matched, partial, missing, reason
+
+
+def evaluate_match(
+    candidate: Dict[str, Any],
+    job: Dict[str, Any],
+    weights: Optional[Dict[str, int]] = None,
+    mode: str = "rules",
+    taxonomy_lookup: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    semantic_scorer: Optional[SemanticSkillScorer] = None,
+) -> Dict[str, Any]:
+    active_mode = mode if mode in {"rules", "semantic", "hybrid"} else "rules"
+    selected_weights = {**DEFAULT_WEIGHTS, **(weights or {})}
+    scorer = semantic_scorer or SemanticSkillScorer(enable_transformer=False)
+    candidate_skills = candidate.get("skills") or []
+    job_skills = job.get("skills") or []
+
+    if active_mode == "rules":
+        skill_score, matched, missing, skill_reason = score_skills_rules(
+            candidate_skills, job_skills, selected_weights["skills"]
+        )
+        partial = []
+    else:
+        skill_score, matched, partial, missing, skill_reason = _score_skills_enhanced(
+            candidate_skills,
+            job_skills,
+            selected_weights["skills"],
+            active_mode == "hybrid",
+            taxonomy_lookup or {},
+            scorer,
+        )
+
+    experience, experience_reason = score_experience(
+        candidate.get("experience_years"),
+        job.get("min_experience"),
+        selected_weights["experience"],
+    )
+    education, education_reason = score_education(
+        candidate.get("education"),
+        job.get("education"),
+        selected_weights["education"],
+    )
+    location, location_reason = score_location(
+        candidate.get("location"),
+        job.get("location"),
+        job.get("remote_ok"),
+        selected_weights["location"],
+    )
+    preferences, preferences_reason = score_preferences(
+        candidate.get("preferences") or {},
+        job,
+        selected_weights["preferences"],
+    )
+    return _build_explanation(
+        skill_score,
+        experience,
+        education,
+        location,
+        preferences,
+        active_mode,
+        matched,
+        partial,
+        missing,
+        selected_weights,
+        scorer.backend_name,
+        skill_reason,
+        experience_reason,
+        education_reason,
+        location_reason,
+        preferences_reason,
+    )
+
+
+def suggest_skill_guidance(
+    candidate: Dict[str, Any],
+    target_jobs: List[Dict[str, Any]],
+    mode: str = "rules",
+    semantic_scorer: Optional[SemanticSkillScorer] = None,
+) -> Dict[str, Any]:
+    suggestions: Dict[str, int] = {}
+    for job in target_jobs:
+        result = evaluate_match(
+            candidate,
+            job,
+            mode=mode,
+            semantic_scorer=semantic_scorer,
+        )
+        for item in result["explanation"]["missing_skills"]:
+            if item.get("required"):
+                name = item["skill"]
+                suggestions[name] = suggestions.get(name, 0) + 1
+    ranked = [
+        {"skill": name, "job_count": count}
+        for name, count in sorted(suggestions.items(), key=lambda item: (-item[1], item[0].lower()))
+    ]
+    return {"suggestions": ranked, "evaluated_jobs": len(target_jobs)}

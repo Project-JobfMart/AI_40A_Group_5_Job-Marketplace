@@ -1,3 +1,5 @@
+Feature: Matching and notifications
+
  @story_24
   Scenario: Story 24 - Match explanation lists matched, partial, and missing skills clearly
     Given an open job "Platform Dev" by "Explain Tech" in "Kathmandu" requiring "Python, Docker"

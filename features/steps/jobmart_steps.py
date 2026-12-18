@@ -374,7 +374,7 @@ def step_assert_status(context, status):
 
 @when('I import ESCO taxonomy CSV mapping "{src}" to "{tgt}" with weight "{weight}"')
 def step_import_taxonomy(context, src, tgt, weight):
-    csrf = _csrf_for(context, "/admin/evaluation")
+    csrf = context.client.get("/api/auth/session").get_json()["csrf_token"]
     csv_text = f"source_skill,target_skill,relation_type,similarity_weight,source_standard\n{src},{tgt},same_family,{weight},ESCO"
     context.last_response = context.client.post(
         "/admin/evaluation/taxonomy",
@@ -390,3 +390,30 @@ def step_mark_all_notif(context):
         headers={"X-CSRF-Token": csrf},
         json={},
     )
+
+
+@when('I request the match API for the first job in "{mode}" mode')
+def step_request_match(context, mode):
+    job_id = context.db.jobs[0]["id"]
+    context.last_response = context.client.get(f"/api/match/{job_id}?mode={mode}")
+
+
+@then('the JSON match explanation should list "{matched}" as matched and "{missing}" as missing')
+def step_assert_match_explanation(context, matched, missing):
+    assert context.last_response.status_code == 200
+    explanation = context.last_response.get_json()["explanation"]
+    assert any(item["skill"] == matched for item in explanation["matched_skills"])
+    assert any(item["skill"] == missing for item in explanation["missing_skills"])
+
+
+@then('the JSON match explanation should list "{skill}" as a partial match')
+def step_assert_partial_match(context, skill):
+    assert context.last_response.status_code == 200
+    explanation = context.last_response.get_json()["explanation"]
+    assert any(item["required_skill"] == skill for item in explanation["partial_skills"])
+
+
+@then("the JSON unread notification count should be 0")
+def step_assert_unread_notification_count(context):
+    assert context.last_response.status_code == 200
+    assert context.last_response.get_json()["unread_count"] == 0

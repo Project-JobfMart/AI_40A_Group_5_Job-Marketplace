@@ -255,3 +255,36 @@ class JobModel(BaseModel):
             tuple(params),
         )
         return self._attach_skills(rows), total
+
+    def get_saved_job_ids(self, user_id: int) -> List[int]:
+        rows = self.db.fetch_all(
+            "SELECT job_id FROM saved_jobs WHERE user_id = %s",
+            (int(user_id),),
+        )
+        return [int(row["job_id"]) for row in rows]
+
+    def save_job(self, user_id: int, job_id: int) -> int:
+        return self.db.execute(
+            "INSERT IGNORE INTO saved_jobs (user_id, job_id) VALUES (%s, %s)",
+            (int(user_id), int(job_id)),
+        )
+
+    def unsave_job(self, user_id: int, job_id: int) -> int:
+        return self.db.execute(
+            "DELETE FROM saved_jobs WHERE user_id = %s AND job_id = %s",
+            (int(user_id), int(job_id)),
+        )
+
+    def list_saved_jobs(self, user_id: int) -> List[Dict[str, Any]]:
+        rows = self.db.fetch_all(
+            """
+            SELECT j.*, c.name AS company_name
+            FROM saved_jobs sj
+            JOIN jobs j ON j.id = sj.job_id
+            JOIN companies c ON c.id = j.company_id
+            WHERE sj.user_id = %s
+            ORDER BY sj.created_at DESC, sj.id DESC
+            """,
+            (int(user_id),),
+        )
+        return self._attach_skills(rows)
