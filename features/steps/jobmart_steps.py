@@ -371,3 +371,12 @@ def step_assert_not_contains(context, path, text):
 @then("the response status should be {status:d}")
 def step_assert_status(context, status):
     assert context.last_response.status_code == status
+
+    @when("I mark all notifications read via API")
+def step_mark_all_notif(context):
+    csrf = _csrf_for(context, "/seeker/notifications")
+    context.last_response = context.client.post(
+        "/api/notifications/read-all",
+        headers={"X-CSRF-Token": csrf},
+        json={},
+    )
