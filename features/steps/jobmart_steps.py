@@ -417,20 +417,3 @@ def step_assert_partial_match(context, skill):
 def step_assert_unread_notification_count(context):
     assert context.last_response.status_code == 200
     assert context.last_response.get_json()["unread_count"] == 0
-
-
-@when("I toggle save on the first job")
-def step_toggle_save_first_job(context):
-    job_id = context.db.jobs[0]["id"]
-    csrf_token = context.client.get("/api/auth/session").get_json()["csrf_token"]
-    context.last_response = context.client.post(
-        f"/api/jobs/{job_id}/save",
-        headers={"X-CSRF-Token": csrf_token},
-    )
-    assert context.last_response.status_code == 200
-
-
-@then("the JSON saved jobs count should be 0")
-def step_assert_saved_jobs_empty(context):
-    assert context.last_response.status_code == 200
-    assert len(context.last_response.get_json()["jobs"]) == 0
