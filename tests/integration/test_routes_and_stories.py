@@ -321,3 +321,15 @@ def test_story_19_sort_and_pagination_keep_filters(ctx):
     c = app.test_client()
     p2 = c.get("/jobs?location=Kathmandu&sort=title_asc&page=2").get_data(as_text=True)
     assert "location=Kathmandu" in p2 and "sort=title_asc" in p2
+
+def test_story_21_rule_based_match_five_weighted_scores(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python", "Flask"))
+    _seed_user(db, role="seeker", email="m21@np.org")
+    c = app.test_client()
+    _, b = _api_login(c, "m21@np.org", "Password123!")
+    c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Intermediate"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    m = c.get(f"/api/match/{jid}?mode=rules").get_json()
+    assert 0 <= m["total"] <= 100
+    assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]
+
