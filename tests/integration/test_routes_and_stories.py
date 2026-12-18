@@ -313,8 +313,6 @@ def test_story_18_combinable_filters(ctx):
     c = app.test_client()
     res = c.get("/api/jobs?location=Kathmandu&type=Internship&max_exp=1").get_json()
     assert res["total"] == 1 and res["jobs"][0]["title"] == "KTM Intern"
-
-
 def test_story_23_and_24_semantic_partial_credit_and_explanation(ctx):
     app, db = ctx
     _, _, jid = _seed_employer_job(db, skills=("Python3",))

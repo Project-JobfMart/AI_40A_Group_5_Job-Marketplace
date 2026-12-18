@@ -960,6 +960,7 @@ textarea.form-control {
   overflow-y: auto;
 }
 
+
 /* 11. Code Explorer & Folder Viewer */
 .code-panel {
   border: 1px solid var(--border);

@@ -371,3 +371,13 @@ def step_assert_not_contains(context, path, text):
 @then("the response status should be {status:d}")
 def step_assert_status(context, status):
     assert context.last_response.status_code == status
+
+@when('I import ESCO taxonomy CSV mapping "{src}" to "{tgt}" with weight "{weight}"')
+def step_import_taxonomy(context, src, tgt, weight):
+    csrf = _csrf_for(context, "/admin/evaluation")
+    csv_text = f"source_skill,target_skill,relation_type,similarity_weight,source_standard\n{src},{tgt},same_family,{weight},ESCO"
+    context.last_response = context.client.post(
+        "/admin/evaluation/taxonomy",
+        data={"_csrf_token": csrf, "taxonomy_text": csv_text},
+        follow_redirects=True,
+    )

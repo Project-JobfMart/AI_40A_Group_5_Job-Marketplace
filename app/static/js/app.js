@@ -572,7 +572,7 @@
     });
   }
 })();
- // Expandable circular match score breakdowns (Stories 12, 21, 24, 27)
+// Expandable circular match score breakdowns (Stories 12, 21, 24, 27)
   document.querySelectorAll("[data-match-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const targetId = btn.getAttribute("data-match-toggle");
@@ -583,4 +583,4 @@
       else panel.setAttribute("hidden", "");
       btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     });
-  });
+    });
