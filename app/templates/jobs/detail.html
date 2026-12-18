@@ -65,31 +65,3 @@
 </div>
 {% endblock %}
 
-    {% if match_result %}
-      <div style="margin-top:1rem;">
-        <form method="get" action="{{ url_for('jobs.job_detail', job_id=job.id) }}" style="display:flex; gap:0.5rem; align-items:center;">
-          <label for="detail-mode" class="form-label" style="margin:0;">Scoring Level:</label>
-          <select id="detail-mode" name="mode" class="form-control" style="width:auto;" onchange="this.form.submit()">
-            <option value="hybrid" {% if mode=='hybrid' %}selected{% endif %}>Hybrid (Rules + Semantic + ESCO/O*NET)</option>
-            <option value="semantic" {% if mode=='semantic' %}selected{% endif %}>Semantic (all-MiniLM-L6-v2)</option>
-            <option value="rules" {% if mode=='rules' %}selected{% endif %}>Rule-Based Baseline</option>
-          </select>
-        </form>
-      </div>
-      {{ match_breakdown_panel(match_result, 'detail-' ~ job.id, True) }}
-    {% endif %}
-
-   {% if match_result %}
-      <div style="margin-top:1rem;">
-        <form method="get" action="{{ url_for('jobs.job_detail', job_id=job.id) }}" style="display:flex; gap:0.5rem; align-items:center;">
-          <label for="detail-mode" class="form-label" style="margin:0;">Scoring Level:</label>
-          <select id="detail-mode" name="mode" class="form-control" style="width:auto;" onchange="this.form.submit()">
-            <option value="hybrid" {% if mode=='hybrid' %}selected{% endif %}>Hybrid (Rules + Semantic + ESCO/O*NET)</option>
-            <option value="semantic" {% if mode=='semantic' %}selected{% endif %}>Semantic (all-MiniLM-L6-v2)</option>
-            <option value="rules" {% if mode=='rules' %}selected{% endif %}>Rule-Based Baseline</option>
-          </select>
-        </form>
-      </div>
-      {{ match_breakdown_panel(match_result, 'detail-' ~ job.id, True) }}
-    {% endif %}
-

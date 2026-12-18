@@ -163,7 +163,11 @@ class FakeDatabase:
                     cnt = sum(1 for a in self.applications if a["job_id"] == j["id"])
                     rows.append({**j, "applicant_count": cnt})
             return rows
-        if "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q and "LIMIT %s" in q:
+        if (
+            "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q
+            and "LIMIT %s" in q
+            and "OFFSET %s" not in q
+        ):
             rows = []
             for j in reversed(self.jobs):
                 if j["status"] == "open":
@@ -174,7 +178,17 @@ class FakeDatabase:
             filtered = self._filter_jobs(q, params)
             return [{"total": len(filtered)}]
         if "SELECT j.*, c.name AS company_name, c.location AS company_location FROM jobs j JOIN companies c ON c.id = j.company_id WHERE" in q:
-            return self._filter_jobs(q, params)
+            rows = self._filter_jobs(q, params)
+            if "ORDER BY j.salary_min_npr DESC" in q:
+                rows.sort(key=lambda job: job.get("salary_min_npr", 0), reverse=True)
+            elif "ORDER BY j.min_experience ASC" in q:
+                rows.sort(key=lambda job: job.get("min_experience", 0))
+            elif "ORDER BY j.title ASC" in q:
+                rows.sort(key=lambda job: job.get("title", "").lower())
+            if "LIMIT %s OFFSET %s" in q:
+                limit, offset = params[-2:]
+                rows = rows[int(offset):int(offset) + int(limit)]
+            return rows
         if "FROM applications WHERE job_id = %s AND user_id = %s" in q:
             return [a for a in self.applications if a["job_id"] == params[0] and a["user_id"] == params[1]]
         if "FROM applications a JOIN jobs j ON j.id = a.job_id" in q and "WHERE a.id = %s" in q:

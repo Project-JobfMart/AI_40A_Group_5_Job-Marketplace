@@ -141,3 +141,37 @@
     </div>
   {% endif %}
 {% endmacro %}
+{% macro match_score_widget(match_result, widget_id) %}
+  {% if match_result %}
+    {% set score = match_result.total | int %}
+    {% set circumference = 100.53 %}
+    {% set dash_offset = circumference - (circumference * score / 100.0) %}
+    {% set tier_class = 'is-high' if score >= 75 else ('is-mid' if score >= 50 else '') %}
+    <div class="match-widget">
+      <button
+        type="button"
+        class="match-ring-btn"
+        data-match-toggle="breakdown-{{ widget_id }}"
+        aria-expanded="false"
+        aria-controls="breakdown-{{ widget_id }}"
+        data-tooltip="View 5-dimension score breakdown"
+      >
+        <svg class="match-ring-svg" viewBox="0 0 40 40" aria-hidden="true">
+          <circle class="match-ring-bg" cx="20" cy="20" r="16"></circle>
+          <circle
+            class="match-ring-fg {{ tier_class }}"
+            cx="20"
+            cy="20"
+            r="16"
+            stroke-dasharray="{{ circumference }}"
+            stroke-dashoffset="{{ '%.2f'|format(dash_offset) }}"
+          ></circle>
+        </svg>
+        <span style="text-align:left;">
+          <strong class="tabular" style="display:block; font-size:0.98rem;">{{ score }}%</strong>
+          <span style="font-size:0.74rem; color:var(--text-muted);">Match details</span>
+        </span>
+      </button>
+    </div>
+  {% endif %}
+{% endmacro %}

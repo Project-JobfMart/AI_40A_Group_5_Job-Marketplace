@@ -235,7 +235,9 @@ def evaluate_match(
     location, location_reason = score_location(
         candidate.get("location"),
         job.get("location"),
+        job.get("type"),
         job.get("remote_ok"),
+        (candidate.get("preferences") or {}).get("remote_preferred", False),
         selected_weights["location"],
     )
     preferences, preferences_reason = score_preferences(

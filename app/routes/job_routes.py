@@ -80,6 +80,8 @@ class JobRouter:
             location=request.args.get("location", ""),
             job_type=request.args.get("type", ""),
             max_exp_raw=request.args.get("max_exp", ""),
+            sort=request.args.get("sort", "newest"),
+            page=request.args.get("page", 1),
         )
 
     def list_jobs(self):
@@ -90,6 +92,8 @@ class JobRouter:
             total=data["total"],
             filters=data["filters"],
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+            page=data["page"],
+            total_pages=data["total_pages"],
         )
 
     def job_detail(self, job_id: int):

@@ -199,6 +199,9 @@ class JobModel(BaseModel):
         location: str = "",
         job_type: str = "",
         max_experience: Optional[int] = None,
+        sort: str = "newest",
+        page: int = 1,
+        per_page: int = 20,
     ) -> Tuple[List[Dict[str, Any]], int]:
         """Search open jobs by keyword and any combination of supported filters."""
         where_clauses = ["j.status = 'open'"]
@@ -245,14 +248,30 @@ class JobModel(BaseModel):
         )
         total = int(count_row["total"]) if count_row else 0
 
+        order_map = {
+            "newest": "j.created_at DESC, j.id DESC",
+            "salary_desc": "j.salary_min_npr DESC, j.created_at DESC",
+            "experience_asc": "j.min_experience ASC, j.created_at DESC",
+            "title_asc": "j.title ASC",
+        }
+        order_sql = order_map.get(sort, order_map["newest"])
+        try:
+            safe_page = max(1, int(page))
+            safe_per_page = max(1, min(50, int(per_page)))
+        except (TypeError, ValueError):
+            safe_page, safe_per_page = 1, 20
+        offset = (safe_page - 1) * safe_per_page
+
         rows = self.db.fetch_all(
             f"""
             SELECT j.*, c.name AS company_name, c.location AS company_location
             FROM jobs j
             JOIN companies c ON c.id = j.company_id
             WHERE {where_sql}
+            ORDER BY {order_sql}
+            LIMIT %s OFFSET %s
             """,
-            tuple(params),
+            tuple(params + [safe_per_page, offset]),
         )
         return self._attach_skills(rows), total
 

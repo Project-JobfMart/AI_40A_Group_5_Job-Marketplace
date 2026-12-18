@@ -398,6 +398,40 @@ def step_request_match(context, mode):
     context.last_response = context.client.get(f"/api/match/{job_id}?mode={mode}")
 
 
+@when("I toggle save on the first job")
+def step_toggle_save_first_job(context):
+    job_id = context.db.jobs[0]["id"]
+    csrf = _csrf_for(context, "/jobs")
+    context.last_response = context.client.post(
+        f"/api/jobs/{job_id}/save",
+        json={},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+
+@then("the JSON saved jobs count should be 0")
+def step_assert_no_saved_jobs(context):
+    response = context.client.get("/api/seeker/saved")
+    assert response.status_code == 200
+    assert response.get_json()["jobs"] == []
+
+
+@then("the JSON match response should return a total between 0 and 100")
+def step_assert_match_total(context):
+    assert context.last_response.status_code == 200
+    total = context.last_response.get_json()["total"]
+    assert 0 <= total <= 100
+
+
+@then("the JSON match response should have 5 weighted dimensions totaling total")
+def step_assert_match_dimensions(context):
+    assert context.last_response.status_code == 200
+    result = context.last_response.get_json()
+    dimensions = ("skills", "experience", "education", "location", "preferences")
+    assert all(dimension in result for dimension in dimensions)
+    assert sum(result[dimension] for dimension in dimensions) == result["total"]
+
+
 @then('the JSON match explanation should list "{matched}" as matched and "{missing}" as missing')
 def step_assert_match_explanation(context, matched, missing):
     assert context.last_response.status_code == 200
@@ -417,3 +451,11 @@ def step_assert_partial_match(context, skill):
 def step_assert_unread_notification_count(context):
     assert context.last_response.status_code == 200
     assert context.last_response.get_json()["unread_count"] == 0
+
+
+@then('the job search filters should retain location "{location}" and sort "{sort}"')
+def step_assert_job_search_filters(context, location, sort):
+    assert context.last_response.status_code == 200
+    body = context.last_response.get_data(as_text=True)
+    assert f'value="{location}" selected' in body
+    assert f'value="{sort}" selected' in body
