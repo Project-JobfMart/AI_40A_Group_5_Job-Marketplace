@@ -118,7 +118,15 @@ class AuthController(BaseController):
         if not raw_token:
             return False, "Verification token is missing."
         row = self.users.find_valid_token("verify", hash_token(raw_token.strip()))
-       
+        if not row:
+            return False, "This verification link is invalid or has expired."
+        self.users.verify_user(int(row["user_id"]))
+        self.users.mark_token_used(int(row["id"]))
+        return True, "Your email is verified! You can now log in."
+
+    def login(self, email: str, password: str) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+        clean_email = (email or "").strip().lower()
+        user = self.users.find_by_email(clean_email)
         # Uniform error message prevents account enumeration (Story 3)
         uniform_err = "Invalid email or password."
 
