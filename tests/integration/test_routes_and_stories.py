@@ -357,6 +357,15 @@ def test_story_22_notifications_and_mark_read(ctx):
     _, bs = _api_login(cs, "s22@np.org", "Password123!")
     _, be = _api_login(ce, "e22@np.org", "Password123!")
     aid = cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]}).get_json()["application_id"]
+    employer_notifs = ce.get("/api/notifications").get_json()
+    assert employer_notifs["unread_count"] == 1
+    assert "new application" in employer_notifs["notifications"][0]["message"].lower()
+    employer_page = ce.get("/employer/notifications")
+    assert employer_page.status_code == 200
+    assert b"/employer/notifications/1/read" in employer_page.data
+    ce.post("/api/notifications/read-all", headers={"X-CSRF-Token": be["csrf_token"]})
+    assert ce.get("/api/notifications").get_json()["unread_count"] == 0
+
     ce.post(f"/api/employer/applications/{aid}/status", json={"status": "Shortlisted"}, headers={"X-CSRF-Token": be["csrf_token"]})
     notifs = cs.get("/api/notifications").get_json()
     assert notifs["unread_count"] == 1

@@ -63,6 +63,7 @@
       <a href="{{ url_for('jobs.employer_dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">Dashboard &amp; jobs</a>
       <a href="{{ url_for('jobs.create_job') }}" class="sidebar-link {% if active_key=='new_job' %}is-active{% endif %}">Publish job</a>
       <a href="{{ url_for('profile.employer_company') }}" class="sidebar-link {% if active_key=='company' %}is-active{% endif %}">Company profile</a>
+      <a href="{{ url_for('applications.employer_notifications') }}" class="sidebar-link {% if active_key=='notifications' %}is-active{% endif %}">Notifications</a>
       <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
     {% elif role == 'admin' %}
       <div class="sidebar-title">Administrator</div>
@@ -98,7 +99,7 @@
               <span>{{ label }}</span>
               <span class="tabular">{{ val }} / {{ max_w }} pts</span>
             </div>
-            <div class="dim-track"><div class="dim-fill" style="width: {{ '%.0f'|format(pct) }}%;"></div></div>
+            <div class="dim-track"><div class="dim-fill" style="width: {{ pct|round|int }}%;"></div></div>
             {% if reasons[dim] %}
               <div class="dim-reason">{{ reasons[dim] }}</div>
             {% endif %}

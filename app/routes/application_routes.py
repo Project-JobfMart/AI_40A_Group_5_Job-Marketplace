@@ -47,6 +47,23 @@ class ApplicationRouter:
             methods=["POST"],
         )
         bp.add_url_rule(
+            "/employer/notifications",
+            view_func=self.employer_notifications,
+            methods=["GET"],
+        )
+        bp.add_url_rule(
+            "/employer/notifications/<int:notif_id>/read",
+            endpoint="employer_mark_read",
+            view_func=self.mark_read,
+            methods=["POST"],
+        )
+        bp.add_url_rule(
+            "/employer/notifications/read-all",
+            endpoint="employer_mark_all_read",
+            view_func=self.mark_all_read,
+            methods=["POST"],
+        )
+        bp.add_url_rule(
             "/employer/jobs/<int:job_id>/applicants",
             view_func=self.employer_applicants,
             methods=["GET"],
@@ -169,14 +186,14 @@ class ApplicationRouter:
         code = 200 if ok else (403 if "Forbidden" in msg else 400)
         return jsonify({"ok": ok, "message": msg, "job_id": job_id, "status": payload.get("status", "")}), code
 
-    @role_required("seeker")
+    @role_required("seeker", "employer")
     def api_notifications(self):
         ctrl = ApplicationController(self._db())
         items = ctrl.apps.list_notifications(int(g.current_user["id"]))
         unread = sum(1 for item in items if not item.get("is_read"))
         return jsonify({"notifications": items, "unread_count": unread})
 
-    @role_required("seeker")
+    @role_required("seeker", "employer")
     def api_mark_read(self, notif_id: int):
         ctrl = ApplicationController(self._db())
         uid = int(g.current_user["id"])
@@ -185,7 +202,7 @@ class ApplicationRouter:
         unread = sum(1 for item in items if not item.get("is_read"))
         return jsonify({"ok": affected > 0, "unread_count": unread})
 
-    @role_required("seeker")
+    @role_required("seeker", "employer")
     def api_mark_all_read(self):
         ctrl = ApplicationController(self._db())
         ctrl.apps.mark_all_notifications_read(int(g.current_user["id"]))
@@ -198,17 +215,34 @@ class ApplicationRouter:
         )
         return render_template("seeker/notification.html", notifications=notifications)
 
-    @role_required("seeker")
+    @role_required("employer")
+    def employer_notifications(self):
+        notifications = ApplicationController(self._db()).apps.list_notifications(
+            int(g.current_user["id"])
+        )
+        return render_template("seeker/notification.html", notifications=notifications)
+
+    @role_required("seeker", "employer")
     def mark_read(self, notif_id: int):
         ApplicationController(self._db()).apps.mark_notification_read(
             notif_id,
             int(g.current_user["id"]),
         )
-        return redirect(url_for("applications.seeker_notifications"))
+        endpoint = (
+            "applications.employer_notifications"
+            if g.current_user["role"] == "employer"
+            else "applications.seeker_notifications"
+        )
+        return redirect(url_for(endpoint))
 
-    @role_required("seeker")
+    @role_required("seeker", "employer")
     def mark_all_read(self):
         ApplicationController(self._db()).apps.mark_all_notifications_read(
             int(g.current_user["id"])
         )
-        return redirect(url_for("applications.seeker_notifications"))
+        endpoint = (
+            "applications.employer_notifications"
+            if g.current_user["role"] == "employer"
+            else "applications.seeker_notifications"
+        )
+        return redirect(url_for(endpoint))

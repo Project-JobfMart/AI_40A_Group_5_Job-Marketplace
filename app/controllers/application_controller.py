@@ -25,6 +25,11 @@ class ApplicationController:
             return False, "You have already applied to this position.", None
 
         app_id = self.apps.create_application(job_id, user_id, cover_note)
+        self.apps.create_notification(
+            int(job["employer_user_id"]),
+            f"A new application was submitted for {job['title']}.",
+            f"/employer/jobs/{job_id}/applicants",
+        )
         return True, f"Application submitted to {job['company_name']}.", app_id
 
     def get_employer_applicants(
