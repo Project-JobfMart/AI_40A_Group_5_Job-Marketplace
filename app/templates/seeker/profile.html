@@ -3,13 +3,91 @@
 {% block title %}Seeker Profile — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="container workspace-layout">
+<style>
+/* Candidate profile page only (all rules scoped to .profile-page) */
+.profile-page .profile-hero {
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--radius-lg); color: #fff;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+  box-shadow: var(--elev-2);
+}
+.profile-page .profile-hero h1 { margin: 0 0 4px; color: #fff; font-size: var(--text-xl); }
+.profile-page .profile-hero p  { margin: 0; color: rgba(255,255,255,.85); }
+.profile-page .profile-avatar {
+  width: 60px; height: 60px; flex: 0 0 60px; display: grid; place-items: center;
+  border-radius: 50%; font-size: 24px; font-weight: 800;
+  background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.5);
+}
+
+/* Cards and section titles */
+.profile-page .card { border-radius: var(--radius-lg); box-shadow: var(--elev-2); }
+.profile-page .card h2 { font-size: var(--text-lg); margin-top: 0; }
+.profile-page .card h2::before {
+  content: ""; display: inline-block; width: 4px; height: 1em; margin-right: 10px;
+  background: var(--primary); border-radius: 2px; vertical-align: -2px;
+}
+
+/* Inputs */
+.profile-page .form-control, .profile-page .form-select {
+  background: var(--surface-subtle); border-radius: var(--radius-md); min-height: 44px;
+}
+.profile-page .form-control:focus, .profile-page .form-select:focus { background: var(--surface); }
+
+/* Checkboxes become clickable pills */
+.profile-page .form-check {
+  padding: 6px 14px; border: 1.5px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface); transition: all var(--dur-fast) var(--ease-out);
+}
+.profile-page .form-check:hover { border-color: var(--primary); background: var(--primary-soft); }
+.profile-page .form-check:has(input:checked) {
+  border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600;
+}
+.profile-page input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; }
+
+/* Skill chips (!important beats the inline styles, also for chips added by JS) */
+.profile-page .skill-chip {
+  border-radius: 999px !important;
+  background: var(--primary-soft) !important;
+  border-color: var(--primary-border) !important;
+  padding: 6px 8px 6px 14px !important;
+}
+
+/* CV box and file picker */
+.profile-page .toast-success { border-radius: var(--radius-md); box-shadow: none; }
+.profile-page input[type="file"]::file-selector-button {
+  margin-right: 12px; padding: 8px 14px; border: 0; border-radius: var(--radius-sm);
+  background: var(--primary-soft); color: var(--primary); font-weight: 600; cursor: pointer;
+}
+
+/* Buttons */
+.profile-page .btn-primary, .profile-page .btn-amber {
+  min-height: 44px; padding: var(--sp-2) var(--sp-6);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.profile-page .btn-primary { box-shadow: 0 6px 16px rgba(37,99,235,.28); }
+.profile-page .btn-primary:hover, .profile-page .btn-amber:hover { transform: translateY(-2px); }
+
+/* Sidebar icons for seeker links */
+.profile-page .sidebar-link[href*="profile"]::before     { content: "👤"; }
+.profile-page .sidebar-link[href*="application"]::before { content: "📄"; }
+.profile-page .sidebar-link[href*="saved"]::before       { content: "⭐"; }
+</style>
+
+<div class="container workspace-layout profile-page">
   {{ role_sidebar('seeker', 'profile') }}
 
   <div style="display:grid; gap:1.5rem;">
+    <div class="profile-hero">
+      <div class="profile-avatar">{{ (current_user.name or 'U')[:2]|upper }}</div>
+      <div>
+        <h1>Candidate Profile</h1>
+        <p>Keep your education, experience, location, and preferences up to date.</p>
+      </div>
+    </div>
+
     <section class="card">
-      <h1 style="margin-top:0;">Candidate Profile</h1>
-      <p style="color:var(--text-muted);">Keep your education, experience, location, and preferences up to date.</p>
+      <h2>Profile Details</h2>
 
       {% set prefs = profile.preferences if profile and profile.preferences else {} %}
       <form method="post" action="{{ url_for('profile.seeker_profile') }}" class="form-grid" data-loading-form data-api-profile-form>
@@ -55,17 +133,19 @@
           <div class="checkbox-row">
             {% set chosen_types = prefs.get('job_types', []) %}
             {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
-              <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.9rem;">
+              <label class="form-check">
                 <input type="checkbox" name="job_types" value="{{ jt }}" {% if jt in chosen_types %}checked{% endif %}> {{ jt }}
               </label>
             {% endfor %}
           </div>
         </div>
 
-        <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.92rem;">
-          <input type="checkbox" name="remote_preferred" value="1" {% if prefs.get('remote_preferred') %}checked{% endif %}>
-          Prefer remote or hybrid opportunities
-        </label>
+        <div>
+          <label class="form-check">
+            <input type="checkbox" name="remote_preferred" value="1" {% if prefs.get('remote_preferred') %}checked{% endif %}>
+            Prefer remote or hybrid opportunities
+          </label>
+        </div>
 
         <div>
           <button type="submit" class="btn btn-primary" data-loading-text="Saving...">Save Profile</button>
@@ -74,7 +154,7 @@
     </section>
 
     <section class="card">
-      <h2 style="margin-top:0;">Skills Management</h2>
+      <h2>Skills Management</h2>
       <p style="color:var(--text-muted);">Add or remove technical skills (duplicates are automatically prevented).</p>
 
       <form method="post" action="{{ url_for('profile.add_skill') }}" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;" data-loading-form data-api-skill-form>
@@ -108,7 +188,7 @@
     </section>
 
     <section class="card">
-      <h2 style="margin-top:0;">Private CV Upload</h2>
+      <h2>Private CV Upload</h2>
       <p style="color:var(--text-muted);">Accepted formats: PDF, DOCX, or TXT up to {{ config.UPLOAD_MAX_MB }} MB. Stored privately — visible only to you and employers you apply to.</p>
 
       {% if profile and profile.cv_filename %}
