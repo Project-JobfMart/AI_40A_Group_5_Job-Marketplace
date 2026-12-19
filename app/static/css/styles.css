@@ -1087,3 +1087,23 @@ textarea.form-control {
   background: var(--primary);
   color: #ffffff;
 }
+.brand-logo { height: 44px; width: auto; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px; }
+.footer-logo { height: 28px; width: auto; vertical-align: middle; margin-right: 8px; background: #fff; border-radius: 6px; padding: 2px; }
+.auth-logo { display: block; height: 90px; width: auto; margin: 0 auto 16px; background: #fff; border-radius: 12px; padding: 4px; }
+
+/* Sidebar icons (all pages, both roles) — order matters, later rules win */
+.sidebar-link { justify-content: flex-start; }
+.sidebar-link::before { width: 22px; text-align: center; flex-shrink: 0; }
+.sidebar-link:hover { transform: translateX(3px); }
+
+.sidebar-link[href*="jobs"]::before         { content: "🔍"; }
+.sidebar-link[href*="profile"]::before      { content: "👤"; }
+.sidebar-link[href*="application"]::before  { content: "📄"; }
+.sidebar-link[href*="saved"]::before        { content: "⭐"; }
+.sidebar-link[href*="dashboard"]::before    { content: "📊"; }
+.sidebar-link[href*="create"]::before,
+.sidebar-link[href*="new"]::before,
+.sidebar-link[href*="publish"]::before      { content: "➕"; }
+.sidebar-link[href*="company"]::before      { content: "🏢"; }
+.sidebar-link[href*="notification"]::before { content: "🔔"; }
+.sidebar-link[href*="password"]::before     { content: "🔒"; }
