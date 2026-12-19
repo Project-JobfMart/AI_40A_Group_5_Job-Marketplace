@@ -199,6 +199,9 @@ class JobModel(BaseModel):
         location: str = "",
         job_type: str = "",
         max_experience: Optional[int] = None,
+        sort: str = "newest",
+        page: int = 1,
+        per_page: int = 20,
     ) -> Tuple[List[Dict[str, Any]], int]:
         """Search open jobs by keyword and any combination of supported filters."""
         where_clauses = ["j.status = 'open'"]
@@ -245,13 +248,62 @@ class JobModel(BaseModel):
         )
         total = int(count_row["total"]) if count_row else 0
 
+        order_map = {
+            "newest": "j.created_at DESC, j.id DESC",
+            "salary_desc": "j.salary_min_npr DESC, j.created_at DESC",
+            "experience_asc": "j.min_experience ASC, j.created_at DESC",
+            "title_asc": "j.title ASC",
+        }
+        order_sql = order_map.get(sort, order_map["newest"])
+        try:
+            safe_page = max(1, int(page))
+            safe_per_page = max(1, min(50, int(per_page)))
+        except (TypeError, ValueError):
+            safe_page, safe_per_page = 1, 20
+        offset = (safe_page - 1) * safe_per_page
+
         rows = self.db.fetch_all(
             f"""
             SELECT j.*, c.name AS company_name, c.location AS company_location
             FROM jobs j
             JOIN companies c ON c.id = j.company_id
             WHERE {where_sql}
+            ORDER BY {order_sql}
+            LIMIT %s OFFSET %s
             """,
-            tuple(params),
+            tuple(params + [safe_per_page, offset]),
         )
         return self._attach_skills(rows), total
+
+    def get_saved_job_ids(self, user_id: int) -> List[int]:
+        rows = self.db.fetch_all(
+            "SELECT job_id FROM saved_jobs WHERE user_id = %s",
+            (int(user_id),),
+        )
+        return [int(row["job_id"]) for row in rows]
+
+    def save_job(self, user_id: int, job_id: int) -> int:
+        return self.db.execute(
+            "INSERT IGNORE INTO saved_jobs (user_id, job_id) VALUES (%s, %s)",
+            (int(user_id), int(job_id)),
+        )
+
+    def unsave_job(self, user_id: int, job_id: int) -> int:
+        return self.db.execute(
+            "DELETE FROM saved_jobs WHERE user_id = %s AND job_id = %s",
+            (int(user_id), int(job_id)),
+        )
+
+    def list_saved_jobs(self, user_id: int) -> List[Dict[str, Any]]:
+        rows = self.db.fetch_all(
+            """
+            SELECT j.*, c.name AS company_name
+            FROM saved_jobs sj
+            JOIN jobs j ON j.id = sj.job_id
+            JOIN companies c ON c.id = j.company_id
+            WHERE sj.user_id = %s
+            ORDER BY sj.created_at DESC, sj.id DESC
+            """,
+            (int(user_id),),
+        )
+        return self._attach_skills(rows)
