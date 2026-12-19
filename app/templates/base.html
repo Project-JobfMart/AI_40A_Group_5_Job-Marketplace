@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='image/jobmart-logo.png') }}">
+  <meta property="og:image" content="{{ url_for('static', filename='image/jobmart-logo.png', _external=True) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -16,8 +18,8 @@
   <header class="site-header">
     <div class="container header-inner">
       <a href="{{ url_for('auth.landing') }}" class="brand">
-        <span class="brand-mark" aria-hidden="true">JN</span>
-        <span>{{ app_name }}</span>
+        <img src="{{ url_for('static', filename='image/jobmart-logo.png') }}"
+             alt="{{ app_name }} logo" class="brand-logo" width="36" height="36">
       </a>
 
       <nav id="primary-nav" class="nav-links" aria-label="Primary navigation">
@@ -31,6 +33,7 @@
             <a href="{{ url_for('jobs.employer_dashboard') }}" class="nav-link">Employer hub</a>
             <a href="{{ url_for('jobs.create_job') }}" class="nav-link">Publish job</a>
             <a href="{{ url_for('profile.employer_company') }}" class="nav-link">Company</a>
+            <a href="{{ url_for('applications.employer_notifications') }}" class="nav-link">Notifications</a>
           {% endif %}
         {% endif %}
       </nav>
@@ -94,7 +97,10 @@
 
   <footer class="site-footer">
     <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px;">
-      <div><strong>{{ app_name }}</strong> — {{ app_tagline }} · ST4005CMD AI 40A Group 5</div>
+      <div>
+        <img src="{{ url_for('static', filename='image/jobmart-logo.png') }}" alt="" class="footer-logo" width="24" height="24">
+        <strong>{{ app_name }}</strong> — {{ app_tagline }} · ST4005CMD AI 40A Group 5
+      </div>
       <div>Find a role, build your profile, and manage applications.</div>
     </div>
   </footer>
