@@ -120,6 +120,8 @@ class JobController:
         location: str = "",
         job_type: str = "",
         max_exp_raw: str = "",
+        sort: str = "newest",
+        page: int = 1,
     ) -> Dict[str, Any]:
         max_exp: Optional[int] = None
         if str(max_exp_raw).strip() != "":
@@ -127,20 +129,31 @@ class JobController:
                 max_exp = max(0, int(max_exp_raw))
             except ValueError:
                 max_exp = None
+        try:
+            page = max(1, int(page))
+        except (TypeError, ValueError):
+            page = 1
 
+        per_page = 20
         jobs, total = self.jobs.search_jobs(
             q=q,
             location=location,
             job_type=job_type,
             max_experience=max_exp,
+            sort=sort,
+            page=page,
+            per_page=per_page,
         )
         return {
             "jobs": jobs,
             "total": total,
+            "page": page,
+            "total_pages": max(1, (total + per_page - 1) // per_page),
             "filters": {
                 "q": q,
                 "location": location,
                 "type": job_type,
                 "max_exp": "" if max_exp is None else str(max_exp),
+                "sort": sort,
             },
         }

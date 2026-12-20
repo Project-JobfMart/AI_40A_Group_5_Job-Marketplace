@@ -25,6 +25,11 @@ class ApplicationController:
             return False, "You have already applied to this position.", None
 
         app_id = self.apps.create_application(job_id, user_id, cover_note)
+        self.apps.create_notification(
+            int(job["employer_user_id"]),
+            f"A new application was submitted for {job['title']}.",
+            f"/employer/jobs/{job_id}/applicants",
+        )
         return True, f"Application submitted to {job['company_name']}.", app_id
 
     def get_employer_applicants(
@@ -58,5 +63,12 @@ class ApplicationController:
         if int(app_row["employer_user_id"]) != int(employer_user_id):
             return False, "Forbidden: you do not own this job posting.", None
 
-        self.apps.update_status(app_id, new_status)
+        if not self.apps.update_status(app_id, new_status):
+            return False, "Application status could not be updated.", None
+        if app_row["status"] != new_status:
+            self.apps.create_notification(
+                int(app_row["user_id"]),
+                f"Your application for {app_row['job_title']} was updated to {new_status}.",
+                "/seeker/applications",
+            )
         return True, f"Updated {app_row['candidate_name']} to '{new_status}'.", int(app_row["job_id"])

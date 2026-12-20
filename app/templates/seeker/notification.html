@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}Notifications — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar(current_user.role, 'notifications') }}
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h1 style="margin:0;">Notifications</h1>
+        <p style="margin:0.25rem 0 0; color:var(--text-muted);">Application updates and employer alerts.</p>
+      </div>
+      {% if notifications %}
+        <form method="post" action="{{ url_for('applications.employer_mark_all_read') if current_user.role == 'employer' else url_for('applications.mark_all_read') }}" data-api-notif-read-all>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if notifications %}
+      <div id="notifications-list" style="display:grid; gap:0.6rem;">
+        {% for n in notifications %}
+          <div class="card notif-card" data-notif-id="{{ n.id }}" style="padding:0.9rem; display:flex; justify-content:space-between; align-items:center; gap:0.75rem; {% if not n.is_read %}border-left:4px solid var(--primary);{% endif %}">
+            <div>
+              <div class="notif-msg" style="font-weight:{% if not n.is_read %}600{% else %}400{% endif %};">{{ n.message }}</div>
+              <div class="meta-inline">{{ n.created_at }}</div>
+            </div>
+            <div class="notif-actions" style="display:flex; gap:0.5rem; align-items:center;">
+              {% if n.link %}
+                <a href="{{ n.link }}" class="btn btn-secondary btn-sm">Open</a>
+              {% endif %}
+              {% if not n.is_read %}
+                <form method="post" action="{{ url_for('applications.employer_mark_read', notif_id=n.id) if current_user.role == 'employer' else url_for('applications.mark_read', notif_id=n.id) }}" data-api-notif-read="{{ n.id }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-ghost btn-sm">Mark read</button>
+                </form>
+              {% else %}
+                <span class="badge badge-neutral">Read</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">No notifications yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

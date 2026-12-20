@@ -1,2 +1,0 @@
--- Assumes jobs(id, title, description, location) from story #10.
--- No index is added: a leading-wildcard LIKE cannot use one.

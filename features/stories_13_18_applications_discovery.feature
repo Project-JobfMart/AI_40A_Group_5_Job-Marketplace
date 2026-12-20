@@ -77,3 +77,9 @@ Feature: CV Upload, Applications, Discovery Search, and Filters (Stories 13 to 1
     When I toggle save on the first job
     And I visit "/api/seeker/saved"
     Then the JSON saved jobs count should be 0
+
+  Scenario: Story 19 - Sort selection preserves active search filters
+    Given an open job "Frontend Dev" by "Lalitpur Digital" in "Lalitpur" requiring "JavaScript"
+    When I visit "/jobs?location=Lalitpur&sort=newest&page=1"
+    Then the response status should be 200
+    And the job search filters should retain location "Lalitpur" and sort "newest"

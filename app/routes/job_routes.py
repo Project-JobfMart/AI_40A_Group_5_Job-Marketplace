@@ -14,7 +14,11 @@ from flask import (
 
 from app.controllers.auth_controller import role_required
 from app.controllers.job_controller import JobController
+from app.matching.explain import evaluate_match
+from app.matching.semantic import SemanticSkillScorer
+from app.matching.taxonomy import build_taxonomy_lookup, parse_taxonomy_csv
 from app.models.application_model import ApplicationModel
+from app.models.taxonomy_model import TaxonomyModel
 
 
 class JobRouter:
@@ -31,6 +35,12 @@ class JobRouter:
         bp = self.blueprint
         bp.add_url_rule("/jobs", view_func=self.list_jobs, methods=["GET"])
         bp.add_url_rule("/jobs/<int:job_id>", view_func=self.job_detail, methods=["GET"])
+        bp.add_url_rule("/seeker/saved", view_func=self.saved_jobs, methods=["GET"])
+        bp.add_url_rule(
+            "/seeker/saved/<int:job_id>/remove",
+            view_func=self.toggle_save_job,
+            methods=["POST"],
+        )
         bp.add_url_rule("/employer/dashboard", view_func=self.employer_dashboard, methods=["GET"])
         bp.add_url_rule("/employer/jobs/new", view_func=self.create_job, methods=["GET", "POST"])
         bp.add_url_rule("/employer/jobs/<int:job_id>/edit", view_func=self.edit_job, methods=["GET", "POST"])
@@ -56,6 +66,13 @@ class JobRouter:
             methods=["POST"],
         )
         bp.add_url_rule("/api/jobs/saved", view_func=self.api_saved_jobs, methods=["GET"])
+        bp.add_url_rule("/api/seeker/saved", view_func=self.api_saved_jobs, methods=["GET"])
+        bp.add_url_rule("/api/match/<int:job_id>", view_func=self.api_match, methods=["GET"])
+        bp.add_url_rule(
+            "/admin/evaluation/taxonomy",
+            view_func=self.import_skill_taxonomy,
+            methods=["POST"],
+        )
 
     def _browse_data(self):
         return JobController(self._db()).browse_jobs(
@@ -63,6 +80,8 @@ class JobRouter:
             location=request.args.get("location", ""),
             job_type=request.args.get("type", ""),
             max_exp_raw=request.args.get("max_exp", ""),
+            sort=request.args.get("sort", "newest"),
+            page=request.args.get("page", 1),
         )
 
     def list_jobs(self):
@@ -73,6 +92,8 @@ class JobRouter:
             total=data["total"],
             filters=data["filters"],
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+            page=data["page"],
+            total_pages=data["total_pages"],
         )
 
     def job_detail(self, job_id: int):
@@ -88,6 +109,21 @@ class JobRouter:
             existing_app = ApplicationModel(db).find_by_job_and_user(job_id, int(user["id"]))
 
         return render_template("jobs/detail.html", job=job, existing_app=existing_app)
+
+    @role_required("seeker")
+    def saved_jobs(self):
+        jobs = JobController(self._db()).jobs.list_saved_jobs(int(g.current_user["id"]))
+        return render_template("seeker/saved.html", jobs=jobs, match_scores={})
+
+    @role_required("seeker")
+    def toggle_save_job(self, job_id: int):
+        jobs = JobController(self._db()).jobs
+        user_id = int(g.current_user["id"])
+        if job_id in set(jobs.get_saved_job_ids(user_id)):
+            jobs.unsave_job(user_id, job_id)
+        else:
+            jobs.save_job(user_id, job_id)
+        return redirect(url_for("jobs.saved_jobs"))
 
     @role_required("employer")
     def employer_dashboard(self):
@@ -224,3 +260,37 @@ class JobRouter:
         ctrl = JobController(self._db())
         jobs = ctrl.jobs.list_saved_jobs(int(g.current_user["id"]))
         return jsonify({"jobs": jobs})
+
+    @role_required("seeker")
+    def api_match(self, job_id: int):
+        ctrl = JobController(self._db())
+        job = ctrl.jobs.get_job_by_id(job_id)
+        if not job or job.get("status") != "open":
+            return jsonify({"error": "Job not found."}), 404
+
+        user_id = int(g.current_user["id"])
+        candidate = ctrl.profiles.get_candidate_profile(user_id)
+        if not candidate:
+            return jsonify({"error": "Candidate profile not found."}), 404
+        candidate["skills"] = ctrl.profiles.get_candidate_skills(user_id)
+        result = evaluate_match(
+            candidate,
+            job,
+            mode=request.args.get("mode", "rules"),
+            taxonomy_lookup=build_taxonomy_lookup(
+                TaxonomyModel(self._db()).list_relations()
+            ),
+            semantic_scorer=SemanticSkillScorer(enable_transformer=False),
+        )
+        return jsonify(result)
+
+    @role_required("admin")
+    def import_skill_taxonomy(self):
+        relations, errors = parse_taxonomy_csv(request.form.get("taxonomy_text", ""))
+        if errors:
+            return jsonify({"ok": False, "errors": errors}), 400
+        taxonomy = TaxonomyModel(self._db())
+        for relation in relations:
+            taxonomy.upsert_relation(relation)
+        flash(f"Imported {len(relations)} taxonomy relationship(s).", "success")
+        return redirect(url_for("jobs.list_jobs"))

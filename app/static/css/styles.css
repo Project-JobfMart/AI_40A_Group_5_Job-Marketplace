@@ -960,6 +960,7 @@ textarea.form-control {
   overflow-y: auto;
 }
 
+
 /* 11. Code Explorer & Folder Viewer */
 .code-panel {
   border: 1px solid var(--border);
@@ -1014,6 +1015,57 @@ textarea.form-control {
     scroll-behavior: auto !important;
   }
 }
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-6);
+}
+.match-widget {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.match-ring-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 6px var(--sp-3);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.match-ring-btn:hover {
+  border-color: var(--primary);
+}
+.match-ring-svg {
+  width: 40px;
+  height: 40px;
+  transform: rotate(-90deg);
+}
+.match-ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+.match-ring-fg { fill: none; stroke: var(--primary); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset var(--dur-med) var(--ease-out); }
+.match-ring-fg.is-high { stroke: var(--success); }
+.match-ring-fg.is-mid { stroke: var(--accent); }
+
+.match-breakdown {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+.match-breakdown[hidden] { display: none; }
+
+.dim-bar-list { display: grid; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.dim-bar-head { display: flex; justify-content: space-between; font-size: var(--text-sm); font-weight: 600; }
+.dim-track { height: 6px; border-radius: 99px; background: var(--surface-subtle); overflow: hidden; margin: 4px 0; }
+.dim-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width var(--dur-med) var(--ease-out); }
+.dim-reason { font-size: var(--text-xs); color: var(--text-muted); }
 .btn:disabled,
 .btn.is-loading {
   opacity: 0.6;
@@ -1035,3 +1087,23 @@ textarea.form-control {
   background: var(--primary);
   color: #ffffff;
 }
+.brand-logo { height: 44px; width: auto; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px; }
+.footer-logo { height: 28px; width: auto; vertical-align: middle; margin-right: 8px; background: #fff; border-radius: 6px; padding: 2px; }
+.auth-logo { display: block; height: 90px; width: auto; margin: 0 auto 16px; background: #fff; border-radius: 12px; padding: 4px; }
+
+/* Sidebar icons (all pages, both roles) — order matters, later rules win */
+.sidebar-link { justify-content: flex-start; }
+.sidebar-link::before { width: 22px; text-align: center; flex-shrink: 0; }
+.sidebar-link:hover { transform: translateX(3px); }
+
+.sidebar-link[href*="jobs"]::before         { content: "🔍"; }
+.sidebar-link[href*="profile"]::before      { content: "👤"; }
+.sidebar-link[href*="application"]::before  { content: "📄"; }
+.sidebar-link[href*="saved"]::before        { content: "⭐"; }
+.sidebar-link[href*="dashboard"]::before    { content: "📊"; }
+.sidebar-link[href*="create"]::before,
+.sidebar-link[href*="new"]::before,
+.sidebar-link[href*="publish"]::before      { content: "➕"; }
+.sidebar-link[href*="company"]::before      { content: "🏢"; }
+.sidebar-link[href*="notification"]::before { content: "🔔"; }
+.sidebar-link[href*="password"]::before     { content: "🔒"; }

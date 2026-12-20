@@ -184,11 +184,11 @@ class AuthRouter:
         if current_app.config.get("DEBUG", False) or current_app.config.get("TESTING", False):
             resp["verify_token"] = info["verify_token"]
         return jsonify(resp), 201
-
-    def api_verify_email(self, token: str):
+ def api_verify_email(self, token: str):
         ctrl = AuthController(self._db())
         ok, msg = ctrl.verify_email_token(token)
         return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
+   
 
     def api_login(self):
         payload = request.get_json(silent=True) or {}
