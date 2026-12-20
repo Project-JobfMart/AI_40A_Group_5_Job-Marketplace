@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="container workspace-layout">
-  {{ role_sidebar('employer', 'dashboard') }}
+  {{ role_sidebar('employer', 'applicants') }}
 
   <section class="card">
     <div class="card-header">
@@ -33,6 +33,7 @@
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem; margin-top:0.75rem;">
               <div style="display:flex; gap:0.5rem; align-items:center;">
                 {% if item.cv_filename %}
+                  <a href="{{ url_for('profile.view_cv', user_id=item.user_id) }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">View CV</a>
                   <a href="{{ url_for('profile.download_cv', user_id=item.user_id) }}" class="btn btn-secondary btn-sm">Download CV</a>
                 {% endif %}
                 <span class="badge badge-indigo app-status-badge">Current: {{ item.status }}</span>
