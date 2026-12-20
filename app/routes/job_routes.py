@@ -19,6 +19,8 @@ from app.matching.semantic import SemanticSkillScorer
 from app.matching.taxonomy import build_taxonomy_lookup, parse_taxonomy_csv
 from app.models.application_model import ApplicationModel
 from app.models.taxonomy_model import TaxonomyModel
+from app.controllers.application_controller import ApplicationController
+
 
 
 class JobRouter:
@@ -127,10 +129,26 @@ class JobRouter:
 
     @role_required("employer")
     def employer_dashboard(self):
+        user_id = int(g.current_user["id"])
+
         ctrl = JobController(self._db())
-        company = ctrl.profiles.get_company_by_owner(int(g.current_user["id"]))
-        jobs = ctrl.jobs.list_company_jobs(int(company["id"])) if company else []
-        return render_template("employer/dashboard.html", company=company, jobs=jobs)
+        company = ctrl.profiles.get_company_by_owner(user_id)
+
+        jobs = (
+            ctrl.jobs.list_company_jobs(int(company["id"]))
+            if company else []
+        )
+
+        stats = ApplicationController(
+            self._db()
+        ).get_employer_dashboard_summary(user_id)
+
+        return render_template(
+            "employer/dashboard.html",
+            company=company,
+            jobs=jobs,
+            stats=stats
+        )
 
     @role_required("employer")
     def create_job(self):
@@ -260,6 +278,12 @@ class JobRouter:
         ctrl = JobController(self._db())
         jobs = ctrl.jobs.list_saved_jobs(int(g.current_user["id"]))
         return jsonify({"jobs": jobs})
+    @role_required("employer")
+    def api_employer_dashboard(self):
+        summary = ApplicationController(self._db()).get_employer_dashboard_summary(
+            int(g.current_user["id"])
+        )
+        return jsonify(summary)
 
     @role_required("seeker")
     def api_match(self, job_id: int):
@@ -294,3 +318,4 @@ class JobRouter:
             taxonomy.upsert_relation(relation)
         flash(f"Imported {len(relations)} taxonomy relationship(s).", "success")
         return redirect(url_for("jobs.list_jobs"))
+    
