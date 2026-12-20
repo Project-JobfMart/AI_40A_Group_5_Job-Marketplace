@@ -86,6 +86,13 @@ class ApplicationRouter:
             view_func=self.api_update_status,
             methods=["POST"],
         )
+        bp.add_url_rule(
+            "/employer/applicants",
+            endpoint="employer_applicants_overview",
+            view_func=self.employer_applicants_overview,
+            methods=["GET"],
+        )
+        
         bp.add_url_rule("/api/notifications", view_func=self.api_notifications, methods=["GET"])
         bp.add_url_rule(
             "/api/notifications/<int:notif_id>/read",
@@ -133,6 +140,35 @@ class ApplicationRouter:
             applicants=applicants,
             statuses=VALID_STATUSES,
         )
+    
+    @role_required("employer")
+    def employer_applicants_overview(self):
+        ctrl = ApplicationController(self._db())
+
+        company = ctrl.profiles.get_company_by_owner(
+            int(g.current_user["id"])
+        )
+
+        if not company:
+            flash("Please complete your company profile first.", "warning")
+            return redirect(url_for("jobs.employer_dashboard"))
+
+        jobs = ctrl.jobs.list_company_jobs(int(company["id"]))
+
+        if not jobs:
+            flash("You have not published any jobs yet.", "warning")
+            return redirect(url_for("jobs.employer_dashboard"))
+
+        target = jobs[0]
+        for j in jobs:
+            if "applicant_count" in j.keys() and j["applicant_count"] > 0:
+                target = j
+                break
+
+        return redirect(
+            url_for("applications.employer_applicants", job_id=target["id"])
+        )
+
 
     @role_required("employer")
     def update_status(self, app_id: int):
