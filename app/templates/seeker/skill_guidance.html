@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+{% block title %}Skill Gap Guidance — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container workspace-layout">
+  {{ role_sidebar('seeker', 'guidance') }}
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h1 style="margin:0;">Skill Gap Guidance</h1>
+        <p style="margin:0.25rem 0 0; color:var(--text-muted);">
+          High-impact missing skills aggregated across {{ guidance.evaluated_jobs }} open role(s) ({{ mode|title }} mode).
+        </p>
+      </div>
+      <form method="get" action="{{ url_for('matching.skill_guidance') }}">
+        <select name="mode" class="form-control" onchange="this.form.submit()" aria-label="Guidance scoring mode">
+          <option value="hybrid" {% if mode=='hybrid' %}selected{% endif %}>Hybrid</option>
+          <option value="semantic" {% if mode=='semantic' %}selected{% endif %}>Semantic</option>
+          <option value="rules" {% if mode=='rules' %}selected{% endif %}>Rules</option>
+        </select>
+      </form>
+    </div>
+
+    {% if guidance.suggestions %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Suggested Skill</th>
+              <th>Required In</th>
+              <th>Est. Score Lift</th>
+              <th>Sample Target Roles</th>
+              <th>Quick Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in guidance.suggestions %}
+              <tr>
+                <td><strong>{{ item.skill }}</strong></td>
+                <td class="tabular">{{ item.required_in_jobs }} required / {{ item.total_jobs }} total</td>
+                <td class="tabular"><span class="badge badge-indigo">+{{ item.avg_score_gain }} pts avg</span></td>
+                <td>{{ item.sample_jobs|join(', ') }}</td>
+                <td>
+                  <form method="post" action="{{ url_for('profile.add_skill') }}" data-api-quick-skill>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="skill_name" value="{{ item.skill }}">
+                    <input type="hidden" name="level" value="Beginner">
+                    <button type="submit" class="btn btn-secondary btn-sm">Add to Profile</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0;">No skill gaps detected across current open roles, or no open roles exist yet.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
