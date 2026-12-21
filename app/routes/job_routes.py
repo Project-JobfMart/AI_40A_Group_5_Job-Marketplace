@@ -86,8 +86,43 @@ class JobRouter:
             page=request.args.get("page", 1),
         )
 
+    
+    
     def list_jobs(self):
         data = self._browse_data()
+
+        match_scores = {}
+        user = getattr(g, "current_user", None)
+
+        if user and user.get("role") == "seeker":
+            db = self._db()
+            ctrl = JobController(db)
+
+            user_id = int(user["id"])
+            candidate = ctrl.profiles.get_candidate_profile(user_id)
+
+            if candidate:
+                candidate["skills"] = ctrl.profiles.get_candidate_skills(user_id)
+
+                taxonomy_lookup = build_taxonomy_lookup(
+                    TaxonomyModel(db).list_relations()
+                )
+
+                semantic_scorer = SemanticSkillScorer(
+                    enable_transformer=False
+                )
+
+                mode = request.args.get("mode", "hybrid")
+
+                for job in data["jobs"]:
+                    match_scores[job["id"]] = evaluate_match(
+                        candidate,
+                        job,
+                        mode=mode,
+                        taxonomy_lookup=taxonomy_lookup,
+                        semantic_scorer=semantic_scorer,
+                )
+
         return render_template(
             "jobs/list.html",
             jobs=data["jobs"],
@@ -96,21 +131,59 @@ class JobRouter:
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
             page=data["page"],
             total_pages=data["total_pages"],
+            match_scores=match_scores,
         )
+
+
 
     def job_detail(self, job_id: int):
         db = self._db()
         ctrl = JobController(db)
+
         job = ctrl.jobs.get_job_by_id(job_id)
+
         if not job or job.get("status") != "open":
             return render_template("errors/404.html"), 404
 
         existing_app = None
-        user = getattr(g, "current_user", None)
-        if user and user.get("role") == "seeker":
-            existing_app = ApplicationModel(db).find_by_job_and_user(job_id, int(user["id"]))
+        match = None
+        mode = request.args.get("mode", "hybrid")
 
-        return render_template("jobs/detail.html", job=job, existing_app=existing_app)
+        user = getattr(g, "current_user", None)
+
+        if user and user.get("role") == "seeker":
+            user_id = int(user["id"])
+
+            existing_app = ApplicationModel(db).find_by_job_and_user(
+                job_id, user_id
+            )   
+
+            candidate = ctrl.profiles.get_candidate_profile(user_id)
+
+            if candidate:
+                candidate["skills"] = ctrl.profiles.get_candidate_skills(
+                    user_id
+                )
+
+                match = evaluate_match(
+                    candidate,
+                    job,
+                    mode=mode,
+                    taxonomy_lookup=build_taxonomy_lookup(
+                        TaxonomyModel(db).list_relations()
+                    ),
+                    semantic_scorer=SemanticSkillScorer(
+                        enable_transformer=False
+                    ),
+                )
+
+        return render_template(
+            "jobs/detail.html",
+            job=job,
+            existing_app=existing_app,
+            match=match,
+            mode=mode
+        )
 
     @role_required("seeker")
     def saved_jobs(self):

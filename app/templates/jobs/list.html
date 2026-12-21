@@ -1,103 +1,287 @@
+
 {% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+
 {% block title %}Browse Jobs - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="container section">
-  <div class="card-header">
-    <div>
-      <h1 style="margin:0;">Open Jobs</h1>
-      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Showing {{ total }} open role(s).</p>
+
+<div class="container {{ 'workspace-layout' if current_user else 'section' }}">
+
+  {% if current_user %}
+    {{ role_sidebar(current_user.role, 'jobs') }}
+  {% endif %}
+
+  <div>
+
+    <div class="card-header">
+      <div>
+        <h1 style="margin:0;">Open Jobs</h1>
+        <p style="margin:0.25rem 0 0; color:var(--text-muted);">
+          Showing {{ total }} open role(s).
+        </p>
+      </div>
     </div>
+
+    <!-- SEARCH AND FILTERS -->
+    <form method="get"
+          action="{{ url_for('jobs.list_jobs') }}"
+          class="card"
+          style="margin-bottom:1.5rem;">
+
+      <div class="form-grid form-grid-2">
+
+        <div class="form-group">
+          <label for="q" class="form-label">Keyword (title, skill, or company)</label>
+          <input id="q" name="q" type="search"
+                 value="{{ filters.q }}"
+                 class="form-control"
+                 placeholder="Python, React, or company name">
+        </div>
+
+        <div class="form-group">
+          <label for="location" class="form-label">Location</label>
+          <select id="location" name="location" class="form-control">
+            <option value="">All locations</option>
+            {% for loc in locations %}
+              <option value="{{ loc }}"
+                {% if filters.location == loc %}selected{% endif %}>
+                {{ loc }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="type" class="form-label">Employment type</label>
+          <select id="type" name="type" class="form-control">
+            <option value="">All types</option>
+            {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
+              <option value="{{ jt }}"
+                {% if filters.type == jt %}selected{% endif %}>
+                {{ jt }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="max_exp" class="form-label">
+            Maximum required experience (years)
+          </label>
+          <input id="max_exp" name="max_exp" type="number"
+                 min="0"
+                 value="{{ filters.max_exp }}"
+                 class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label for="sort" class="form-label">Sort by</label>
+          <select id="sort" name="sort" class="form-control">
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest</option>
+            <option value="salary_desc" {% if filters.sort == 'salary_desc' %}selected{% endif %}>Salary</option>
+            <option value="experience_asc" {% if filters.sort == 'experience_asc' %}selected{% endif %}>Experience</option>
+            <option value="title_asc" {% if filters.sort == 'title_asc' %}selected{% endif %}>Title</option>
+          </select>
+        </div>
+
+        <div class="form-group"
+             style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:0.5rem;">
+          <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Clear</a>
+          <button type="submit" class="btn btn-primary">Search jobs</button>
+        </div>
+
+      </div>
+    </form>
+
+    <!-- JOB LIST -->
+    {% if jobs %}
+
+      <div class="grid-cards">
+
+        {% for job in jobs %}
+
+          <article class="card">
+
+            <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">
+              <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">
+                {{ job.title }}
+              </a>
+            </h2>
+
+            <div style="font-weight:600;">
+              {{ job.company_name }}
+            </div>
+
+            <div class="meta-inline" style="margin-top:0.35rem;">
+              <span>{{ job.location }}</span> &middot;
+              <span>{{ job.type }}</span> &middot;
+              <span>{{ job.min_experience }}+ yrs</span> &middot;
+              <span>{{ job.education }}</span> &middot;
+              <span>{{ job.salary }}</span>
+            </div>
+
+            <p style="margin:0.75rem 0; color:var(--text-muted); font-size:0.93rem;">
+              {{ job.description[:190] }}
+              {% if job.description|length > 190 %}...{% endif %}
+            </p>
+
+            <!-- JOB SKILLS -->
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.75rem;">
+              {% for skill in job.skills %}
+                <span class="badge badge-indigo">{{ skill.name }}</span>
+              {% endfor %}
+            </div>
+
+            <!-- MATCH EXPLANATION -->
+            {% if current_user and current_user.role == 'seeker' %}
+
+              {% set match = match_scores.get(job.id) if match_scores else none %}
+
+              {% if match %}
+
+                {% set weights = match.get('weights', {}) %}
+
+                <div style="
+                  margin:16px 0;
+                  padding:18px;
+                  border:1px solid #dbeafe;
+                  border-radius:12px;
+                  background:#f8fbff;
+                ">
+
+                  <!-- MATCH HEADER -->
+                  <div style="
+                    display:flex;
+                    justify-content:space-between;
+                    align-items:center;
+                    gap:10px;
+                    flex-wrap:wrap;
+                  ">
+
+                    <strong style="color:#1e40af; font-size:15px;">
+                      ✦ Match Explanation
+                    </strong>
+
+                    <span style="
+                      padding:7px 13px;
+                      border-radius:20px;
+                      background:#dbeafe;
+                      color:#1e40af;
+                      font-size:16px;
+                      font-weight:800;
+                    ">
+                      {{ match.get('total', 0)|round|int }}% Match
+                    </span>
+
+                  </div>
+
+                  <!-- SKILLS AND EXPERIENCE -->
+                  {% for label, key in [('Skills', 'skills'), ('Experience', 'experience')] %}
+
+                    {% set score = match.get(key, 0)|float %}
+                    {% set weight = weights.get(key, 0)|float %}
+
+                    {% if weight > 0 %}
+                      {% set percentage = (score / weight * 100)|round|int %}
+                    {% else %}
+                      {% set percentage = 0 %}
+                    {% endif %}
+
+                    {% if percentage > 100 %}
+                      {% set percentage = 100 %}
+                    {% endif %}
+
+                    {% if percentage < 0 %}
+                      {% set percentage = 0 %}
+                    {% endif %}
+
+                    <div style="margin-top:17px;">
+
+                      <div style="
+                        display:flex;
+                        justify-content:space-between;
+                        margin-bottom:7px;
+                        font-size:13px;
+                      ">
+                        <strong style="color:#334155;">{{ label }}</strong>
+                        <strong style="color:#2563eb;">{{ percentage }}%</strong>
+                      </div>
+
+                      <div style="
+                        width:100%;
+                        height:8px;
+                        background:#dbeafe;
+                        border-radius:20px;
+                        overflow:hidden;
+                      ">
+                        <div style="
+                          width:{{ percentage }}%;
+                          height:100%;
+                          background:#2563eb;
+                          border-radius:20px;
+                        "></div>
+                      </div>
+
+                    </div>
+
+                  {% endfor %}
+
+                </div>
+
+              {% endif %}
+
+            {% endif %}
+
+            <!-- VIEW JOB BUTTON ONLY -->
+            <div style="margin-top:16px;">
+              <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}"
+                 class="btn btn-secondary btn-sm">
+                View Job
+              </a>
+            </div>
+
+          </article>
+
+        {% endfor %}
+
+      </div>
+
+      <!-- PAGINATION -->
+      {% if total_pages > 1 %}
+
+        <nav class="pagination" aria-label="Job list pagination">
+
+          {% for p in range(1, total_pages + 1) %}
+
+            <a
+              href="{{ url_for('jobs.list_jobs', page=p, q=filters.q, location=filters.location, type=filters.type, max_exp=filters.max_exp, sort=filters.sort) }}"
+              class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
+              {% if p == page %}aria-current="page"{% endif %}
+            >
+              {{ p }}
+            </a>
+
+          {% endfor %}
+
+        </nav>
+
+      {% endif %}
+
+    {% else %}
+
+      <div class="empty-state card">
+        <h2 style="margin-top:0;">No matching jobs found</h2>
+        <p>Try changing your keyword or filters.</p>
+        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">
+          Reset filters
+        </a>
+      </div>
+
+    {% endif %}
+
   </div>
 
-  <form method="get" action="{{ url_for('jobs.list_jobs') }}" class="card" style="margin-bottom:1.5rem;">
-    <div class="form-grid form-grid-2">
-      <div class="form-group">
-        <label for="q" class="form-label">Keyword (title, skill, or company)</label>
-        <input id="q" name="q" type="search" value="{{ filters.q }}" class="form-control" placeholder="Python, React, or company name">
-      </div>
-      <div class="form-group">
-        <label for="location" class="form-label">Location</label>
-        <select id="location" name="location" class="form-control">
-          <option value="">All locations</option>
-          {% for loc in locations %}
-            <option value="{{ loc }}" {% if filters.location == loc %}selected{% endif %}>{{ loc }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="type" class="form-label">Employment type</label>
-        <select id="type" name="type" class="form-control">
-          <option value="">All types</option>
-          {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
-            <option value="{{ jt }}" {% if filters.type == jt %}selected{% endif %}>{{ jt }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="max_exp" class="form-label">Maximum required experience (years)</label>
-        <input id="max_exp" name="max_exp" type="number" min="0" value="{{ filters.max_exp }}" class="form-control">
-      </div>
-      <div class="form-group">
-        <label for="sort" class="form-label">Sort by</label>
-        <select id="sort" name="sort" class="form-control">
-          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest</option>
-          <option value="salary_desc" {% if filters.sort == 'salary_desc' %}selected{% endif %}>Salary</option>
-          <option value="experience_asc" {% if filters.sort == 'experience_asc' %}selected{% endif %}>Experience</option>
-          <option value="title_asc" {% if filters.sort == 'title_asc' %}selected{% endif %}>Title</option>
-        </select>
-      </div>
-      <div class="form-group" style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:0.5rem;">
-        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Clear</a>
-        <button type="submit" class="btn btn-primary">Search jobs</button>
-      </div>
-    </div>
-  </form>
-
-  {% if jobs %}
-    <div class="grid-cards">
-      {% for job in jobs %}
-        <article class="card">
-          <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">
-            <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a>
-          </h2>
-          <div style="font-weight:600;">{{ job.company_name }}</div>
-          <div class="meta-inline" style="margin-top:0.35rem;">
-            <span>{{ job.location }}</span> &middot;
-            <span>{{ job.type }}</span> &middot;
-            <span>{{ job.min_experience }}+ yrs</span> &middot;
-            <span>{{ job.education }}</span> &middot;
-            <span>{{ job.salary }}</span>
-          </div>
-          <p style="margin:0.75rem 0; color:var(--text-muted); font-size:0.93rem;">
-            {{ job.description[:190] }}{% if job.description|length > 190 %}...{% endif %}
-          </p>
-          <div style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.75rem;">
-            {% for skill in job.skills %}
-              <span class="badge badge-indigo">{{ skill.name }}</span>
-            {% endfor %}
-          </div>
-          <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}" class="btn btn-primary btn-sm">View job</a>
-        </article>
-      {% endfor %}
-    </div>
-    {% if total_pages > 1 %}
-      <nav class="pagination" aria-label="Job list pagination">
-        {% for p in range(1, total_pages + 1) %}
-          <a
-            href="{{ url_for('jobs.list_jobs', page=p, q=filters.q, location=filters.location, type=filters.type, max_exp=filters.max_exp, sort=filters.sort) }}"
-            class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
-            {% if p == page %}aria-current="page"{% endif %}
-          >{{ p }}</a>
-        {% endfor %}
-      </nav>
-    {% endif %}
-  {% else %}
-    <div class="empty-state card">
-      <h2 style="margin-top:0;">No matching jobs found</h2>
-      <p>Try changing your keyword or filters.</p>
-      <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Reset filters</a>
-    </div>
-  {% endif %}
 </div>
+
 {% endblock %}

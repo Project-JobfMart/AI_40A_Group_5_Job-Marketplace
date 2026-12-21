@@ -1,66 +1,744 @@
+
 {% extends "base.html" %}
 {% block title %}{{ job.title }} — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="container section">
-  <div style="margin-bottom:1rem;">
-    <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-ghost btn-sm">&larr; Back to jobs</a>
-  </div>
 
-  <div class="card">
-    <span class="badge badge-success">{{ job.status|title }}</span>
-    <h1 style="margin:0.5rem 0 0.25rem;">{{ job.title }}</h1>
-    <div style="font-size:1.05rem; font-weight:600;">{{ job.company_name }}</div>
-    <div class="meta-inline" style="margin-top:0.4rem;">
-      <span>{{ job.location }}</span> &middot;
-      <span>{{ job.type }}</span> &middot;
-      <span>{{ job.min_experience }}+ yrs experience</span> &middot;
-      <span>{{ job.education }}</span> &middot;
-      <span>{{ job.salary }}</span>
-    </div>
+<style>
+/* =========================================
+   JOBMART - JOB DETAIL PAGE
+========================================= */
 
-    <hr style="border:none; border-top:1px solid var(--border); margin:1.5rem 0;">
-    <h2 style="font-size:1.1rem;">Role description</h2>
-    <p style="white-space:pre-line;">{{ job.description }}</p>
+.job-detail-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 16px 60px;
+}
 
-    <h2 style="font-size:1.1rem; margin-top:1.5rem;">Required and preferred skills</h2>
-    <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
-      {% for skill in job.skills %}
-        <span class="badge {% if skill.required %}badge-indigo{% else %}badge-neutral{% endif %}">
-          {{ skill.name }}{% if skill.required %} (Required){% else %} (Preferred){% endif %}
-        </span>
-      {% endfor %}
-    </div>
+.job-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 20px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-weight: 600;
+}
 
-    <h2 style="font-size:1.1rem; margin-top:1.5rem;">About {{ job.company_name }}</h2>
-    <p style="color:var(--text-muted);">{{ job.company_description }}</p>
-    {% if job.company_website %}
-      <p><a href="{{ job.company_website }}" target="_blank" rel="noopener noreferrer">{{ job.company_website }}</a></p>
-    {% endif %}
+.job-back:hover {
+    color: var(--primary);
+}
 
-    {% if current_user and current_user.role == 'seeker' %}
-      <hr style="border:none; border-top:1px solid var(--border); margin:1.5rem 0;">
-      {% if existing_app %}
-        <div class="toast toast-success" style="margin-top:1rem;">
-          <span>You already applied for this role. Current status: <strong>{{ existing_app.status }}</strong></span>
-          <a href="{{ url_for('applications.seeker_applications') }}" class="btn btn-secondary btn-sm">View application</a>
+.job-detail-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 18px;
+    padding: 30px;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.045);
+}
+
+.job-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 30px;
+    background: #e8f7ef;
+    color: #16834a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.job-heading {
+    margin: 15px 0 5px;
+    color: var(--text, #172033);
+    font-size: clamp(25px, 4vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.8px;
+}
+
+.job-company {
+    font-size: 17px;
+    font-weight: 650;
+    color: var(--primary, #2563eb);
+}
+
+.job-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.job-meta span {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--surface-subtle, #f4f6fa);
+    color: var(--text-muted, #64748b);
+    font-size: 13px;
+}
+
+.job-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.job-section {
+    margin-top: 30px;
+}
+
+.job-section h2 {
+    margin: 0 0 13px;
+    font-size: 19px;
+    color: var(--text, #172033);
+}
+
+.job-section p {
+    color: var(--text-muted, #64748b);
+    line-height: 1.8;
+}
+
+.job-divider {
+    border: 0;
+    border-top: 1px solid var(--border, #e5e7eb);
+    margin: 28px 0;
+}
+
+.job-skill-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.job-skill-list .badge {
+    padding: 8px 12px;
+    border-radius: 8px;
+}
+
+/* =========================================
+   MATCH EXPLANATION
+========================================= */
+
+.match-panel {
+    margin: 32px 0;
+    overflow: hidden;
+    border: 1px solid #dbeafe;
+    border-radius: 18px;
+    background: #f8fbff;
+}
+
+.match-header {
+    padding: 24px 26px;
+    background: linear-gradient(120deg, #eff6ff, #f8fbff);
+    border-bottom: 1px solid #dbeafe;
+}
+
+.match-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.match-title {
+    margin: 0;
+    color: #163b75;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.match-subtitle {
+    margin: 7px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.match-score {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 94px;
+    height: 94px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+        #2563eb {{ match.total|default(0)|float }}%,
+        #dbeafe 0
+    );
+    position: relative;
+}
+
+.match-score::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.match-score-content {
+    position: relative;
+    text-align: center;
+    color: #1e40af;
+}
+
+.match-score-number {
+    display: block;
+    font-size: 24px;
+    font-weight: 850;
+    line-height: 1;
+}
+
+.match-score-label {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.match-body {
+    padding: 25px 26px;
+}
+
+.match-body h3 {
+    margin: 0 0 17px;
+    color: #1e293b;
+    font-size: 16px;
+}
+
+.match-dimensions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+
+.match-dimension {
+    min-width: 0;
+}
+
+.match-dimension-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+    font-size: 13px;
+}
+
+.match-dimension-name {
+    color: #334155;
+    font-weight: 700;
+}
+
+.match-dimension-value {
+    color: #1d4ed8;
+    font-weight: 750;
+}
+
+.match-progress {
+    height: 9px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #e2e8f0;
+}
+
+.match-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2563eb, #60a5fa);
+    transition: width .3s ease;
+}
+
+.match-reason {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.match-skills-section {
+    margin-top: 30px;
+    padding-top: 24px;
+    border-top: 1px solid #dbeafe;
+}
+
+.match-skill-group {
+    margin-top: 20px;
+}
+
+.match-skill-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 11px;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.match-skill-heading .count {
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+}
+
+.match-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.match-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.match-chip-matched {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.match-chip-partial {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.match-chip-missing {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.match-chip small {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: .8;
+}
+
+.match-summary {
+    margin-top: 25px;
+    padding: 16px 18px;
+    border-left: 4px solid #2563eb;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.match-empty {
+    padding: 20px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+/* Application form */
+
+.apply-form {
+    margin-top: 18px;
+    padding: 22px;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 13px;
+    background: var(--surface-subtle, #f8fafc);
+}
+
+.apply-form h2 {
+    margin: 0 0 17px;
+    font-size: 19px;
+}
+
+.apply-form textarea {
+    min-height: 120px;
+}
+
+/* Responsive */
+
+@media (max-width: 650px) {
+    .job-detail-card {
+        padding: 19px;
+    }
+
+    .match-header,
+    .match-body {
+        padding: 19px;
+    }
+
+    .match-dimensions {
+        grid-template-columns: 1fr;
+    }
+
+    .match-score {
+        width: 80px;
+        height: 80px;
+    }
+
+    .job-meta {
+        gap: 7px;
+    }
+}
+</style>
+
+<div class="container section job-detail-page">
+
+    <a href="{{ url_for('jobs.list_jobs') }}" class="job-back">
+        &larr; Back to jobs
+    </a>
+
+    <div class="card job-detail-card">
+
+        <!-- JOB HEADER -->
+        <span class="job-status">{{ job.status|title }}</span>
+
+        <h1 class="job-heading">{{ job.title }}</h1>
+
+        <div class="job-company">{{ job.company_name }}</div>
+
+        <div class="job-meta">
+            <span>📍 {{ job.location }}</span>
+            <span>💼 {{ job.type }}</span>
+            <span>⌛ {{ job.min_experience }}+ yrs experience</span>
+            <span>🎓 {{ job.education }}</span>
+            <span>💰 {{ job.salary }}</span>
         </div>
-      {% else %}
-        <form method="post" action="{{ url_for('applications.apply', job_id=job.id) }}" class="form-grid" data-loading-form data-api-apply-form="{{ job.id }}">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-          <div class="form-group">
-            <label for="cover_note" class="form-label">Application cover note</label>
-            <textarea id="cover_note" name="cover_note" class="form-control" placeholder="Tell the employer why you are a good fit."></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary" data-loading-text="Submitting...">Submit application</button>
-        </form>
-      {% endif %}
-    {% elif not current_user %}
-      <div class="toast toast-warning" style="margin-top:1.25rem;">
-        <span>Log in as a job seeker to apply.</span>
-        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm">Log in</a>
-      </div>
-    {% endif %}
-  </div>
+
+        <div class="job-actions">
+            {% if current_user and current_user.role == 'seeker' %}
+                {% if existing_app %}
+                    <a href="{{ url_for('applications.seeker_applications') }}"
+                       class="btn btn-secondary">
+                        Already applied · View application
+                    </a>
+                {% else %}
+                    <a href="#apply" class="btn btn-primary">
+                        Apply now
+                    </a>
+                {% endif %}
+            {% elif not current_user %}
+                <a href="{{ url_for('auth.login') }}" class="btn btn-primary">
+                    Sign in to apply
+                </a>
+            {% endif %}
+        </div>
+
+        <hr class="job-divider">
+
+        <!-- ROLE DESCRIPTION -->
+        <section class="job-section">
+            <h2>About this role</h2>
+            <p style="white-space:pre-line;">{{ job.description }}</p>
+        </section>
+
+        <!-- REQUIRED SKILLS -->
+        <section class="job-section">
+            <h2>Required and preferred skills</h2>
+
+            <div class="job-skill-list">
+                {% for skill in job.skills %}
+                    <span class="badge {% if skill.required %}badge-indigo{% else %}badge-neutral{% endif %}">
+                        {{ skill.name }}
+                        {% if skill.required %}
+                            (Required)
+                        {% else %}
+                            (Preferred)
+                        {% endif %}
+                    </span>
+                {% else %}
+                    <p>No skills have been specified for this job.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- MATCH EXPLANATION -->
+        {% if current_user and current_user.role == 'seeker' %}
+
+            <section class="match-panel">
+
+                <div class="match-header">
+                    <div class="match-header-top">
+
+                        <div>
+                            <h2 class="match-title">
+                                ✦ Your Match Explanation
+                            </h2>
+
+                            <p class="match-subtitle">
+                                Understand how your profile matches this job
+                                across five important categories.
+                            </p>
+                        </div>
+
+                        {% if match %}
+                            <div class="match-score">
+                                <div class="match-score-content">
+                                    <span class="match-score-number">
+                                        {{ match.total|default(0)|round|int }}%
+                                    </span>
+                                    <span class="match-score-label">MATCH</span>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                    </div>
+                </div>
+
+                <div class="match-body">
+
+                    {% if match %}
+
+                        <h3>Compatibility breakdown</h3>
+
+                        {% set dimensions = [
+                            ('Skills', 'skills', 'Skills compatibility'),
+                            ('Experience', 'experience', 'Experience compatibility'),
+                            ('Education', 'education', 'Education compatibility'),
+                            ('Location', 'location', 'Location compatibility'),
+                            ('Preferences', 'preferences', 'Job preferences compatibility')
+                        ] %}
+
+                        <div class="match-dimensions">
+
+                            {% for label, key, description in dimensions %}
+
+                                {% set score = match.get(key, 0)|float %}
+                                {% set weight = match.get('weights', {}).get(key, 0)|float %}
+
+                                <div class="match-dimension">
+
+                                    <div class="match-dimension-top">
+                                        <span class="match-dimension-name">
+                                            {{ label }}
+                                        </span>
+
+                                        <span class="match-dimension-value">
+                                            {{ score|round(1) }}
+                                            {% if weight > 0 %}
+                                                / {{ weight|round(1) }} pts
+                                            {% endif %}
+                                        </span>
+                                    </div>
+
+                                    <div class="match-progress">
+                                        <div class="match-progress-fill"
+                                             style="width: {{ [100, ([0, (score / weight * 100) if weight > 0 else 0]|max)]|min }}%;">
+                                        </div>
+                                    </div>
+
+                                    {% set reason = match.get('explanation', {}).get('reasons', {}).get(key) %}
+                                    {% if reason %}
+                                        <p class="match-reason">{{ reason }}</p>
+                                    {% endif %}
+
+                                </div>
+
+                            {% endfor %}
+
+                        </div>
+
+                        <!-- SKILL MATCH RESULTS -->
+                        {% set explanation = match.get('explanation', {}) %}
+                        {% set matched_skills = explanation.get('matched_skills', []) %}
+                        {% set partial_skills = explanation.get('partial_skills', []) %}
+                        {% set missing_skills = explanation.get('missing_skills', []) %}
+
+                        <div class="match-skills-section">
+
+                            <h3>Skill match analysis</h3>
+
+                            <div class="match-skill-group">
+
+                                <div class="match-skill-heading" style="color:#15803d;">
+                                    ✓ Matched skills
+                                    <span class="count">{{ matched_skills|length }}</span>
+                                </div>
+
+                                <div class="match-chips">
+                                    {% for item in matched_skills %}
+                                        <span class="match-chip match-chip-matched">
+                                            ✓ {{ item.skill }}
+                                        </span>
+                                    {% else %}
+                                        <span class="match-empty">
+                                            No exact skill matches found.
+                                        </span>
+                                    {% endfor %}
+                                </div>
+
+                            </div>
+
+                            <div class="match-skill-group">
+
+                                <div class="match-skill-heading" style="color:#b45309;">
+                                    ◐ Partially matched skills
+                                    <span class="count">{{ partial_skills|length }}</span>
+                                </div>
+
+                                <div class="match-chips">
+                                    {% for item in partial_skills %}
+                                        <span class="match-chip match-chip-partial">
+                                            ◐ {{ item.required_skill }}
+                                            {% if item.candidate_skill %}
+                                                <small>← {{ item.candidate_skill }}</small>
+                                            {% endif %}
+                                        </span>
+                                    {% else %}
+                                        <span class="match-empty">
+                                            No partial skill matches found.
+                                        </span>
+                                    {% endfor %}
+                                </div>
+
+                            </div>
+
+                            <div class="match-skill-group">
+
+                                <div class="match-skill-heading" style="color:#dc2626;">
+                                    ✕ Missing skills
+                                    <span class="count">{{ missing_skills|length }}</span>
+                                </div>
+
+                                <div class="match-chips">
+                                    {% for item in missing_skills %}
+                                        <span class="match-chip match-chip-missing">
+                                            ✕ {{ item.skill }}
+                                        </span>
+                                    {% else %}
+                                        <span class="match-empty">
+                                            No missing skills found.
+                                        </span>
+                                    {% endfor %}
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- HUMAN READABLE SUMMARY -->
+                        {% set summary = explanation.get('summary') %}
+
+                        {% if summary %}
+                            <div class="match-summary">
+                                <strong>What this score means:</strong><br>
+                                {{ summary }}
+                            </div>
+                        {% endif %}
+
+                    {% else %}
+
+                        <div class="match-empty">
+                            <strong>Match explanation is not available yet.</strong>
+                            <p>
+                                Complete your candidate profile and add your skills
+                                to receive a compatibility score for this job.
+                            </p>
+                        </div>
+
+                    {% endif %}
+
+                </div>
+            </section>
+
+        {% endif %}
+
+        <!-- COMPANY INFORMATION -->
+        <section class="job-section">
+            <h2>About {{ job.company_name }}</h2>
+
+            <p>{{ job.company_description }}</p>
+
+            {% if job.company_website %}
+                <p>
+                    <a href="{{ job.company_website }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Visit company website ↗
+                    </a>
+                </p>
+            {% endif %}
+        </section>
+
+        <!-- APPLICATION SECTION -->
+        {% if current_user and current_user.role == 'seeker' %}
+
+            <hr class="job-divider">
+
+            {% if existing_app %}
+
+                <div class="toast toast-success" style="margin-top:1rem;">
+                    <span>
+                        You already applied for this role.
+                        Current status:
+                        <strong>{{ existing_app.status }}</strong>
+                    </span>
+
+                    <a href="{{ url_for('applications.seeker_applications') }}"
+                       class="btn btn-secondary btn-sm">
+                        View application
+                    </a>
+                </div>
+
+            {% else %}
+
+                <div id="apply-section-{{ job.id }}">
+
+                    <form id="apply"
+                          method="post"
+                          action="{{ url_for('applications.apply', job_id=job.id) }}"
+                          class="form-grid apply-form"
+                          data-api-apply-form="{{ job.id }}">
+
+                        <h2>Apply for this position</h2>
+
+                        <input type="hidden"
+                               name="_csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <div class="form-group">
+                            <label for="cover_note" class="form-label">
+                                Application cover note
+                            </label>
+
+                            <textarea id="cover_note"
+                                      name="cover_note"
+                                      class="form-control"
+                                      placeholder="Tell the employer why you are a good fit."></textarea>
+                        </div>
+
+                        <button type="submit"
+                                id="submitApplicationBtn"
+                                class="btn btn-primary">
+                            Submit application
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% endif %}
+
+        {% elif not current_user %}
+
+            <div class="toast toast-warning" style="margin-top:1.25rem;">
+                <span>Log in as a job seeker to apply.</span>
+
+                <a href="{{ url_for('auth.login') }}"
+                   class="btn btn-primary btn-sm">
+                    Log in
+                </a>
+            </div>
+
+        {% endif %}
+
+    </div>
 </div>
+
 {% endblock %}
