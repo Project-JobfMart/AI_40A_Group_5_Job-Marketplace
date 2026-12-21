@@ -390,3 +390,13 @@ def test_story_21_rule_based_match_five_weighted_scores(ctx):
     m = c.get(f"/api/match/{jid}?mode=rules").get_json()
     assert 0 <= m["total"] <= 100
     assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]
+
+def test_story_29_admin_user_search_and_deactivate(ctx):
+    app, db = ctx
+    uid = _seed_user(db, role="seeker", email="target@np.org", name="Target User")
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    assert len(ca.get("/api/admin/users?q=Target").get_json()["users"]) >= 1
+    assert ca.post(f"/api/admin/users/{uid}/toggle", json={"active": False}, headers={"X-CSRF-Token": ba["csrf_token"]}).status_code == 200
+    assert _api_login(app.test_client(), "target@np.org", "Password123!")[0].status_code == 401
+
