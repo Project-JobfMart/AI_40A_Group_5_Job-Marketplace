@@ -1,5 +1,8 @@
 """OOP ProfileRouter Blueprint (Stories 7, 8, 9, 13 HTML & JSON APIs)."""
 
+import os
+import uuid
+
 from flask import (
     Blueprint,
     current_app,
@@ -15,6 +18,45 @@ from flask import (
 
 from app.controllers.auth_controller import login_required, role_required
 from app.controllers.profile_controller import ProfileController
+
+ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+PROFILE_IMAGE_DIR = "uploads/profile"
+
+
+def _save_profile_image(file_storage, prefix):
+    """Validate and save an uploaded picture. Returns (ok, message, relative_path)."""
+    if not file_storage or not file_storage.filename:
+        return False, "Please choose a picture first.", None
+
+    ext = file_storage.filename.rsplit(".", 1)[-1].lower() if "." in file_storage.filename else ""
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        return False, "Unsupported file format. Upload a PNG, JPG or WEBP picture.", None
+
+    file_storage.seek(0, os.SEEK_END)
+    size = file_storage.tell()
+    file_storage.seek(0)
+    if size > MAX_IMAGE_BYTES:
+        return False, "Picture exceeds the 2 MB limit. Choose a smaller picture.", None
+
+    folder = os.path.join(current_app.root_path, "static", "uploads", "profile")
+    os.makedirs(folder, exist_ok=True)
+
+    filename = f"{prefix}_{uuid.uuid4().hex[:12]}.{ext}"
+    file_storage.save(os.path.join(folder, filename))
+    return True, "", f"{PROFILE_IMAGE_DIR}/{filename}"
+
+
+def _remove_old_image(relative_path):
+    """Delete a previously uploaded picture if it is inside the profile uploads folder."""
+    if not relative_path or not str(relative_path).startswith(PROFILE_IMAGE_DIR + "/"):
+        return
+    full_path = os.path.join(current_app.root_path, "static", *str(relative_path).split("/"))
+    try:
+        if os.path.isfile(full_path):
+            os.remove(full_path)
+    except OSError:
+        pass
 
 
 class ProfileRouter:
@@ -38,8 +80,11 @@ class ProfileRouter:
             methods=["POST"],
         )
         bp.add_url_rule("/seeker/cv", view_func=self.upload_cv, methods=["POST"])
+        bp.add_url_rule("/seeker/photo", view_func=self.upload_photo, methods=["POST"])
         bp.add_url_rule("/cv/<int:user_id>", view_func=self.download_cv, methods=["GET"])
+        bp.add_url_rule("/cv/<int:user_id>/view", view_func=self.view_cv, methods=["GET"])
         bp.add_url_rule("/employer/company", view_func=self.employer_company, methods=["GET", "POST"])
+        bp.add_url_rule("/employer/company/logo", view_func=self.upload_logo, methods=["POST"])
 
         # JSON APIs (Stories 7, 8, 9, 13)
         bp.add_url_rule("/api/seeker/profile", view_func=self.api_seeker_profile, methods=["GET", "POST"])
@@ -103,6 +148,25 @@ class ProfileRouter:
         flash(msg, "success" if ok else "error")
         return redirect(url_for("profile.seeker_profile"))
 
+    @role_required("seeker")
+    def upload_photo(self):
+        ctrl = ProfileController(self._db())
+        uid = int(g.current_user["id"])
+
+        ok, msg, new_path = _save_profile_image(request.files.get("photo_file"), f"user{uid}")
+        if not ok:
+            flash(msg, "error")
+            return redirect(url_for("profile.seeker_profile"))
+
+        old = ctrl.profiles.get_candidate_profile(uid)
+        old_path = old.get("photo_path") if old else None
+
+        ctrl.profiles.update_photo_path(uid, new_path)
+        _remove_old_image(old_path)
+
+        flash("Profile photo updated.", "success")
+        return redirect(url_for("profile.seeker_profile"))
+
     @login_required
     def download_cv(self, user_id: int):
         ctrl = ProfileController(self._db())
@@ -111,6 +175,15 @@ class ProfileRouter:
             status = 403 if err and "Forbidden" in err else 404
             return render_template("errors/403.html", message=err), status
         return send_file(str(full_path), as_attachment=True, download_name=download_name)
+
+    @login_required
+    def view_cv(self, user_id: int):
+        ctrl = ProfileController(self._db())
+        full_path, download_name, err = ctrl.resolve_cv_download(g.current_user, user_id)
+        if err or not full_path:
+            status = 403 if err and "Forbidden" in err else 404
+            return render_template("errors/403.html", message=err), status
+        return send_file(str(full_path), as_attachment=False, download_name=download_name)
 
     @role_required("employer")
     def employer_company(self):
@@ -134,6 +207,28 @@ class ProfileRouter:
             company=company,
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
         )
+
+    @role_required("employer")
+    def upload_logo(self):
+        ctrl = ProfileController(self._db())
+        uid = int(g.current_user["id"])
+
+        company = ctrl.profiles.get_company_by_owner(uid)
+        if not company:
+            flash("Save your company profile first, then upload a logo.", "warning")
+            return redirect(url_for("profile.employer_company"))
+
+        ok, msg, new_path = _save_profile_image(request.files.get("logo_file"), f"company{uid}")
+        if not ok:
+            flash(msg, "error")
+            return redirect(url_for("profile.employer_company"))
+
+        old_path = company.get("logo_path")
+        ctrl.profiles.update_company_logo(uid, new_path)
+        _remove_old_image(old_path)
+
+        flash("Company logo updated.", "success")
+        return redirect(url_for("profile.employer_company"))
 
     # --- JSON APIs ---
 

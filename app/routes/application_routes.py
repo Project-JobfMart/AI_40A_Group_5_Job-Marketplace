@@ -86,10 +86,22 @@ class ApplicationRouter:
             view_func=self.api_update_status,
             methods=["POST"],
         )
+
+        bp.add_url_rule(
+            "/employer/applications/<int:app_id>/schedule-interview",
+            view_func=self.schedule_interview,
+            methods=["POST"],
+        )
         bp.add_url_rule(
             "/employer/applicants",
             endpoint="employer_applicants_overview",
             view_func=self.employer_applicants_overview,
+            methods=["GET"],
+        )
+        bp.add_url_rule(
+            "/api/employer/applicants/<status>",
+            endpoint="employer_applicants_by_status",
+            view_func=self.employer_applicants_by_status,
             methods=["GET"],
         )
         
@@ -169,6 +181,13 @@ class ApplicationRouter:
             url_for("applications.employer_applicants", job_id=target["id"])
         )
 
+    @role_required("employer")
+    def employer_applicants_by_status(self, status):
+        rows = ApplicationController(self._db()).list_applicants_by_status(
+            int(g.current_user["id"]), status
+        )
+        return jsonify(rows)
+
 
     @role_required("employer")
     def update_status(self, app_id: int):
@@ -221,6 +240,32 @@ class ApplicationRouter:
         )
         code = 200 if ok else (403 if "Forbidden" in msg else 400)
         return jsonify({"ok": ok, "message": msg, "job_id": job_id, "status": payload.get("status", "")}), code
+
+    
+    @role_required("employer")
+    def schedule_interview(self, app_id: int):
+        ctrl = ApplicationController(self._db())
+
+        ok, msg, job_id = ctrl.schedule_interview(
+            employer_user_id=int(g.current_user["id"]),
+            app_id=app_id,
+            interview_date=request.form.get("interview_date", ""),
+            interview_time=request.form.get("interview_time", ""),
+            interview_type=request.form.get("interview_type", ""),
+            interview_location=request.form.get("interview_location", ""),
+            meeting_link=request.form.get("meeting_link", ""),
+            interview_instructions=request.form.get("interview_instructions", ""),
+        )
+
+        flash(msg, "success" if ok else "error")
+
+        if job_id:
+            return redirect(
+                url_for("applications.employer_applicants", job_id=job_id)
+            )
+
+        return redirect(url_for("jobs.employer_dashboard"))
+
 
     @role_required("seeker", "employer")
     def api_notifications(self):

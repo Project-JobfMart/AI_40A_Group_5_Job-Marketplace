@@ -105,6 +105,43 @@ class ApplicationModel(BaseModel):
             (status, int(app_id)),
         )
 
+    
+    def schedule_interview(
+        self,
+        app_id: int,
+        interview_date: str,
+        interview_time: str,
+        interview_type: str,
+        interview_location: Optional[str] = None,
+        meeting_link: Optional[str] = None,
+        interview_instructions: Optional[str] = None,
+    ) -> int:
+        """Save or reschedule an interview for an application."""
+
+        return self.db.execute(
+            """
+            UPDATE applications
+            SET status = 'Interview',
+                interview_date = %s,
+                interview_time = %s,
+                interview_type = %s,
+                interview_location = %s,
+                meeting_link = %s,
+                interview_instructions = %s
+            WHERE id = %s
+            """,
+            (
+                interview_date,
+                interview_time,
+                interview_type,
+                interview_location,
+                meeting_link,
+                interview_instructions,
+                int(app_id),
+            ),
+        )
+
+
     def create_notification(self, user_id: int, message: str, link: str = "") -> int:
         return self.db.execute(
             "INSERT INTO notifications (user_id, message, link) VALUES (%s, %s, %s)",
