@@ -1,0 +1,257 @@
+{% extends "admin/_layout.html" %}
+
+{% block admin_content %}
+
+<div class="admin-dashboard">
+    <h1>Admin Dashboard</h1>
+    <p class="dash-sub">Platform overview and statistics</p>
+
+    <div class="stats-grid">
+        <div class="card">
+            <p>Registered Users</p>
+            <h2>{{ stats.get('registered_users', stats.get('users', stats.get('total_users', 0))) }}</h2>
+        </div>
+
+        <div class="card">
+            <p>Open Jobs</p>
+            <h2>{{ stats.get('open_jobs', 0) }}</h2>
+        </div>
+
+        <div class="card">
+            <p>Applications</p>
+            <h2>{{ stats.get('applications', stats.get('total_applications', 0)) }}</h2>
+        </div>
+
+        <div class="card">
+            <p>Team Labelled Pairs</p>
+            <h2>{{ stats.get('labelled_pairs', stats.get('total_labelled_pairs', 0)) }}</h2>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="card chart-card">
+            <h3>Users by Role</h3>
+            <canvas id="userRolesChart"></canvas>
+        </div>
+
+        <div class="card chart-card">
+            <h3>Jobs by Status</h3>
+            <canvas id="jobStatusesChart"></canvas>
+        </div>
+
+        <div class="card chart-card">
+            <h3>Applications by Status</h3>
+            <canvas id="applicationStatusesChart"></canvas>
+        </div>
+
+        <div class="card chart-card">
+            <h3>Application Trends</h3>
+            <canvas id="applicationTrendsChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<style>
+.admin-dashboard {
+    width: 100%;
+    --dash-bg: var(--surface, #ffffff);
+    --dash-border: var(--border, #e5e7eb);
+    --dash-text: var(--text, #172033);
+    --dash-muted: var(--text-muted, #64748b);
+}
+
+[data-theme="dark"] .admin-dashboard {
+    --dash-bg: #1e293b;
+    --dash-border: #334155;
+    --dash-text: #f1f5f9;
+    --dash-muted: #94a3b8;
+}
+
+.admin-dashboard h1 {
+    margin-bottom: 8px;
+}
+
+.admin-dashboard .dash-sub {
+    margin: 0;
+    color: var(--dash-muted);
+}
+
+.stats-grid,
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 22px;
+}
+
+.stats-grid .card,
+.chart-card {
+    padding: 22px;
+    border: 1px solid var(--dash-border);
+    border-radius: 12px;
+    background: var(--dash-bg);
+    color: var(--dash-text);
+}
+
+.stats-grid .card p {
+    margin: 0;
+    color: var(--dash-muted);
+}
+
+.stats-grid h2 {
+    font-size: 30px;
+    margin: 8px 0 0;
+    color: var(--dash-text);
+}
+
+.chart-card h3 {
+    margin: 0 0 12px;
+    color: var(--dash-text);
+}
+
+.chart-card {
+    min-height: 350px;
+}
+
+.chart-card canvas {
+    max-height: 280px;
+}
+
+@media (max-width: 750px) {
+    .stats-grid,
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const userRoles = {{ user_roles | tojson }};
+const jobStatuses = {{ job_statuses | tojson }};
+const applicationStatuses = {{ application_statuses | tojson }};
+const applicationTrends = {{ application_trends | tojson }};
+
+const PALETTE = ['#38a3ea', '#ff6384', '#ff9f40', '#4bc0a0', '#9966ff', '#ffcd56'];
+const charts = [];
+
+function isDark() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+
+function themeColors() {
+    return isDark()
+        ? { text: '#cbd5e1', grid: 'rgba(148,163,184,0.18)', edge: '#1e293b' }
+        : { text: '#475569', grid: 'rgba(100,116,139,0.18)', edge: '#ffffff' };
+}
+
+function applyTheme() {
+    const c = themeColors();
+    Chart.defaults.color = c.text;
+    Chart.defaults.borderColor = c.grid;
+    charts.forEach(function (entry) {
+        const chart = entry.chart;
+        if (entry.type === 'doughnut') {
+            chart.data.datasets[0].borderColor = c.edge;
+        }
+        if (chart.options.scales) {
+            Object.values(chart.options.scales).forEach(function (axis) {
+                axis.ticks = Object.assign({}, axis.ticks, { color: c.text });
+                axis.grid = Object.assign({}, axis.grid, { color: c.grid });
+            });
+        }
+        chart.options.plugins.legend.labels = { color: c.text };
+        chart.update();
+    });
+}
+
+function createChart(id, type, labels, values) {
+    const c = themeColors();
+    const colors = labels.map(function (_, i) { return PALETTE[i % PALETTE.length]; });
+    const isLine = type === 'line';
+    const isDoughnut = type === 'doughnut';
+
+    const dataset = {
+        label: 'Total',
+        data: values,
+        borderWidth: 2
+    };
+
+    if (isLine) {
+        dataset.borderColor = PALETTE[0];
+        dataset.backgroundColor = 'rgba(56,163,234,0.18)';
+        dataset.fill = true;
+        dataset.tension = 0.3;
+    } else if (isDoughnut) {
+        dataset.backgroundColor = colors;
+        dataset.borderColor = c.edge;
+    } else {
+        dataset.backgroundColor = colors.map(function (col) { return col + 'b3'; });
+        dataset.borderColor = colors;
+    }
+
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: isDoughnut,
+                labels: { color: c.text }
+            }
+        }
+    };
+
+    if (!isDoughnut) {
+        options.scales = {
+            x: { ticks: { color: c.text }, grid: { color: c.grid } },
+            y: { beginAtZero: true, ticks: { color: c.text, precision: 0 }, grid: { color: c.grid } }
+        };
+    }
+
+    const chart = new Chart(document.getElementById(id), {
+        type: type,
+        data: { labels: labels, datasets: [dataset] },
+        options: options
+    });
+    charts.push({ chart: chart, type: type });
+}
+
+createChart(
+    'userRolesChart',
+    'doughnut',
+    userRoles.map(item => item.label),
+    userRoles.map(item => item.total)
+);
+
+createChart(
+    'jobStatusesChart',
+    'bar',
+    jobStatuses.map(item => item.label),
+    jobStatuses.map(item => item.total)
+);
+
+createChart(
+    'applicationStatusesChart',
+    'doughnut',
+    applicationStatuses.map(item => item.label),
+    applicationStatuses.map(item => item.total)
+);
+
+createChart(
+    'applicationTrendsChart',
+    'line',
+    applicationTrends.map(item => item.month),
+    applicationTrends.map(item => item.total)
+);
+
+applyTheme();
+
+// Re-colour the charts live when the user toggles light/dark mode.
+new MutationObserver(applyTheme).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+});
+</script>
+
+{% endblock %}
