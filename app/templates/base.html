@@ -27,6 +27,7 @@
         {% if current_user %}
           {% if current_user.role == 'seeker' %}
             <a href="{{ url_for('profile.seeker_profile') }}" class="nav-link">Profile</a>
+            <a href="{{ url_for('jobs.saved_jobs') }}" class="nav-link">Saved jobs</a>
             <a href="{{ url_for('applications.seeker_applications') }}" class="nav-link">Applications</a>
             <a href="{{ url_for('applications.seeker_notifications') }}" class="nav-link">Notifications</a>
           {% elif current_user.role == 'employer' %}
