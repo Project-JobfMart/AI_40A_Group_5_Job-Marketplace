@@ -133,10 +133,12 @@ class AuthRouter:
 
     @staticmethod
     def _redirect_by_role(role: str):
+        if role == "admin":
+            return redirect(url_for("admin.dashboard"))
+
         if role == "employer":
             return redirect(url_for("jobs.employer_dashboard"))
-        if role == "admin":
-            return redirect(url_for("jobs.list_jobs"))
+
         return redirect(url_for("jobs.list_jobs"))
 
     def logout(self):
