@@ -645,6 +645,13 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   gap: 2px;
+
+  /* Keep sidebar visible while scrolling */
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }
 
 .sidebar-title {
@@ -657,8 +664,8 @@ textarea.form-control {
 .sidebar-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  justify-content: flex-start;
+  gap: 12px;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -1095,21 +1102,7 @@ textarea.form-control {
 .auth-logo { display: block; height: 90px; width: auto; margin: 0 auto 16px; background: #fff; border-radius: 12px; padding: 4px; }
 
 /* Sidebar icons (all pages, both roles) — order matters, later rules win */
-.sidebar-link { justify-content: flex-start; }
-.sidebar-link::before { width: 22px; text-align: center; flex-shrink: 0; }
-.sidebar-link:hover { transform: translateX(3px); }
 
-.sidebar-link[href*="jobs"]::before         { content: "🔍"; }
-.sidebar-link[href*="profile"]::before      { content: "👤"; }
-.sidebar-link[href*="application"]::before  { content: "📄"; }
-.sidebar-link[href*="saved"]::before        { content: "⭐"; }
-.sidebar-link[href*="dashboard"]::before    { content: "📊"; }
-.sidebar-link[href*="create"]::before,
-.sidebar-link[href*="new"]::before,
-.sidebar-link[href*="publish"]::before      { content: "➕"; }
-.sidebar-link[href*="company"]::before      { content: "🏢"; }
-.sidebar-link[href*="notification"]::before { content: "🔔"; }
-.sidebar-link[href*="password"]::before     { content: "🔒"; }
 
 /* Landing page: follow light/dark theme */
 .toast-stack { margin: 0; }
@@ -1354,7 +1347,7 @@ textarea.form-control {
     border: 1px solid #E8EAF0;
     border-radius: 16px;
     padding: 28px 30px;
-    margin-top: 24px;
+    margin-top: 24px; 
     box-shadow: 0 5px 22px rgba(20, 30, 50, 0.045);
     transition: box-shadow 0.25s ease;
 }
@@ -1480,4 +1473,30 @@ textarea.form-control {
 
 [data-theme="dark"] .applicant-chart-divider {
     background: #2A3140;
+}
+
+
+
+/* =====================================
+   PROFESSIONAL SVG SIDEBAR ICONS
+===================================== */
+
+.sidebar-link {
+    justify-content: flex-start;
+}
+
+.sidebar-link svg {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    stroke-width: 1.8;
+    flex-shrink: 0;
+    color: currentColor;
+    transition: color 0.2s ease;
+}
+
+/* Remove emoji icons from sidebar (employer and job seeker) */
+.sidebar-link::before,
+.sidebar-link::after {
+  content: none !important;
 }
