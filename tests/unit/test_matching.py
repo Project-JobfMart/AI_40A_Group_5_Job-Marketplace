@@ -125,7 +125,7 @@ class TestMatchingEngine(unittest.TestCase):
         missing_names = [s["skill"] for s in guidance["suggestions"]]
         self.assertIn("Flask", missing_names)
         self.assertIn("PostgreSQL", missing_names)
-        self.assertEqual(guidance["evaluated_jobs"], 1)
+        self.assertEqual(guidance["evaluated_jobs"], 1)        
 
     def test_ir_metrics_precision_and_ndcg(self):
         revs = [2, 0, 1, 0]
