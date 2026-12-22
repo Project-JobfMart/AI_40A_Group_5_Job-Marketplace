@@ -459,3 +459,17 @@ def step_assert_job_search_filters(context, location, sort):
     body = context.last_response.get_data(as_text=True)
     assert f'value="{location}" selected' in body
     assert f'value="{sort}" selected' in body
+
+@when('I import team evaluation pairs CSV for the first job and "{email}"')
+def step_import_pairs(context, email):
+    jid = context.db.jobs[0]["id"]
+    uid = next(u["id"] for u in context.db.users if u["email"] == email.lower())
+    csrf = _csrf_for(context, "/admin/evaluation")
+    context.last_response = context.client.post(
+        "/admin/evaluation/pairs",
+        data={
+            "_csrf_token": csrf,
+            "pairs_text": f"job_id,candidate_user_id,relevance_label,notes,labeled_by\n{jid},{uid},2,Fit,Group5",
+        },
+        follow_redirects=True,
+    )
