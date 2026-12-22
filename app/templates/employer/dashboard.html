@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% from "macros/ui.html" import role_sidebar, ui_breadcrumbs, ui_state_banner, ui_empty_state %}
 
@@ -72,6 +71,8 @@
       <div class="applicant-chart-container">
         <canvas id="applicantStatusChart"></canvas>
       </div>
+
+      <div id="statusDetail" hidden style="margin-top:20px; padding-top:20px; border-top:1px solid var(--border, #E8EAF0);"></div>
 
       <div class="chart-footer">
         <span class="chart-status-dot"></span>
@@ -336,6 +337,119 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
+    const detail = document.getElementById("statusDetail");
+
+    function cell(tag, text) {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        return el;
+    }
+
+    function experienceText(r) {
+        if (r.experience_years === null || r.experience_years === undefined) {
+            return "-";
+        }
+        return r.experience_years + " yrs";
+    }
+
+    const layouts = {
+        "Applied": {
+            heads: ["Candidate", "Job", "Email", "Headline", "Applied on"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.candidate_email, r.headline, r.created_date];
+            }
+        },
+        "Under Review": {
+            heads: ["Candidate", "Job", "Email", "Headline", "Cover note"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.candidate_email, r.headline, r.cover_note];
+            }
+        },
+        "Shortlisted": {
+            heads: ["Candidate", "Job", "Email", "Headline", "Experience"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.candidate_email, r.headline, experienceText(r)];
+            }
+        },
+        "Interview": {
+            heads: ["Candidate", "Job", "Date", "Time", "Type"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.interview_date, r.interview_time, r.interview_type];
+            }
+        },
+        "Offered": {
+            heads: ["Candidate", "Job", "Email", "Offered on"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.candidate_email, r.updated_date];
+            }
+        },
+        "Rejected": {
+            heads: ["Candidate", "Job", "Rejected on"],
+            cells: function (r) {
+                return [r.candidate_name, r.job_title, r.updated_date];
+            }
+        }
+    };
+
+    let openStatus = null;
+
+    async function showStatusList(status) {
+        if (openStatus === status) {
+            detail.hidden = true;
+            openStatus = null;
+            return;
+        }
+        openStatus = status;
+        detail.hidden = false;
+        detail.textContent = "Loading...";
+        try {
+            const res = await fetch("/api/employer/applicants/" + encodeURIComponent(status), {
+                headers: { Accept: "application/json" }
+            });
+            const rows = await res.json();
+            detail.textContent = "";
+
+            const title = document.createElement("h3");
+            title.style.margin = "0 0 12px";
+            title.textContent = status + " (" + rows.length + ")";
+            detail.appendChild(title);
+
+            if (!rows.length) {
+                const empty = document.createElement("p");
+                empty.style.color = "var(--text-secondary)";
+                empty.textContent = "No applicants in this stage.";
+                detail.appendChild(empty);
+                return;
+            }
+
+            const layout = layouts[status] || layouts["Applied"];
+
+            const table = document.createElement("table");
+            table.className = "data-table";
+
+            const head = document.createElement("tr");
+            layout.heads.forEach(function (h) {
+                head.appendChild(cell("th", h));
+            });
+            const thead = document.createElement("thead");
+            thead.appendChild(head);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            rows.forEach(function (r) {
+                const tr = document.createElement("tr");
+                layout.cells(r).forEach(function (value) {
+                    tr.appendChild(cell("td", value || "-"));
+                });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            detail.appendChild(table);
+        } catch (err) {
+            detail.textContent = "Could not load the list. Try again.";
+        }
+    }
+
     new Chart(canvas, {
 
         type: "bar",
@@ -381,6 +495,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             responsive: true,
             maintainAspectRatio: false,
+            onClick: function (event, elements) {
+                if (!elements.length) return;
+                showStatusList(labels[elements[0].index]);
+            },
 
             animation: {
                 duration: 1200,

@@ -386,6 +386,83 @@
         gap: 7px;
     }
 }
+/* Match Explanation - Dark Mode */
+[data-theme="dark"] .match-panel {
+    background: #111827;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .match-header {
+    background: linear-gradient(120deg, #1e293b, #111827);
+    border-color: #334155;
+}
+
+[data-theme="dark"] .match-title {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .match-subtitle,
+[data-theme="dark"] .match-reason {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .match-score {
+    background: conic-gradient(
+        #60a5fa {{ match.total|default(0)|float }}%,
+        #334155 0
+    );
+}
+
+[data-theme="dark"] .match-score::before {
+    background: #1e293b;
+}
+
+[data-theme="dark"] .match-score-content {
+    color: #93c5fd;
+}
+
+[data-theme="dark"] .match-score-label {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .match-body h3 {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .match-dimension-name {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .match-dimension-value {
+    color: #60a5fa;
+}
+
+[data-theme="dark"] .match-progress {
+    background: #334155;
+}
+
+[data-theme="dark"] .match-progress-fill {
+    background: linear-gradient(90deg, #3b82f6, #60a5fa);
+}
+
+[data-theme="dark"] .match-skills-section {
+    border-color: #334155;
+}
+
+[data-theme="dark"] .match-skill-heading {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .match-skill-heading .count {
+    background: #334155;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .match-chip {
+    background: #334155;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+}
 </style>
 
 <div class="container section job-detail-page">
