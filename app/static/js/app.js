@@ -656,3 +656,18 @@
     });
   }
 })();
+  // Story 28: CSV validation hint for Evaluation & Taxonomy uploads
+  ["pairs_csv", "taxonomy_csv"].forEach(function (id) {
+    const csvInput = document.getElementById(id);
+    if (!csvInput) return;
+    csvInput.addEventListener("change", function () {
+      const file = csvInput.files && csvInput.files[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        showToast("error", "Select a valid .csv file.");
+        csvInput.value = "";
+        return;
+      }
+      showToast("success", "Selected CSV: " + file.name);
+    });
+  });
