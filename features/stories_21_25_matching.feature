@@ -21,6 +21,7 @@ Feature: Matching and notifications
     And I add skill "Flask" at level "Intermediate"
     And I request the match API for the first job in "hybrid" mode
     Then the JSON match explanation should list "Django" as a partial match
+    
   Scenario: Story 22 - Application status changes notify seeker and notifications mark as read
     Given an open job "Backend Dev" by "Notify Tech" in "Kathmandu" requiring "Python"
     And a verified "seeker" user "notif@nepal.org" with password "Password123!"
@@ -46,3 +47,14 @@ Feature: Matching and notifications
     And I request the match API for the first job in "rules" mode
     Then the JSON match response should return a total between 0 and 100
     And the JSON match response should have 5 weighted dimensions totaling total
+ 
+  @story_25
+  Scenario: Story 25 - Skill guidance recommends missing high-impact skills for target jobs
+    Given an open job "Cloud ML Intern" by "Guide Labs" in "Kathmandu" requiring "Python, PyTorch, Docker"
+    And a verified "seeker" user "guide@nepal.org" with password "Password123!"
+    When I log in with email "guide@nepal.org" and password "Password123!"
+    And I save my seeker profile in "Kathmandu" with 1 year experience and "Bachelors"
+    And I add skill "Python" at level "Intermediate"
+    And I visit "/seeker/guidance"
+    Then the response should contain "PyTorch"
+    And the response should contain "Docker"
