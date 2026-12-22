@@ -57,16 +57,8 @@
         </div>
       </div>
 
-      <div class="form-grid form-grid-2">
-        <div class="form-group">
-          <label for="salary" class="form-label">Display Salary Range</label>
-          <input id="salary" name="salary" type="text" class="form-control" value="{{ job.salary if job else '' }}" placeholder="NPR 45,000 - 65,000">
-        </div>
-        <div class="form-group">
-          <label for="salary_min_npr" class="form-label">Minimum Monthly Salary (NPR)</label>
-          <input id="salary_min_npr" name="salary_min_npr" type="number" min="0" step="1000" class="form-control" value="{{ job.salary_min_npr if job else 0 }}">
-        </div>
-      </div>
+      <input type="hidden" name="salary" value="Not disclosed">
+      <input type="hidden" name="salary_min_npr" value="0">
 
       <div class="form-group">
         <label for="required_skills" class="form-label">Required Skills (comma-separated)</label>
