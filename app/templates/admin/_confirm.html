@@ -1,0 +1,77 @@
+<div id="adm-confirm" class="adm-modal" hidden role="dialog" aria-modal="true"
+     aria-labelledby="adm-confirm-title" aria-describedby="adm-confirm-msg">
+  <div class="adm-modal-card">
+    <h2 id="adm-confirm-title" class="adm-modal-title">Please confirm</h2>
+    <p id="adm-confirm-msg" class="adm-modal-msg"></p>
+    <div class="adm-modal-actions">
+      <button type="button" id="adm-confirm-cancel" class="btn btn-secondary">Cancel</button>
+      <button type="button" id="adm-confirm-ok" class="btn btn-danger">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .adm-modal { position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center; padding:1rem; background:rgba(15,23,42,.5); }
+  .adm-modal[hidden] { display:none; }
+  .adm-modal-card { width:100%; max-width:420px; padding:1.5rem; border-radius:14px; border:1px solid var(--border, #e5e7eb); background:var(--surface, #fff); color:var(--text, #172033); box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  .adm-modal-title { margin:0 0 .5rem; font-size:1.15rem; }
+  .adm-modal-msg { margin:0 0 1.25rem; color:var(--text-muted, #64748b); line-height:1.6; }
+  .adm-modal-actions { display:flex; justify-content:flex-end; gap:.5rem; }
+  [data-theme="dark"] .adm-modal-card { background:#1e293b; color:#f1f5f9; border-color:#334155; }
+  [data-theme="dark"] .adm-modal-msg { color:#94a3b8; }
+</style>
+
+<script>
+(function () {
+  var modal = document.getElementById('adm-confirm');
+  if (!modal) return;
+  var titleEl = document.getElementById('adm-confirm-title');
+  var msgEl = document.getElementById('adm-confirm-msg');
+  var okBtn = document.getElementById('adm-confirm-ok');
+  var cancelBtn = document.getElementById('adm-confirm-cancel');
+  var pending = null;
+  var lastFocus = null;
+
+  function openFor(form) {
+    pending = form;
+    lastFocus = document.activeElement;
+    titleEl.textContent = form.getAttribute('data-adm-confirm-title') || 'Please confirm';
+    msgEl.textContent = form.getAttribute('data-adm-confirm');
+    okBtn.textContent = form.getAttribute('data-adm-confirm-button') || 'Confirm';
+    okBtn.disabled = false;
+    modal.hidden = false;
+    cancelBtn.focus();
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    pending = null;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || !form.hasAttribute || !form.hasAttribute('data-adm-confirm')) return;
+    e.preventDefault();
+    openFor(form);
+  });
+
+  okBtn.addEventListener('click', function () {
+    var form = pending;
+    if (!form) return;
+    okBtn.disabled = true;
+    form.submit();
+  });
+  cancelBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+  document.addEventListener('keydown', function (e) {
+    if (modal.hidden) return;
+    if (e.key === 'Escape') { closeModal(); return; }
+    if (e.key === 'Tab') {
+      if (e.shiftKey && document.activeElement === cancelBtn) { e.preventDefault(); okBtn.focus(); }
+      else if (!e.shiftKey && document.activeElement === okBtn) { e.preventDefault(); cancelBtn.focus(); }
+    }
+  });
+})();
+</script>
