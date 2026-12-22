@@ -390,3 +390,22 @@ def test_story_21_rule_based_match_five_weighted_scores(ctx):
     m = c.get(f"/api/match/{jid}?mode=rules").get_json()
     assert 0 <= m["total"] <= 100
     assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]
+def test_story_28_evaluation_metrics_and_ablation(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    uid = _seed_user(db, role="seeker", email="ev@np.org")
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    assert ca.get("/api/admin/evaluation/report").get_json()["status"] == "waiting_for_data"
+    ca.post(
+        "/api/admin/evaluation/taxonomy",
+        json={"csv_text": "source_skill,target_skill,relation_type,similarity_weight,source_standard\nFlask,Django,sibling,0.75,ESCO"},
+        headers={"X-CSRF-Token": ba["csrf_token"]},
+    )
+    ca.post(
+        "/api/admin/evaluation/pairs",
+        json={"csv_text": f"job_id,candidate_user_id,relevance_label,notes,labeled_by\n{jid},{uid},2,Great,Group5"},
+        headers={"X-CSRF-Token": ba["csrf_token"]},
+    )
+    rep = ca.get("/api/admin/evaluation/report").get_json()
+    assert rep["status"] == "ready" and "hybrid" in rep["modes"] and rep["modes"]["hybrid"]["ndcg@3"] == 1.0
