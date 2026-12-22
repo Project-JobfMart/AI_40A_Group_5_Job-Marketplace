@@ -155,6 +155,53 @@ class FakeDatabase:
                 "company_website": c.get("website", ""),
                 "employer_user_id": c.get("owner_id"),
             }]
+        
+        # Employer dashboard statistics
+        if (
+            "FROM jobs j" in q
+            and "LEFT JOIN applications a ON a.job_id = j.id" in q
+            and "WHERE j.company_id = %s" in q
+        ):
+            company_id = params[0]
+
+            company_jobs = [
+                j for j in self.jobs
+                if j["company_id"] == company_id
+            ]
+
+            job_ids = {j["id"] for j in company_jobs}
+
+            applications = [
+                a for a in self.applications
+                if a["job_id"] in job_ids
+            ]
+
+            return [{
+                "total_jobs": len(company_jobs),
+                "open_jobs": sum(
+                    1 for j in company_jobs if j["status"] == "open"
+                ),
+                "total_applicants": len(applications),
+                "shortlisted_count": sum(
+                    1 for a in applications if a["status"] == "Shortlisted"
+                ),
+                "interview_count": sum(
+                    1 for a in applications if a["status"] == "Interview"
+                ),
+                "applied_count": sum(
+                    1 for a in applications if a["status"] == "Applied"
+                ),
+                "under_review_count": sum(
+                    1 for a in applications if a["status"] == "Under Review"
+                ),
+                "offered_count": sum(
+                    1 for a in applications if a["status"] == "Offered"
+                ),
+                "rejected_count": sum(
+                    1 for a in applications if a["status"] == "Rejected"
+                ),
+            }]
+
         if "FROM jobs j WHERE j.company_id = %s" in q:
             cid = params[0]
             rows = []
@@ -163,6 +210,7 @@ class FakeDatabase:
                     cnt = sum(1 for a in self.applications if a["job_id"] == j["id"])
                     rows.append({**j, "applicant_count": cnt})
             return rows
+        
         if (
             "FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.status = 'open'" in q
             and "LIMIT %s" in q

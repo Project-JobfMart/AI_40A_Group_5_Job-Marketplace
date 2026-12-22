@@ -69,6 +69,11 @@ class JobRouter:
         )
         bp.add_url_rule("/api/jobs/saved", view_func=self.api_saved_jobs, methods=["GET"])
         bp.add_url_rule("/api/seeker/saved", view_func=self.api_saved_jobs, methods=["GET"])
+        bp.add_url_rule(
+            "/api/employer/dashboard",
+            view_func=self.api_employer_dashboard,
+            methods=["GET"],
+        )
         bp.add_url_rule("/api/match/<int:job_id>", view_func=self.api_match, methods=["GET"])
         bp.add_url_rule(
             "/admin/evaluation/taxonomy",
@@ -356,7 +361,7 @@ class JobRouter:
         summary = ApplicationController(self._db()).get_employer_dashboard_summary(
             int(g.current_user["id"])
         )
-        return jsonify(summary)
+        return jsonify({"stats": summary})
 
     @role_required("seeker")
     def api_match(self, job_id: int):
