@@ -151,6 +151,7 @@ a:hover {
   }
 }
 
+
 .nav-link {
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-md);
@@ -757,6 +758,50 @@ textarea.form-control {
   background: var(--surface-subtle);
   font-size: var(--text-sm);
 }
+
+.match-widget {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.match-ring-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 6px var(--sp-3);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.match-ring-btn:hover {
+  border-color: var(--primary);
+}
+.match-ring-svg {
+  width: 40px;
+  height: 40px;
+  transform: rotate(-90deg);
+}
+.match-ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+.match-ring-fg { fill: none; stroke: var(--primary); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset var(--dur-med) var(--ease-out); }
+.match-ring-fg.is-high { stroke: var(--success); }
+.match-ring-fg.is-mid { stroke: var(--accent); }
+
+.match-breakdown {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+.match-breakdown[hidden] { display: none; }
+
+.dim-bar-list { display: grid; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.dim-bar-head { display: flex; justify-content: space-between; font-size: var(--text-sm); font-weight: 600; }
+.dim-track { height: 6px; border-radius: 99px; background: var(--surface-subtle); overflow: hidden; margin: 4px 0; }
+.dim-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width var(--dur-med) var(--ease-out); }
+.dim-reason { font-size: var(--text-xs); color: var(--text-muted); }
 
 /* 9. Data Tables */
 .table-wrap {
