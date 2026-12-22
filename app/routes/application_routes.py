@@ -163,18 +163,19 @@ class ApplicationRouter:
 
         if not company:
             flash("Please complete your company profile first.", "warning")
-            return redirect(url_for("jobs.employer_dashboard"))
+            return redirect(url_for("profile.employer_company"))
 
         jobs = ctrl.jobs.list_company_jobs(int(company["id"]))
 
         if not jobs:
-            flash("You have not published any jobs yet.", "warning")
-            return redirect(url_for("jobs.employer_dashboard"))
+            flash("Please publish a job before viewing applicants.", "warning")
+            return redirect(url_for("jobs.create_job"))
 
         target = jobs[0]
-        for j in jobs:
-            if "applicant_count" in j.keys() and j["applicant_count"] > 0:
-                target = j
+
+        for job in jobs:
+            if job.get("applicant_count", 0) > 0:
+                target = job
                 break
 
         return redirect(
