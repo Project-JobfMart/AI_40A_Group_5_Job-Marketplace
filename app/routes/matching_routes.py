@@ -1,3 +1,4 @@
+
 from flask import g, jsonify, request
 
 from app.auth import role_required
@@ -17,5 +18,3 @@ def api_skill_guidance():
             mode=mode,
         )
     )
-
-
