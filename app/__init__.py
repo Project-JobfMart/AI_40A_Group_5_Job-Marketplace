@@ -125,6 +125,56 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
                 cleaned = stmt.strip()
                 if cleaned and not cleaned.startswith("--"):
                     cursor.execute(cleaned)
+
+            cursor.execute("SHOW COLUMNS FROM jobs")
+            job_columns = {row["Field"] for row in cursor.fetchall()}
+
+            if "company_id" not in job_columns and "employer_id" in job_columns:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN company_id INT NULL AFTER id")
+                cursor.execute(
+                    """
+                    UPDATE jobs j
+                    JOIN companies c ON c.owner_id = j.employer_id
+                    SET j.company_id = c.id
+                    """
+                )
+                cursor.execute(
+                    "DELETE FROM jobs WHERE company_id IS NULL"
+                )
+                cursor.execute("ALTER TABLE jobs MODIFY company_id INT NOT NULL")
+                cursor.execute(
+                    """
+                    ALTER TABLE jobs
+                    ADD CONSTRAINT fk_jobs_company
+                    FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+                    """
+                )
+                job_columns.add("company_id")
+
+            if "type" not in job_columns and "job_type" in job_columns:
+                cursor.execute(
+                    "ALTER TABLE jobs ADD COLUMN type ENUM('Full-time','Part-time','Internship','Contract','Remote') NOT NULL DEFAULT 'Full-time'"
+                )
+                cursor.execute("UPDATE jobs SET type = job_type")
+
+            if "salary" not in job_columns:
+                cursor.execute(
+                    "ALTER TABLE jobs ADD COLUMN salary VARCHAR(100) NOT NULL DEFAULT 'Negotiable'"
+                )
+                if "salary_range" in job_columns:
+                    cursor.execute("UPDATE jobs SET salary = COALESCE(NULLIF(salary_range, ''), 'Negotiable')")
+
+            if "salary_min_npr" not in job_columns:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN salary_min_npr INT NOT NULL DEFAULT 0")
+
+            if "min_experience" not in job_columns:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN min_experience INT NOT NULL DEFAULT 0")
+                if "experience_required" in job_columns:
+                    cursor.execute("UPDATE jobs SET min_experience = experience_required")
+
+            if "remote_ok" not in job_columns:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN remote_ok TINYINT(1) NOT NULL DEFAULT 0")
+
         click.echo("Initialized MySQL schema in flask_crud.")
 
     @app.cli.command("create-admin")
