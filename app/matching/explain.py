@@ -288,3 +288,78 @@ def suggest_skill_guidance(
         for name, count in sorted(suggestions.items(), key=lambda item: (-item[1], item[0].lower()))
     ]
     return {"suggestions": ranked, "evaluated_jobs": len(target_jobs)}
+
+def suggest_skill_guidance(
+    candidate: Dict[str, Any],
+    target_jobs: List[Dict[str, Any]],
+    weights: Optional[Dict[str, int]] = None,
+    mode: str = "hybrid",
+    taxonomy_lookup: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    semantic_scorer: Optional[SemanticSkillScorer] = None,
+    limit: int = 8,
+) -> Dict[str, Any]:
+    """Story 25: Suggest high-impact missing skills across target/open jobs."""
+    if not target_jobs:
+        return {"suggestions": [], "evaluated_jobs": 0}
+
+    gap_map: Dict[str, Dict[str, Any]] = {}
+    scorer = semantic_scorer or SemanticSkillScorer()
+
+    for job in target_jobs:
+        res = evaluate_match(
+            candidate=candidate,
+            job=job,
+            weights=weights,
+            mode=mode,
+            taxonomy_lookup=taxonomy_lookup,
+            semantic_scorer=scorer,
+        )
+        missing = res["explanation"]["missing_skills"]
+        job_skill_count = max(1, len(job.get("skills") or []))
+        per_skill_gain = round((weights or DEFAULT_WEIGHTS)["skills"] / job_skill_count, 1)
+
+        for item in missing:
+            key = normalize_text(item["skill"])
+            if not key:
+                continue
+            entry = gap_map.setdefault(
+                key,
+                {
+                    "skill": item["skill"],
+                    "required_count": 0,
+                    "optional_count": 0,
+                    "sample_jobs": [],
+                    "estimated_gain_sum": 0.0,
+                },
+            )
+            if item.get("required"):
+                entry["required_count"] += 1
+                entry["estimated_gain_sum"] += per_skill_gain
+            else:
+                entry["optional_count"] += 1
+                entry["estimated_gain_sum"] += per_skill_gain * 0.5
+            title = job.get("title") or f"Job #{job.get('id')}"
+            if title not in entry["sample_jobs"] and len(entry["sample_jobs"]) < 3:
+                entry["sample_jobs"].append(title)
+
+    ranked = sorted(
+        gap_map.values(),
+        key=lambda x: (x["required_count"], x["estimated_gain_sum"], x["optional_count"]),
+        reverse=True,
+    )[:limit]
+
+    suggestions = [
+        {
+            "skill": row["skill"],
+            "required_in_jobs": row["required_count"],
+            "optional_in_jobs": row["optional_count"],
+            "total_jobs": row["required_count"] + row["optional_count"],
+            "avg_score_gain": round(
+                row["estimated_gain_sum"] / max(1, row["required_count"] + row["optional_count"]),
+                1,
+            ),
+            "sample_jobs": row["sample_jobs"],
+        }
+        for row in ranked
+    ]
+    return {"suggestions": suggestions, "evaluated_jobs": len(target_jobs)}

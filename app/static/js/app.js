@@ -710,4 +710,26 @@
     });
   });
 
+  // Story 25: Quick-add skill from guidance page
+  document.querySelectorAll("form[data-api-quick-skill]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      const name = form.querySelector('input[name="skill_name"]')?.value || "";
+      const level = form.querySelector('input[name="level"]')?.value || "Beginner";
+      if (btn) btn.disabled = true;
+      try {
+        const resp = await apiJson("/api/seeker/skills", "POST", { skill_name: name, level });
+        if (resp.ok) {
+          if (btn) btn.textContent = "Added";
+          showToast("success", resp.data.message || "Added skill to your profile.");
+        } else {
+          showToast("warning", resp.data.message || "Skill already exists on your profile.");
+          if (btn) btn.disabled = false;
+        }
+      } catch (_err) {
+        form.submit();
+      }
+    });
+  });
 })();

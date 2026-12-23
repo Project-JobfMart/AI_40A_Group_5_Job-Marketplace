@@ -418,3 +418,14 @@ def test_story_26_employer_dashboard_counts(ctx):
     _api_login(ce, "e26@np.org", "Password123!")
     dash = ce.get("/api/employer/dashboard").get_json()
     assert dash["stats"]["open_jobs"] == 1 and dash["stats"]["total_applicants"] == 1
+
+def test_story_25_skill_guidance_missing_skills(ctx):
+    app, db = ctx
+    _seed_employer_job(db, skills=("Python", "Docker", "Kubernetes"))
+    _seed_user(db, role="seeker", email="g25@np.org")
+    c = app.test_client() 
+    _, b = _api_login(c, "g25@np.org", "Password123!")
+    c.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": b["csrf_token"]})
+    guidance = c.get("/api/seeker/guidance?mode=rules").get_json()
+    names = [s["skill"] for s in guidance["suggestions"]]
+    assert "Docker" in names and "Kubernetes" in names and "Python" not in names
