@@ -23,7 +23,7 @@ class Config:
 
     # MySQL / PyMySQL settings (database: flask_crud)
     DB_HOST = os.environ.get("DB_HOST") or os.environ.get("MYSQL_HOST", '')
-    DB_PORT = int(os.environ.get("DB_PORT") or os.environ.get("MYSQL_PORT", ))
+    DB_PORT = int(os.environ.get("DB_PORT") or os.environ.get("MYSQL_PORT", "3306"))
     DB_USER = os.environ.get("DB_USER") or os.environ.get("MYSQL_USER", "")
     DB_PASSWORD = os.environ.get("DB_PASSWORD") or os.environ.get("MYSQL_PASSWORD","")
     DB_NAME = os.environ.get("DB_NAME") or os.environ.get("MYSQL_DATABASE", "")

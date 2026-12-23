@@ -31,6 +31,8 @@ class AuthRouter:
         bp = self.blueprint
         # HTML routes
         bp.add_url_rule("/", view_func=self.landing, methods=["GET"])
+        bp.add_url_rule("/companies", view_func=self.companies, methods=["GET"])
+        bp.add_url_rule("/about", view_func=self.about, methods=["GET"])
         bp.add_url_rule("/register", view_func=self.register, methods=["GET", "POST"])
         bp.add_url_rule("/verify/<token>", view_func=self.verify_email, methods=["GET"])
         bp.add_url_rule("/login", view_func=self.login, methods=["GET", "POST"])
@@ -51,6 +53,10 @@ class AuthRouter:
         bp.add_url_rule("/api/auth/change-password", view_func=self.api_change_password, methods=["POST"])
 
     def landing(self):
+        user = getattr(g, "current_user", None)
+        if user:
+            return self._redirect_by_role(user["role"])
+
         jobs_model = JobModel(self._db())
         featured_jobs = jobs_model.get_featured_jobs(limit=6)
         locations = current_app.config.get("ALLOWED_LOCATIONS", [])
@@ -59,6 +65,25 @@ class AuthRouter:
             featured_jobs=featured_jobs,
             locations=locations,
         )
+    def companies(self):
+        jobs = JobModel(self._db()).get_featured_jobs(limit=100)
+        grouped = {}
+        for job in jobs:
+            name = job.get("company_name")
+            if not name:
+                continue
+            entry = grouped.setdefault(
+                name,
+                {"name": name, "location": job.get("company_location"), "roles": 0},
+            )
+            entry["roles"] += 1
+        return render_template(
+            "companies.html",
+            companies=sorted(grouped.values(), key=lambda c: c["name"]),
+        )
+
+    def about(self):
+        return render_template("about.html")
 
     def register(self):
         if getattr(g, "current_user", None):
@@ -108,10 +133,12 @@ class AuthRouter:
 
     @staticmethod
     def _redirect_by_role(role: str):
+        if role == "admin":
+            return redirect(url_for("admin.dashboard"))
+
         if role == "employer":
             return redirect(url_for("jobs.employer_dashboard"))
-        if role == "admin":
-            return redirect(url_for("jobs.list_jobs"))
+
         return redirect(url_for("jobs.list_jobs"))
 
     def logout(self):

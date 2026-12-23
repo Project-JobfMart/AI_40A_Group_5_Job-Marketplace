@@ -655,9 +655,62 @@
       if (form) form.submit();
     });
   }
-})();
+  // Employer dashboard table sorting
+  document.querySelectorAll("table[data-sortable-table]").forEach(function (table) {
+    const tbody = table.querySelector("tbody");
+    const headers = table.querySelectorAll("thead .sort-header");
 
-// Story 25: Quick-add skill from guidance page
+    if (!tbody) return;
+
+    headers.forEach(function (button) {
+      button.addEventListener("click", function () {
+        const columnIndex = button.closest("th").cellIndex;
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+
+        const ascending = button.dataset.sortDirection !== "asc";
+
+        headers.forEach(function (otherButton) {
+          delete otherButton.dataset.sortDirection;
+          otherButton.closest("th").removeAttribute("aria-sort");
+        });
+
+        button.dataset.sortDirection = ascending ? "asc" : "desc";
+        button.closest("th").setAttribute(
+          "aria-sort",
+          ascending ? "ascending" : "descending"
+        );
+
+        rows.sort(function (rowA, rowB) {
+          const cellA = rowA.cells[columnIndex];
+          const cellB = rowB.cells[columnIndex];
+
+          let valueA = cellA ? cellA.textContent.trim() : "";
+          let valueB = cellB ? cellB.textContent.trim() : "";
+
+          let comparison;
+
+          if (columnIndex === 4) {
+            const numberA = parseInt(valueA.match(/\d+/)?.[0] || "0", 10);
+            const numberB = parseInt(valueB.match(/\d+/)?.[0] || "0", 10);
+            comparison = numberA - numberB;
+          } else {
+            comparison = valueA.localeCompare(valueB, undefined, {
+              numeric: true,
+              sensitivity: "base"
+            });
+          }
+
+          return ascending ? comparison : -comparison;
+        });
+
+        rows.forEach(function (row) {
+          tbody.appendChild(row);
+        });
+      });
+    });
+  });
+
+  // Story 25: Quick-add skill from guidance page
   document.querySelectorAll("form[data-api-quick-skill]").forEach(function (form) {
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
@@ -694,6 +747,17 @@
       const resp = await apiJson("/api/admin/jobs/" + encodeURIComponent(jobId) + "/moderate", "POST", {
         status: nextStatus,
         reason: reason,
+ // Story 29: Async Admin user activate/deactivate toggle
+  document.querySelectorAll("form[data-api-user-toggle]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const userId = form.getAttribute("data-api-user-toggle");
+      const activeInput = form.querySelector('input[name="active"]');
+      const wantActive = activeInput ? activeInput.value === "1" : false;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      const resp = await apiJson("/api/admin/users/" + encodeURIComponent(userId) + "/toggle", "POST", {
+        active: wantActive,
       });
       if (btn) btn.disabled = false;
       if (resp.ok) {
@@ -716,3 +780,36 @@
       }
     });
   });
+        const badge = row ? row.querySelector(".user-status-badge") : null;
+        if (badge) {
+          badge.textContent = wantActive ? "Active" : "Deactivated";
+          badge.className =
+            "badge user-status-badge " + (wantActive ? "badge-success" : "badge-danger");
+        }
+        if (activeInput) activeInput.value = wantActive ? "0" : "1";
+        if (btn) {
+          btn.textContent = wantActive ? "Deactivate" : "Activate";
+          btn.className = "btn btn-sm " + (wantActive ? "btn-danger" : "btn-secondary");
+        }
+        showToast("success", resp.data.message || "User status updated.");
+      } else {
+        showToast("error", resp.data.message || "Action failed. Retry.");
+      }
+    });
+  });
+  // Story 28: CSV validation hint for Evaluation & Taxonomy uploads
+  ["pairs_csv", "taxonomy_csv"].forEach(function (id) {
+    const csvInput = document.getElementById(id);
+    if (!csvInput) return;
+    csvInput.addEventListener("change", function () {
+      const file = csvInput.files && csvInput.files[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        showToast("error", "Select a valid .csv file.");
+        csvInput.value = "";
+        return;
+      }
+      showToast("success", "Selected CSV: " + file.name);
+    });
+  });
+})();

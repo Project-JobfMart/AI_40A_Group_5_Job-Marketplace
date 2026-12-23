@@ -391,6 +391,34 @@ def test_story_21_rule_based_match_five_weighted_scores(ctx):
     assert 0 <= m["total"] <= 100
     assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]
 
+def test_story_27_applicant_ranking_sorted_with_reasons(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python", "Flask"), owner_email="e27@np.org")
+    _seed_user(db, role="seeker", email="strong@np.org", name="Strong Cand")
+    _seed_user(db, role="seeker", email="weak@np.org", name="Weak Cand")
+    c1, c2, ce = app.test_client(), app.test_client(), app.test_client()
+    _, b1 = _api_login(c1, "strong@np.org", "Password123!")
+    _, b2 = _api_login(c2, "weak@np.org", "Password123!")
+    c1.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c1.post("/api/seeker/skills", json={"skill_name": "Flask", "level": "Advanced"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c1.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Strong"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c2.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Weak"}, headers={"X-CSRF-Token": b2["csrf_token"]})
+    _api_login(ce, "e27@np.org", "Password123!")
+    ranked = ce.get(f"/api/employer/jobs/{jid}/rank?mode=rules").get_json()["applicants"]
+    assert ranked[0]["candidate_name"] == "Strong Cand"
+    assert ranked[0]["match"]["total"] >= ranked[1]["match"]["total"]
+
+def test_story_26_employer_dashboard_counts(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="e26@np.org")
+    _seed_user(db, role="seeker", email="s26@np.org")
+    cs, ce = app.test_client(), app.test_client()
+    _, bs = _api_login(cs, "s26@np.org", "Password123!")
+    cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]})
+    _api_login(ce, "e26@np.org", "Password123!")
+    dash = ce.get("/api/employer/dashboard").get_json()
+    assert dash["stats"]["open_jobs"] == 1 and dash["stats"]["total_applicants"] == 1
+
 def test_story_25_skill_guidance_missing_skills(ctx):
     app, db = ctx
     _seed_employer_job(db, skills=("Python", "Docker", "Kubernetes"))
@@ -412,3 +440,31 @@ def test_story_30_admin_moderation_and_audit_logs(ctx):
     mod = ca.get("/api/admin/moderation").get_json()
     assert mod["jobs"][0]["status"] == "removed"
     assert any(l["action"] == "moderate_job_removed" for l in mod["audit_logs"])
+def test_story_29_admin_user_search_and_deactivate(ctx):
+    app, db = ctx
+    uid = _seed_user(db, role="seeker", email="target@np.org", name="Target User")
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    assert len(ca.get("/api/admin/users?q=Target").get_json()["users"]) >= 1
+    assert ca.post(f"/api/admin/users/{uid}/toggle", json={"active": False}, headers={"X-CSRF-Token": ba["csrf_token"]}).status_code == 200
+    assert _api_login(app.test_client(), "target@np.org", "Password123!")[0].status_code == 401
+
+def test_story_28_evaluation_metrics_and_ablation(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    uid = _seed_user(db, role="seeker", email="ev@np.org")
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    assert ca.get("/api/admin/evaluation/report").get_json()["status"] == "waiting_for_data"
+    ca.post(
+        "/api/admin/evaluation/taxonomy",
+        json={"csv_text": "source_skill,target_skill,relation_type,similarity_weight,source_standard\nFlask,Django,sibling,0.75,ESCO"},
+        headers={"X-CSRF-Token": ba["csrf_token"]},
+    )
+    ca.post(
+        "/api/admin/evaluation/pairs",
+        json={"csv_text": f"job_id,candidate_user_id,relevance_label,notes,labeled_by\n{jid},{uid},2,Great,Group5"},
+        headers={"X-CSRF-Token": ba["csrf_token"]},
+    )
+    rep = ca.get("/api/admin/evaluation/report").get_json()
+    assert rep["status"] == "ready" and "hybrid" in rep["modes"] and rep["modes"]["hybrid"]["ndcg@3"] == 1.0

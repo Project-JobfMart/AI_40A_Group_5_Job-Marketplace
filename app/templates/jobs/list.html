@@ -1,103 +1,605 @@
+
 {% extends "base.html" %}
+{% from "macros/ui.html" import role_sidebar %}
+
 {% block title %}Browse Jobs - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="container section">
-  <div class="card-header">
-    <div>
-      <h1 style="margin:0;">Open Jobs</h1>
-      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Showing {{ total }} open role(s).</p>
-    </div>
-  </div>
 
-  <form method="get" action="{{ url_for('jobs.list_jobs') }}" class="card" style="margin-bottom:1.5rem;">
-    <div class="form-grid form-grid-2">
-      <div class="form-group">
-        <label for="q" class="form-label">Keyword (title, skill, or company)</label>
-        <input id="q" name="q" type="search" value="{{ filters.q }}" class="form-control" placeholder="Python, React, or company name">
-      </div>
-      <div class="form-group">
-        <label for="location" class="form-label">Location</label>
-        <select id="location" name="location" class="form-control">
-          <option value="">All locations</option>
-          {% for loc in locations %}
-            <option value="{{ loc }}" {% if filters.location == loc %}selected{% endif %}>{{ loc }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="type" class="form-label">Employment type</label>
-        <select id="type" name="type" class="form-control">
-          <option value="">All types</option>
-          {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
-            <option value="{{ jt }}" {% if filters.type == jt %}selected{% endif %}>{{ jt }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="max_exp" class="form-label">Maximum required experience (years)</label>
-        <input id="max_exp" name="max_exp" type="number" min="0" value="{{ filters.max_exp }}" class="form-control">
-      </div>
-      <div class="form-group">
-        <label for="sort" class="form-label">Sort by</label>
-        <select id="sort" name="sort" class="form-control">
-          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest</option>
-          <option value="salary_desc" {% if filters.sort == 'salary_desc' %}selected{% endif %}>Salary</option>
-          <option value="experience_asc" {% if filters.sort == 'experience_asc' %}selected{% endif %}>Experience</option>
-          <option value="title_asc" {% if filters.sort == 'title_asc' %}selected{% endif %}>Title</option>
-        </select>
-      </div>
-      <div class="form-group" style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:0.5rem;">
-        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Clear</a>
-        <button type="submit" class="btn btn-primary">Search jobs</button>
-      </div>
-    </div>
-  </form>
+<style>
+/* =====================================
+   JOBMART JOB LISTING REDESIGN
+===================================== */
 
-  {% if jobs %}
-    <div class="grid-cards">
-      {% for job in jobs %}
-        <article class="card">
-          <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">
-            <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a>
-          </h2>
-          <div style="font-weight:600;">{{ job.company_name }}</div>
-          <div class="meta-inline" style="margin-top:0.35rem;">
-            <span>{{ job.location }}</span> &middot;
-            <span>{{ job.type }}</span> &middot;
-            <span>{{ job.min_experience }}+ yrs</span> &middot;
-            <span>{{ job.education }}</span> &middot;
-            <span>{{ job.salary }}</span>
-          </div>
-          <p style="margin:0.75rem 0; color:var(--text-muted); font-size:0.93rem;">
-            {{ job.description[:190] }}{% if job.description|length > 190 %}...{% endif %}
-          </p>
-          <div style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.75rem;">
-            {% for skill in job.skills %}
-              <span class="badge badge-indigo">{{ skill.name }}</span>
-            {% endfor %}
-          </div>
-          <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}" class="btn btn-primary btn-sm">View job</a>
-        </article>
-      {% endfor %}
-    </div>
-    {% if total_pages > 1 %}
-      <nav class="pagination" aria-label="Job list pagination">
-        {% for p in range(1, total_pages + 1) %}
-          <a
-            href="{{ url_for('jobs.list_jobs', page=p, q=filters.q, location=filters.location, type=filters.type, max_exp=filters.max_exp, sort=filters.sort) }}"
-            class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
-            {% if p == page %}aria-current="page"{% endif %}
-          >{{ p }}</a>
-        {% endfor %}
-      </nav>
+.job-listing-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.job-listing-heading {
+    margin-bottom: 22px;
+}
+
+.job-listing-heading h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    color: var(--text);
+}
+
+.job-listing-heading p {
+    margin: 7px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+/* Search section */
+
+.job-filter-card {
+    margin-bottom: 26px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.job-filter-card .form-grid {
+    gap: 17px;
+}
+
+/* Three-column job layout */
+
+.job-results-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+/* Entire clickable card */
+
+.job-card-link {
+    display: block;
+    min-width: 0;
+    height: 100%;
+    color: inherit;
+    text-decoration: none !important;
+    border-radius: 15px;
+    outline-offset: 4px;
+}
+
+.job-card-link:hover,
+.job-card-link:focus,
+.job-card-link:visited,
+.job-card-link:active {
+    text-decoration: none !important;
+    color: inherit;
+}
+
+.job-card-link * {
+    text-decoration: none !important;
+}
+
+.job-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 320px;
+    padding: 20px 18px 18px;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface);
+    transition:
+        transform 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease;
+    cursor: pointer;
+}
+
+.job-card-link:hover .job-card {
+    transform: translateY(-5px);
+    border-color: var(--primary);
+    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.12);
+}
+
+.job-card-link:focus-visible {
+    outline: 3px solid var(--primary);
+}
+
+/* Company logo */
+
+.job-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.job-company-logo {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--surface-subtle, #eff6ff);
+    color: var(--primary, #2563eb);
+    font-size: 23px;
+    font-weight: 800;
+}
+
+/* Match percentage */
+
+.job-match-badge {
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #e8f1ff;
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+/* Job information */
+
+.job-card-title {
+    margin: 0 0 5px;
+    color: var(--primary, #2563eb);
+    font-size: 19px;
+    line-height: 1.35;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.job-card-company {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 550;
+}
+
+.job-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 15px;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.job-meta-dot {
+    color: var(--text-muted);
+}
+
+/* Description */
+
+.job-card-description {
+    margin: 15px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+/* Skills */
+
+.job-card-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 15px;
+}
+
+.job-card-skills .badge {
+    font-size: 11px;
+    padding: 5px 9px;
+}
+
+/* Bottom button */
+
+.job-card-footer {
+    margin-top: auto;
+    padding-top: 22px;
+}
+
+.job-card-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 9px;
+    background: var(--primary, #2563eb);
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    transition: background 0.2s ease;
+}
+
+.job-card-link:hover .job-card-view {
+    background: var(--primary-hover, #1d4ed8);
+}
+
+/* Pagination */
+
+.job-listing-page .pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 28px;
+}
+
+/* Responsive */
+
+@media (max-width: 1050px) {
+    .job-results-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .job-results-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .job-card {
+        min-height: 280px;
+    }
+
+    .job-filter-card {
+        padding: 15px;
+    }
+
+    .job-listing-heading h1 {
+        font-size: 23px;
+    }
+}
+
+/* Dark theme */
+
+[data-theme="dark"] .job-card {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+[data-theme="dark"] .job-card-link:hover .job-card {
+    border-color: #60a5fa;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .job-company-logo {
+    background: #17283a;
+    color: #60a5fa;
+}
+
+[data-theme="dark"] .job-match-badge {
+    background: #172f4c;
+    color: #93c5fd;
+}
+</style>
+
+<div class="container {{ 'workspace-layout' if current_user else 'section' }}">
+
+    {% if current_user %}
+        {{ role_sidebar(current_user.role, 'jobs') }}
     {% endif %}
-  {% else %}
-    <div class="empty-state card">
-      <h2 style="margin-top:0;">No matching jobs found</h2>
-      <p>Try changing your keyword or filters.</p>
-      <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-secondary">Reset filters</a>
-    </div>
-  {% endif %}
+
+    <main class="job-listing-page">
+
+        <!-- PAGE HEADING -->
+
+        <div class="job-listing-heading">
+            <h1>Explore Opportunities</h1>
+            <p>
+                Discover your next career opportunity.
+                Showing {{ total }} open role(s).
+            </p>
+        </div>
+
+        <!-- SEARCH AND FILTERS -->
+
+        <form method="get"
+              action="{{ url_for('jobs.list_jobs') }}"
+              class="card job-filter-card">
+
+            <div class="form-grid form-grid-2">
+
+                <div class="form-group">
+                    <label for="q" class="form-label">
+                        Keyword (title, skill, or company)
+                    </label>
+
+                    <input id="q"
+                           name="q"
+                           type="search"
+                           value="{{ filters.q }}"
+                           class="form-control"
+                           placeholder="Python, React, or company name">
+                </div>
+
+                <div class="form-group">
+                    <label for="location" class="form-label">
+                        Location
+                    </label>
+
+                    <select id="location"
+                            name="location"
+                            class="form-control">
+
+                        <option value="">All locations</option>
+
+                        {% for loc in locations %}
+                            <option value="{{ loc }}"
+                                {% if filters.location == loc %}selected{% endif %}>
+                                {{ loc }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="type" class="form-label">
+                        Employment type
+                    </label>
+
+                    <select id="type"
+                            name="type"
+                            class="form-control">
+
+                        <option value="">All types</option>
+
+                        {% for jt in ['Full-time', 'Part-time', 'Internship', 'Contract', 'Remote'] %}
+                            <option value="{{ jt }}"
+                                {% if filters.type == jt %}selected{% endif %}>
+                                {{ jt }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="max_exp" class="form-label">
+                        Maximum required experience (years)
+                    </label>
+
+                    <input id="max_exp"
+                           name="max_exp"
+                           type="number"
+                           min="0"
+                           value="{{ filters.max_exp }}"
+                           class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label for="sort" class="form-label">
+                        Sort by
+                    </label>
+
+                    <select id="sort"
+                            name="sort"
+                            class="form-control">
+
+                        <option value="newest"
+                            {% if filters.sort == 'newest' %}selected{% endif %}>
+                            Newest
+                        </option>
+
+                        <option value="salary_desc"
+                            {% if filters.sort == 'salary_desc' %}selected{% endif %}>
+                            Salary
+                        </option>
+
+                        <option value="experience_asc"
+                            {% if filters.sort == 'experience_asc' %}selected{% endif %}>
+                            Experience
+                        </option>
+
+                        <option value="title_asc"
+                            {% if filters.sort == 'title_asc' %}selected{% endif %}>
+                            Title
+                        </option>
+
+                    </select>
+                </div>
+
+                <div class="form-group"
+                     style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:10px;">
+
+                    <a href="{{ url_for('jobs.list_jobs') }}"
+                       class="btn btn-secondary">
+                        Clear
+                    </a>
+
+                    <button type="submit" class="btn btn-primary">
+                        Search jobs
+                    </button>
+
+                </div>
+
+            </div>
+        </form>
+
+        <!-- JOB CARDS -->
+
+        {% if jobs %}
+
+            <div class="job-results-grid">
+
+                {% for job in jobs %}
+
+                    {% set match = match_scores.get(job.id) if match_scores else none %}
+
+                    <!-- WHOLE CARD IS CLICKABLE -->
+
+                    <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}"
+                       class="job-card-link"
+                       aria-label="View {{ job.title }} at {{ job.company_name }}">
+
+                        <article class="job-card">
+
+                            <!-- LOGO AND MATCH SCORE -->
+
+                            <div class="job-card-top">
+
+                                <div class="job-company-logo">
+                                    {{ (job.company_name or 'J')[:1]|upper }}
+                                </div>
+
+                                {% if current_user and current_user.role == 'seeker' and match %}
+
+                                    <span class="job-match-badge">
+                                        {{ match.get('total', 0)|round|int }}% Match
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
+
+                            <!-- TITLE -->
+
+                            <h2 class="job-card-title">
+                                {{ job.title }}
+                            </h2>
+
+                            <p class="job-card-company">
+                                {{ job.company_name }}
+                            </p>
+
+                            <!-- JOB DETAILS -->
+
+                            <div class="job-card-meta">
+
+                                <span>{{ job.location }}</span>
+                                <span class="job-meta-dot">·</span>
+
+                                <span>{{ job.type }}</span>
+                                <span class="job-meta-dot">·</span>
+
+                                <span>{{ job.min_experience }}+ yrs</span>
+
+                                <span class="job-meta-dot">·</span>
+
+                                <span>{{ job.education }}</span>
+
+                                <span class="job-meta-dot">·</span>
+
+                                <span>{{ job.salary or 'Not disclosed' }}</span>
+
+                            </div>
+
+                            <!-- DESCRIPTION -->
+
+                            <p class="job-card-description">
+                                {{ job.description[:120] }}
+
+                                {% if job.description|length > 120 %}
+                                    ...
+                                {% endif %}
+                            </p>
+
+                            <!-- SKILLS -->
+
+                            {% if job.skills %}
+
+                                <div class="job-card-skills">
+
+                                    {% for skill in job.skills[:3] %}
+
+                                        <span class="badge badge-indigo">
+                                            {{ skill.name }}
+                                        </span>
+
+                                    {% endfor %}
+
+                                    {% if job.skills|length > 3 %}
+
+                                        <span class="badge badge-neutral">
+                                            +{{ job.skills|length - 3 }} more
+                                        </span>
+
+                                    {% endif %}
+
+                                </div>
+
+                            {% endif %}
+
+                            <!-- VIEW JOB -->
+
+                            <div class="job-card-footer">
+                                <span class="job-card-view">
+                                    View job →
+                                </span>
+                            </div>
+
+                        </article>
+
+                    </a>
+
+                {% endfor %}
+
+            </div>
+
+            <!-- PAGINATION -->
+
+            {% if total_pages > 1 %}
+
+                <nav class="pagination" aria-label="Job list pagination">
+
+                    {% for p in range(1, total_pages + 1) %}
+
+                        <a href="{{ url_for(
+                                'jobs.list_jobs',
+                                page=p,
+                                q=filters.q,
+                                location=filters.location,
+                                type=filters.type,
+                                max_exp=filters.max_exp,
+                                sort=filters.sort
+                            ) }}"
+                           class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-secondary{% endif %} tabular"
+                           {% if p == page %}aria-current="page"{% endif %}>
+
+                            {{ p }}
+
+                        </a>
+
+                    {% endfor %}
+
+                </nav>
+
+            {% endif %}
+
+        {% else %}
+
+            <div class="empty-state card">
+
+                <h2 style="margin-top:0;">
+                    No matching jobs found
+                </h2>
+
+                <p>
+                    Try changing your keyword or filters.
+                </p>
+
+                <a href="{{ url_for('jobs.list_jobs') }}"
+                   class="btn btn-secondary">
+                    Reset filters
+                </a>
+
+            </div>
+
+        {% endif %}
+
+    </main>
+
 </div>
+
 {% endblock %}

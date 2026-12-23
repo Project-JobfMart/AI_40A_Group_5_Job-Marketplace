@@ -29,17 +29,36 @@ class ProfileModel(BaseModel):
         return {"job_types": [], "min_salary_npr": 0, "remote_preferred": False}
 
     def get_candidate_profile(self, user_id: int) -> Optional[Dict[str, Any]]:
-        row = self.db.fetch_one(
-            """
-            SELECT u.id AS user_id, u.name, u.email,
-                   cp.headline, cp.education, cp.experience_years, cp.location,
-                   cp.preferences_json, cp.cv_filename, cp.cv_path, cp.updated_at
-            FROM users u
-            LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
-            WHERE u.id = %s
-            """,
-            (int(user_id),),
-        )
+        try:
+            row = self.db.fetch_one(
+                """
+                SELECT u.id AS user_id, u.name, u.email,
+                       cp.headline, cp.education, cp.experience_years, cp.location,
+                       cp.preferences_json, cp.cv_filename, cp.cv_path, cp.photo_path,
+                       cp.updated_at
+                FROM users u
+                LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+                WHERE u.id = %s
+                """,
+                (int(user_id),),
+            )
+        except Exception as exc:
+            if "photo_path" not in str(exc):
+                raise
+            row = self.db.fetch_one(
+                """
+                SELECT u.id AS user_id, u.name, u.email,
+                       cp.headline, cp.education, cp.experience_years, cp.location,
+                       cp.preferences_json, cp.cv_filename, cp.cv_path,
+                       cp.updated_at
+                FROM users u
+                LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+                WHERE u.id = %s
+                """,
+                (int(user_id),),
+            )
+            if row is not None:
+                row["photo_path"] = None
         if not row:
             return None
         row["preferences"] = self._parse_preferences(row.get("preferences_json"))
@@ -100,6 +119,31 @@ class ProfileModel(BaseModel):
             (cv_filename, cv_path, int(user_id)),
         )
 
+    def update_photo_path(self, user_id: int, photo_path: str) -> int:
+        existing = self.db.fetch_one(
+            "SELECT user_id FROM candidate_profiles WHERE user_id = %s",
+            (int(user_id),),
+        )
+        if not existing:
+            self.upsert_candidate_profile(
+                user_id=int(user_id),
+                headline="",
+                education="Bachelors",
+                experience_years=0,
+                location="Kathmandu",
+                preferences={"job_types": [], "min_salary_npr": 0, "remote_preferred": False},
+            )
+        return self.db.execute(
+            "UPDATE candidate_profiles SET photo_path = %s WHERE user_id = %s",
+            (photo_path, int(user_id)),
+        )
+
+    def update_company_logo(self, owner_id: int, logo_path: str) -> int:
+        return self.db.execute(
+            "UPDATE companies SET logo_path = %s WHERE owner_id = %s",
+            (logo_path, int(owner_id)),
+        )
+
     def get_candidate_skills(self, user_id: int) -> List[Dict[str, Any]]:
         return self.db.fetch_all(
             """
@@ -156,14 +200,14 @@ class ProfileModel(BaseModel):
 
     def get_company_by_owner(self, owner_id: int) -> Optional[Dict[str, Any]]:
         return self.db.fetch_one(
-            "SELECT id, owner_id, name, description, location, website, created_at "
+            "SELECT id, owner_id, name, description, location, website, logo_path, created_at "
             "FROM companies WHERE owner_id = %s",
             (int(owner_id),),
         )
 
     def get_company_by_id(self, company_id: int) -> Optional[Dict[str, Any]]:
         return self.db.fetch_one(
-            "SELECT id, owner_id, name, description, location, website, created_at "
+            "SELECT id, owner_id, name, description, location, website, logo_path, created_at "
             "FROM companies WHERE id = %s",
             (int(company_id),),
         )
