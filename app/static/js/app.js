@@ -679,3 +679,40 @@
       }
     });
   });
+
+   // Story 30: Async Admin job moderation toggle
+  document.querySelectorAll("form[data-api-job-moderate]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const jobId = form.getAttribute("data-api-job-moderate");
+      const statusInput = form.querySelector('input[name="status"]');
+      const reasonInput = form.querySelector('input[name="reason"]');
+      const nextStatus = statusInput ? statusInput.value : "removed";
+      const reason = reasonInput ? reasonInput.value : "";
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      const resp = await apiJson("/api/admin/jobs/" + encodeURIComponent(jobId) + "/moderate", "POST", {
+        status: nextStatus,
+        reason: reason,
+      });
+      if (btn) btn.disabled = false;
+      if (resp.ok) {
+        const row = form.closest("tr");
+        const badge = row ? row.querySelector(".job-mod-status") : null;
+        if (badge) {
+          badge.textContent = nextStatus;
+          badge.className =
+            "badge job-mod-status " + (nextStatus === "open" ? "badge-success" : "badge-danger");
+        }
+        if (statusInput) statusInput.value = nextStatus === "removed" ? "open" : "removed";
+        if (btn) {
+          btn.textContent = nextStatus === "removed" ? "Restore open" : "Remove job";
+          btn.className = "btn btn-sm " + (nextStatus === "removed" ? "btn-secondary" : "btn-danger");
+        }
+        if (reasonInput) reasonInput.value = "";
+        showToast("success", resp.data.message || "Moderation action logged.");
+      } else {
+        showToast("error", resp.data.message || "Moderation failed. Retry.");
+      }
+    });
+  });
