@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 {% from "macros/ui.html" import role_sidebar %}
 {% block title %}My Applications — {{ app_name }}{% endblock %}
@@ -8,20 +9,35 @@
 
   <section class="card">
     <h1 style="margin-top:0;">My Applications & Status Timeline</h1>
-    <p style="color:var(--text-muted);">Track every application in real time as employers review your profile.</p>
+    <p style="color:var(--text-muted);">
+      Track every application in real time as employers review your profile.
+    </p>
 
     {% if applications %}
       <div class="grid-cards">
         {% for app_item in applications %}
           <article class="card">
+
             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
               <div>
                 <h2 style="margin:0; font-size:1.1rem;">
-                  <a href="{{ url_for('jobs.job_detail', job_id=app_item.job_id) }}">{{ app_item.job_title }}</a>
+                  <a href="{{ url_for('jobs.job_detail', job_id=app_item.job_id) }}">
+                    {{ app_item.job_title }}
+                  </a>
                 </h2>
-                <div class="meta-inline">{{ app_item.company_name }} &middot; {{ app_item.job_location }} &middot; {{ app_item.job_type }}</div>
+
+                <div class="meta-inline">
+                  {{ app_item.company_name }} &middot;
+                  {{ app_item.job_location }} &middot;
+                  {{ app_item.job_type }}
+                </div>
               </div>
-              <span class="badge {% if app_item.status == 'Rejected' %}badge-danger{% elif app_item.status == 'Offered' %}badge-success{% else %}badge-indigo{% endif %}">
+
+              <span class="badge
+                {% if app_item.status == 'Rejected' %}badge-danger
+                {% elif app_item.status == 'Offered' %}badge-success
+                {% elif app_item.status == 'Interview' %}badge-success
+                {% else %}badge-indigo{% endif %}">
                 {{ app_item.status }}
               </span>
             </div>
@@ -32,22 +48,98 @@
               </div>
             {% else %}
               {% set cur_idx = pipeline_stages.index(app_item.status) if app_item.status in pipeline_stages else 0 %}
+
               <div class="timeline" aria-label="Application progress timeline">
                 {% for stage in pipeline_stages %}
                   {% set st_idx = loop.index0 %}
-                  <div class="timeline-step {% if st_idx < cur_idx %}is-done{% elif st_idx == cur_idx %}is-current{% endif %}">
+                  <div class="timeline-step
+                    {% if st_idx < cur_idx %}is-done
+                    {% elif st_idx == cur_idx %}is-current{% endif %}">
                     {{ stage }}
                   </div>
                 {% endfor %}
               </div>
             {% endif %}
+
+            <!-- Interview details -->
+            {% if app_item.status == 'Interview' and app_item.interview_date %}
+              <div style="
+                margin-top:20px;
+                padding:18px;
+                border:1px solid var(--border-color, #dce3ed);
+                border-radius:12px;
+                background:var(--surface-secondary, #f8fafc);
+              ">
+
+                <h3 style="margin-top:0; margin-bottom:14px;">
+                  <span style="margin-right:6px;">📅</span>
+                  Interview Details
+                </h3>
+
+                <div style="display:grid; gap:12px;">
+
+                  <div>
+                    <strong>Interview Date:</strong>
+                    {{ app_item.interview_date.strftime('%B %d, %Y') if app_item.interview_date.strftime is defined else app_item.interview_date }}
+                  </div>
+
+                  <div>
+                    <strong>Interview Time:</strong>
+                    {{ app_item.interview_time }}
+                  </div>
+
+                  <div>
+                    <strong>Interview Type:</strong>
+                    {{ app_item.interview_type }}
+                  </div>
+
+                  {% if app_item.interview_type == 'Online' and app_item.meeting_link %}
+                    <div>
+                      <strong>Meeting Link:</strong><br>
+                      <a href="{{ app_item.meeting_link }}"
+                         target="_blank"
+                         rel="noopener noreferrer"
+                         class="btn btn-primary btn-sm"
+                         style="margin-top:6px;">
+                        Join Online Interview
+                      </a>
+                    </div>
+                  {% elif app_item.interview_type == 'In-person' and app_item.interview_location %}
+                    <div>
+                      <strong>Interview Location:</strong>
+                      {{ app_item.interview_location }}
+                    </div>
+                  {% endif %}
+
+                  {% if app_item.interview_instructions %}
+                    <div>
+                      <strong>Additional Instructions:</strong>
+                      <p style="margin:5px 0 0; color:var(--text-muted);">
+                        {{ app_item.interview_instructions }}
+                      </p>
+                    </div>
+                  {% endif %}
+
+                </div>
+              </div>
+
+            {% elif app_item.status == 'Interview' %}
+              <div class="toast" style="margin-top:15px;">
+                Your application has moved to the interview stage.
+                Interview details have not been added yet.
+              </div>
+            {% endif %}
+
           </article>
         {% endfor %}
       </div>
+
     {% else %}
       <div class="empty-state">
         <p>You have not applied to any jobs yet.</p>
-        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-primary">Explore Open Roles</a>
+        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-primary">
+          Explore Open Roles
+        </a>
       </div>
     {% endif %}
   </section>

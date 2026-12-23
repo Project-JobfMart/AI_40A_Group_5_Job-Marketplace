@@ -1,0 +1,41 @@
+{% extends "landing.html" %}
+{% block title %}About — {{ app_name }}{% endblock %}
+
+{% block content %}
+<style>
+.landing-container { width: min(1120px, calc(100% - 40px)); margin: auto; }
+.pg { background: #f3f5f9; padding: 48px 0 64px; min-height: 60vh; }
+.pg h1 { font-size: 32px; letter-spacing: -0.02em; margin: 0 0 12px; color: #172033; }
+.pg-lead { color: #475569; font-size: 16px; line-height: 1.7; max-width: 680px; margin: 0 0 32px; }
+.ab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.ab-card { background: #fff; border: 1px solid #e5e8ee; border-radius: 14px; padding: 22px; }
+.ab-card h3 { margin: 0 0 8px; font-size: 16px; color: #172033; }
+.ab-card p { margin: 0; font-size: 14px; line-height: 1.6; color: #737b8a; }
+</style>
+
+<section class="pg">
+  <div class="landing-container">
+    <h1>About JobMart Nepal</h1>
+    <p class="pg-lead">
+      JobMart connects students, fresh graduates and early-career talent in Nepal
+      with verified employers. Every job match comes with a clear score breakdown,
+      so candidates know why a role fits and employers can rank applicants by evidence.
+    </p>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h3>Transparent matching</h3>
+        <p>Five weighted dimensions: skills, experience, education, location and preferences.</p>
+      </div>
+      <div class="ab-card">
+        <h3>Built for Nepal</h3>
+        <p>Nepali cities, NPR salaries and local degrees such as BSc CSIT and BE Computer.</p>
+      </div>
+      <div class="ab-card">
+        <h3>Two-way fit</h3>
+        <p>Candidates see how they match a role, and employers see how applicants match theirs.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

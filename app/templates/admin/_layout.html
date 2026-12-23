@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+  .admin-shell { display:grid; grid-template-columns:230px minmax(0,1fr); gap:1.5rem; align-items:start; }
+  .admin-side { padding:1rem; position:sticky; top:5rem; align-self:start; max-height:calc(100vh - 6rem); overflow-y:auto; }
+  .admin-side-label { font-size:.8rem; color:var(--text-muted); margin:0 .5rem .5rem; }
+  .admin-side a { display:block; padding:.6rem .75rem; border-radius:8px; font-weight:500; color:inherit; text-decoration:none; }
+  .admin-side a:hover { background:rgba(37,99,235,.06); }
+  .admin-side a.active { background:rgba(37,99,235,.12); color:#1d4ed8; }
+  .admin-title { margin:0 0 1rem; font-size:1.7rem; }
+  .admin-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1rem; margin-bottom:1rem; }
+  .admin-stat { padding:1rem 1.25rem; }
+  .admin-stat small { color:var(--text-muted); display:block; }
+  .admin-stat strong { font-size:1.9rem; line-height:1.3; }
+  .admin-filter { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-bottom:1rem; }
+  .admin-filter input[type=search] { flex:1 1 220px; }
+  .admin-table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .admin-table th { text-align:left; background:rgba(100,116,139,.08); padding:.7rem .9rem; font-weight:600; }
+  .admin-table td { padding:.75rem .9rem; border-top:1px solid var(--border); vertical-align:middle; }
+  .admin-table .sub { color:var(--text-muted); font-size:.8rem; }
+  .admin-table .num { text-align:right; }
+  .admin-table .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.82rem; }
+  .admin-table tr.is-best td { background:rgba(37,99,235,.06); color:#1d4ed8; font-weight:600; }
+  .pill { display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.75rem; font-weight:500; }
+  .pill-ok { background:#e7f7ee; color:#15803d; }
+  .pill-bad { background:#fdeaea; color:#b91c1c; }
+  .pill-info { background:#e8f1fb; color:#1d4ed8; }
+  .pill-role { background:#eef0fb; color:#4338ca; }
+  .pill-emp { background:#e6f4fb; color:#0369a1; }
+  .txt-ok { color:#15803d; } .txt-pending { color:#b45309; }
+  .admin-pager { display:flex; gap:.4rem; margin-top:1rem; flex-wrap:wrap; align-items:center; }
+  .admin-pager a, .admin-pager span { padding:.3rem .7rem; border:1px solid var(--border); border-radius:6px; text-decoration:none; color:inherit; }
+  .admin-pager .cur { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+  .admin-inline { display:flex; gap:.5rem; align-items:center; margin:0; }
+  .admin-import { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1rem; margin-top:1rem; }
+  .admin-import textarea { width:100%; min-height:110px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.82rem; }
+  .admin-empty { padding:1.25rem; color:var(--text-muted); }
+  .btn-danger { background:#b91c1c; color:#fff; border:0; }
+  .btn-warn { background:#c2570c; color:#fff; border:0; }
+  @media (max-width:800px) { .admin-shell { grid-template-columns:1fr; } .admin-side { position:static; max-height:none; } .admin-table { display:block; overflow-x:auto; } }
+</style>
+
+<div class="container section">
+  <div class="admin-shell">
+    <aside class="card admin-side">
+      <div class="admin-side-label">Admin</div>
+      <a href="{{ url_for('admin.dashboard') }}"
+         class="{{ 'active' if admin_active == 'dashboard' else '' }}">
+         Dashboard
+      </a>
+   
+    
+
+    
+
+      
+     
+      
+      <a href="{{ url_for('admin.password') }}"
+   class="{{ 'active' if admin_active == 'password' else '' }}">
+   Change password
+</a>
+    </aside>
+    <main>
+      {% block admin_content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% include "admin/_confirm.html" %}
+{% endblock %}

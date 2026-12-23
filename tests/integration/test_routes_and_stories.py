@@ -407,3 +407,14 @@ def test_story_27_applicant_ranking_sorted_with_reasons(ctx):
     ranked = ce.get(f"/api/employer/jobs/{jid}/rank?mode=rules").get_json()["applicants"]
     assert ranked[0]["candidate_name"] == "Strong Cand"
     assert ranked[0]["match"]["total"] >= ranked[1]["match"]["total"]
+
+def test_story_26_employer_dashboard_counts(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, owner_email="e26@np.org")
+    _seed_user(db, role="seeker", email="s26@np.org")
+    cs, ce = app.test_client(), app.test_client()
+    _, bs = _api_login(cs, "s26@np.org", "Password123!")
+    cs.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Hi"}, headers={"X-CSRF-Token": bs["csrf_token"]})
+    _api_login(ce, "e26@np.org", "Password123!")
+    dash = ce.get("/api/employer/dashboard").get_json()
+    assert dash["stats"]["open_jobs"] == 1 and dash["stats"]["total_applicants"] == 1

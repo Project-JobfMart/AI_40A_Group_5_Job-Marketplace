@@ -655,4 +655,59 @@
       if (form) form.submit();
     });
   }
+  // Employer dashboard table sorting
+  document.querySelectorAll("table[data-sortable-table]").forEach(function (table) {
+    const tbody = table.querySelector("tbody");
+    const headers = table.querySelectorAll("thead .sort-header");
+
+    if (!tbody) return;
+
+    headers.forEach(function (button) {
+      button.addEventListener("click", function () {
+        const columnIndex = button.closest("th").cellIndex;
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+
+        const ascending = button.dataset.sortDirection !== "asc";
+
+        headers.forEach(function (otherButton) {
+          delete otherButton.dataset.sortDirection;
+          otherButton.closest("th").removeAttribute("aria-sort");
+        });
+
+        button.dataset.sortDirection = ascending ? "asc" : "desc";
+        button.closest("th").setAttribute(
+          "aria-sort",
+          ascending ? "ascending" : "descending"
+        );
+
+        rows.sort(function (rowA, rowB) {
+          const cellA = rowA.cells[columnIndex];
+          const cellB = rowB.cells[columnIndex];
+
+          let valueA = cellA ? cellA.textContent.trim() : "";
+          let valueB = cellB ? cellB.textContent.trim() : "";
+
+          let comparison;
+
+          if (columnIndex === 4) {
+            const numberA = parseInt(valueA.match(/\d+/)?.[0] || "0", 10);
+            const numberB = parseInt(valueB.match(/\d+/)?.[0] || "0", 10);
+            comparison = numberA - numberB;
+          } else {
+            comparison = valueA.localeCompare(valueB, undefined, {
+              numeric: true,
+              sensitivity: "base"
+            });
+          }
+
+          return ascending ? comparison : -comparison;
+        });
+
+        rows.forEach(function (row) {
+          tbody.appendChild(row);
+        });
+      });
+    });
+  });
+
 })();

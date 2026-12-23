@@ -646,6 +646,13 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   gap: 2px;
+
+  /* Keep sidebar visible while scrolling */
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }
 
 .sidebar-title {
@@ -658,8 +665,8 @@ textarea.form-control {
 .sidebar-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  justify-content: flex-start;
+  gap: 12px;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -945,6 +952,9 @@ textarea.form-control {
 .toast-stack {
   display: grid;
   gap: var(--sp-2);
+  margin: 0;
+}
+.toast-stack:has(.toast) {
   margin: var(--sp-4) 0;
 }
 .toast {
@@ -1137,18 +1147,401 @@ textarea.form-control {
 .auth-logo { display: block; height: 90px; width: auto; margin: 0 auto 16px; background: #fff; border-radius: 12px; padding: 4px; }
 
 /* Sidebar icons (all pages, both roles) — order matters, later rules win */
-.sidebar-link { justify-content: flex-start; }
-.sidebar-link::before { width: 22px; text-align: center; flex-shrink: 0; }
-.sidebar-link:hover { transform: translateX(3px); }
 
-.sidebar-link[href*="jobs"]::before         { content: "🔍"; }
-.sidebar-link[href*="profile"]::before      { content: "👤"; }
-.sidebar-link[href*="application"]::before  { content: "📄"; }
-.sidebar-link[href*="saved"]::before        { content: "⭐"; }
-.sidebar-link[href*="dashboard"]::before    { content: "📊"; }
-.sidebar-link[href*="create"]::before,
-.sidebar-link[href*="new"]::before,
-.sidebar-link[href*="publish"]::before      { content: "➕"; }
-.sidebar-link[href*="company"]::before      { content: "🏢"; }
-.sidebar-link[href*="notification"]::before { content: "🔔"; }
-.sidebar-link[href*="password"]::before     { content: "🔒"; }
+
+/* Landing page: follow light/dark theme */
+.toast-stack { margin: 0; }
+.landing-page h1, .landing-page h2, .landing-page h3, .landing-page h4 { color: var(--lp-text); }
+.lp-signin { cursor: pointer; font-family: inherit; }
+
+[data-theme="dark"] .landing-page {
+    --lp-blue: #60a5fa;
+    --lp-blue-dark: #3b82f6;
+    --lp-bg: #090d16;
+    --lp-white: #0f1623;
+    --lp-text: #f8fafc;
+    --lp-muted: #94a3b8;
+    --lp-border: #1e293b;
+}
+
+/* Header and footer */
+[data-theme="dark"] .lp-header,
+[data-theme="dark"] .lp-nav { background: #0f1623; border-color: #1e293b; }
+[data-theme="dark"] .lp-brand { color: #f8fafc; }
+[data-theme="dark"] .lp-nav a { color: #cbd5e1; }
+[data-theme="dark"] .lp-nav a:hover,
+[data-theme="dark"] .lp-nav a.is-active { color: #60a5fa; }
+[data-theme="dark"] .lp-signin,
+[data-theme="dark"] .lp-menu-btn { background: #0f1623; color: #f8fafc; border-color: #334155; }
+[data-theme="dark"] .lp-create { background: #60a5fa; color: #090d16; }
+[data-theme="dark"] .lp-footer { background: #0f1623; border-color: #334155; }
+[data-theme="dark"] .lp-footer h4 { color: #f8fafc; }
+[data-theme="dark"] .lp-footer p,
+[data-theme="dark"] .lp-footer a { color: #94a3b8; }
+[data-theme="dark"] .lp-footer-bottom { border-color: #1e293b; }
+
+/* Cards and boxes */
+[data-theme="dark"] .landing-search,
+[data-theme="dark"] .landing-search input,
+[data-theme="dark"] .landing-search select,
+[data-theme="dark"] .landing-chip,
+[data-theme="dark"] .landing-score-card,
+[data-theme="dark"] .landing-stat,
+[data-theme="dark"] .landing-outline-btn,
+[data-theme="dark"] .landing-job-list,
+[data-theme="dark"] .landing-how,
+[data-theme="dark"] .landing-fit-card,
+[data-theme="dark"] .landing-empty { background: #0f1623; color: #f8fafc; border-color: #1e293b; }
+[data-theme="dark"] .landing-search input::placeholder { color: #94a3b8; }
+[data-theme="dark"] .landing-step { background: #090d16; border-color: #1e293b; }
+[data-theme="dark"] .landing-chip { color: #cbd5e1; }
+[data-theme="dark"] .landing-chip:hover { background: #60a5fa; color: #090d16; }
+[data-theme="dark"] .landing-progress { background: #1e293b; }
+[data-theme="dark"] .landing-search button { background: #3b82f6; color: #fff; }
+
+/* Small colored labels */
+[data-theme="dark"] .landing-eyebrow,
+[data-theme="dark"] .landing-score-badge,
+[data-theme="dark"] .landing-company-icon { background: rgba(96,165,250,.15); color: #60a5fa; }
+[data-theme="dark"] .landing-matched,
+[data-theme="dark"] .landing-open,
+[data-theme="dark"] .landing-skill { background: rgba(74,222,128,.15); color: #4ade80; }
+[data-theme="dark"] .landing-partial,
+[data-theme="dark"] .landing-skill:nth-child(3n+2) { background: rgba(251,191,36,.15); color: #fbbf24; }
+[data-theme="dark"] .landing-missing,
+[data-theme="dark"] .landing-skill:nth-child(3n) { background: rgba(248,113,113,.15); color: #f87171; }
+[data-theme="dark"] .landing-view-btn { border-color: #60a5fa; color: #60a5fa; }
+[data-theme="dark"] .landing-view-btn:hover { background: #60a5fa; color: #090d16; }
+[data-theme="dark"] .landing-cta { background: #1e40af; }
+[data-theme="dark"] .landing-cta-create { background: #fff; color: #1e40af; }
+
+/* About / Companies pages in dark mode */
+[data-theme="dark"] .pg { background: #090d16; }
+[data-theme="dark"] .pg h1 { color: #f8fafc; }
+[data-theme="dark"] .pg-lead { color: #94a3b8; }
+[data-theme="dark"] .ab-card { background: #0f1623; border-color: #1e293b; }
+[data-theme="dark"] .ab-card h3 { color: #f8fafc; }
+[data-theme="dark"] .ab-card p { color: #94a3b8; }
+
+.lp-header { position: sticky; top: 0; z-index: 40; background: #ffffff; border-bottom: 1px solid #e5e8ee; }
+.lp-header-inner { display: flex; align-items: center; gap: 32px; min-height: 64px; }
+.lp-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: #172033; text-decoration: none; }
+.lp-brand:hover { text-decoration: none; }
+.lp-brand-mark { width: 28px; height: 28px; border-radius: 8px; background: #2052d8; color: #ffffff; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.lp-nav { display: flex; align-items: center; gap: 32px; margin-right: auto; }
+.lp-nav a { color: #333b4b; font-size: 15px; font-weight: 500; text-decoration: none; }
+.lp-nav a:hover, .lp-nav a.is-active { color: #2052d8; text-decoration: none; }
+.lp-header-actions { display: flex; align-items: center; gap: 10px; }
+.lp-signin { color: #172033; font-size: 14px; font-weight: 600; text-decoration: none; padding: 9px 16px; border: 1px solid #dce2eb; border-radius: 8px; background: #ffffff; }
+.lp-create { background: #2052d8; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 9px 16px; border-radius: 8px; }
+.lp-signin:hover, .lp-create:hover { text-decoration: none; opacity: .9; }
+.lp-menu-btn { display: none; border: 1px solid #dce2eb; background: #ffffff; color: #172033; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 8px; cursor: pointer; }
+@media (max-width: 800px) {
+    .lp-menu-btn { display: inline-flex; }
+    .lp-header-inner { gap: 12px; }
+    .lp-brand { margin-right: auto; }
+    .lp-nav { display: none; position: absolute; top: 64px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px 20px; background: #ffffff; border-bottom: 1px solid #e5e8ee; }
+    .lp-nav.is-open { display: flex; }
+    .lp-nav a { padding: 10px 0; }
+}
+
+
+.landing-container { width: min(1120px, calc(100% - 40px)); margin: auto; }
+.lp-nav a.is-active {
+  color: #2052d8;
+  font-weight: 700;
+  border-bottom: 2px solid #2052d8;
+  padding-bottom: 4px;
+}
+[data-theme="dark"] .lp-nav a.is-active { color: #60a5fa; border-bottom-color: #60a5fa; }
+
+
+/* Companies page in dark mode */
+[data-theme="dark"] .pg { background: #090d16; }
+[data-theme="dark"] .pg h1 { color: #f8fafc; }
+[data-theme="dark"] .pg-sub { color: #94a3b8; }
+[data-theme="dark"] .co-card { background: #0f1623; border-color: #1e293b; }
+[data-theme="dark"] .co-card h3 { color: #f8fafc; }
+[data-theme="dark"] .co-card p { color: #94a3b8; }
+[data-theme="dark"] .co-icon { background: rgba(96,165,250,.15); color: #60a5fa; }
+[data-theme="dark"] .co-link { color: #60a5fa; border-color: #60a5fa; background: transparent; }
+[data-theme="dark"] .co-link:hover { background: #60a5fa; color: #090d16; }
+[data-theme="dark"] .pg-empty { background: #0f1623; border-color: #1e293b; color: #94a3b8; }
+
+
+/* Theme button: icon + text, animated */
+.lp-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.lp-theme-btn::before {
+  content: "🌙";              /* light mode: moon + "Dark mode" */
+  font-size: 16px;
+  line-height: 1;
+  display: inline-block;
+  animation: themeIconIn .5s ease;
+}
+[data-theme="dark"] .lp-theme-btn::before {
+  content: "☀️";              /* dark mode: sun + "Light mode" */
+  animation: themeIconIn .5s ease;
+}
+.lp-theme-btn:hover::before { transform: rotate(20deg) scale(1.15); }
+
+@keyframes themeIconIn {
+  0%   { transform: rotate(-180deg) scale(0); opacity: 0; }
+  60%  { transform: rotate(20deg) scale(1.2); opacity: 1; }
+  100% { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-theme-btn::before { animation: none; }
+}
+.lp-header-actions { margin-left: auto; }
+
+
+/* Employer dashboard sortable table headings */
+#employer-jobs-table .sort-header {
+    display: inline-block;
+    cursor: pointer;
+    pointer-events: auto;
+    border: 1px solid #d1d5db;
+    background: #f8fafc;
+    color: #111827;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font: inherit;
+}
+
+#employer-jobs-table .sort-header:hover {
+    background: #e2e8f0;
+}
+
+#employer-jobs-table .sort-header:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+
+/* Employer Dashboard - Applicant Status Graph */
+
+.applicant-chart-card {
+    margin-bottom: 24px;
+}
+
+.applicant-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 12px 0;
+}
+
+.chart-row {
+    width: 100%;
+}
+
+.chart-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    font-size: 0.92rem;
+}
+
+.chart-label strong {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-track {
+    width: 100%;
+    height: 13px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--surface-muted, #edf0f5);
+}
+
+.chart-fill {
+    height: 100%;
+    min-width: 0;
+    border-radius: 20px;
+    background: #2855d9;
+    transition: width 0.4s ease;
+}
+
+@media (max-width: 600px) {
+    .applicant-chart {
+        gap: 16px;
+    }
+
+    .chart-label {
+        font-size: 0.85rem;
+    }
+}
+
+
+/* =====================================
+   PREMIUM APPLICANT OVERVIEW
+===================================== */
+
+.applicant-chart-card {
+    background: #ffffff;
+    border: 1px solid #E8EAF0;
+    border-radius: 16px;
+    padding: 28px 30px;
+    margin-top: 24px; 
+    box-shadow: 0 5px 22px rgba(20, 30, 50, 0.045);
+    transition: box-shadow 0.25s ease;
+}
+
+.applicant-chart-card:hover {
+    box-shadow: 0 9px 28px rgba(20, 30, 50, 0.075);
+}
+
+.applicant-chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.applicant-chart-header h2 {
+    color: #171923;
+    font-size: 23px;
+    font-weight: 750;
+    margin: 7px 0;
+    letter-spacing: -0.5px;
+}
+
+.applicant-chart-header p {
+    color: #7B8493;
+    font-size: 14px;
+    margin: 0;
+}
+
+.chart-eyebrow {
+    color: #800020;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.applicant-total-box {
+    background: #F9F2F4;
+    border: 1px solid #F0E0E5;
+    border-radius: 12px;
+    padding: 13px 20px;
+    min-width: 125px;
+    text-align: center;
+}
+
+.applicant-total-box span {
+    display: block;
+    color: #80616B;
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.applicant-total-box strong {
+    color: #800020;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.applicant-chart-divider {
+    height: 1px;
+    background: #EEF0F3;
+    margin: 23px 0;
+}
+
+.applicant-chart-container {
+    position: relative;
+    width: 100%;
+    height: 340px;
+}
+
+.chart-footer {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #9299A5;
+    font-size: 12px;
+    margin-top: 18px;
+}
+
+.chart-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #800020;
+    display: inline-block;
+}
+
+/* Responsive layout */
+
+@media (max-width: 650px) {
+    .applicant-chart-card {
+        padding: 20px 16px;
+    }
+
+    .applicant-chart-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .applicant-total-box {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .applicant-chart-container {
+        height: 280px;
+    }
+}
+[data-theme="dark"] .applicant-chart-card {
+    background: #111827;
+    border-color: #2A3140;
+}
+
+[data-theme="dark"] .applicant-chart-header h2 {
+    color: #F3F4F6;
+}
+
+[data-theme="dark"] .applicant-total-box {
+    background: #1F1A1D;
+    border-color: #3A2A30;
+}
+
+[data-theme="dark"] .applicant-chart-divider {
+    background: #2A3140;
+}
+
+
+
+/* =====================================
+   PROFESSIONAL SVG SIDEBAR ICONS
+===================================== */
+
+.sidebar-link {
+    justify-content: flex-start;
+}
+
+.sidebar-link svg {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    stroke-width: 1.8;
+    flex-shrink: 0;
+    color: currentColor;
+    transition: color 0.2s ease;
+}
+
+/* Remove emoji icons from sidebar (employer and job seeker) */
+.sidebar-link::before,
+.sidebar-link::after {
+  content: none !important;
+}

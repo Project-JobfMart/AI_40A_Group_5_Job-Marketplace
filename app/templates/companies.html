@@ -1,0 +1,41 @@
+{% extends "landing.html" %}
+{% block title %}Companies — {{ app_name }}{% endblock %}
+
+{% block content %}
+<style>
+.landing-container { width: min(1120px, calc(100% - 40px)); margin: auto; }
+.pg { background: #f3f5f9; padding: 48px 0 64px; min-height: 60vh; }
+.pg h1 { font-size: 32px; letter-spacing: -0.02em; margin: 0 0 8px; color: #172033; }
+.pg-sub { color: #737b8a; font-size: 14px; margin: 0 0 28px; }
+.co-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.co-card { background: #fff; border: 1px solid #e5e8ee; border-radius: 14px; padding: 20px; }
+.co-icon { width: 44px; height: 44px; border-radius: 10px; background: #eaf0ff; color: #2052d8; display: grid; place-items: center; font-weight: 800; font-size: 13px; margin-bottom: 12px; }
+.co-card h3 { margin: 0 0 4px; font-size: 16px; color: #172033; }
+.co-card p { margin: 0 0 14px; font-size: 13px; color: #737b8a; }
+.co-link { font-size: 12px; font-weight: 700; color: #2052d8; text-decoration: none; border: 1px solid #8ba6e8; border-radius: 30px; padding: 8px 14px; display: inline-block; }
+.co-link:hover { background: #2052d8; color: #fff; text-decoration: none; }
+.pg-empty { background: #fff; border: 1px solid #e5e8ee; border-radius: 12px; padding: 30px; text-align: center; color: #737b8a; }
+</style>
+
+<section class="pg">
+  <div class="landing-container">
+    <h1>Companies hiring in Nepal</h1>
+    <p class="pg-sub">Verified employers with open roles on JobMart.</p>
+
+    {% if companies %}
+      <div class="co-grid">
+        {% for c in companies %}
+          <div class="co-card">
+            <div class="co-icon">{{ c.name[:2]|upper }}</div>
+            <h3>{{ c.name }}</h3>
+            <p>{{ c.location or 'Nepal' }} · {{ c.roles }} open role{{ 's' if c.roles != 1 }}</p>
+            <a class="co-link" href="{{ url_for('jobs.list_jobs', q=c.name) }}">View roles</a>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="pg-empty">No companies have published roles yet.</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

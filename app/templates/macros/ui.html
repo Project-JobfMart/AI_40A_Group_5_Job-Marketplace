@@ -49,28 +49,63 @@
   </div>
 {% endmacro %}
 
+
 {% macro role_sidebar(role, active_key) %}
   <aside class="sidebar" aria-label="Workspace navigation">
+
     {% if role == 'seeker' %}
       <div class="sidebar-title">Job seeker</div>
-      <a href="{{ url_for('jobs.list_jobs') }}" class="sidebar-link {% if active_key=='jobs' %}is-active{% endif %}">Find jobs</a>
-      <a href="{{ url_for('profile.seeker_profile') }}" class="sidebar-link {% if active_key=='profile' %}is-active{% endif %}">Profile, skills &amp; CV</a>
-      <a href="{{ url_for('applications.seeker_applications') }}" class="sidebar-link {% if active_key=='applications' %}is-active{% endif %}">My applications</a>
-      <a href="{{ url_for('applications.seeker_notifications') }}" class="sidebar-link {% if active_key=='notifications' %}is-active{% endif %}">Notifications</a>
-      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+
+      <a href="{{ url_for('jobs.list_jobs') }}" class="sidebar-link {% if active_key=='jobs' %}is-active{% endif %}">
+        <i data-lucide="search"></i> Find jobs
+      </a>
+
+      <a href="{{ url_for('profile.seeker_profile') }}" class="sidebar-link {% if active_key=='profile' %}is-active{% endif %}">
+        <i data-lucide="user-round"></i> Profile, skills &amp; CV
+      </a>
+
+      <a href="{{ url_for('applications.seeker_applications') }}" class="sidebar-link {% if active_key=='applications' %}is-active{% endif %}">
+        <i data-lucide="file-text"></i> My applications
+      </a>
+
+      <a href="{{ url_for('applications.seeker_notifications') }}" class="sidebar-link {% if active_key=='notifications' %}is-active{% endif %}">
+        <i data-lucide="bell"></i> Notifications
+      </a>
+
     {% elif role == 'employer' %}
       <div class="sidebar-title">Employer</div>
-      <a href="{{ url_for('jobs.employer_dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">Dashboard &amp; jobs</a>
-      <a href="{{ url_for('jobs.create_job') }}" class="sidebar-link {% if active_key=='new_job' %}is-active{% endif %}">Publish job</a>
-      <a href="{{ url_for('profile.employer_company') }}" class="sidebar-link {% if active_key=='company' %}is-active{% endif %}">Company profile</a>
-      <a href="{{ url_for('applications.employer_notifications') }}" class="sidebar-link {% if active_key=='notifications' %}is-active{% endif %}">Notifications</a>
-      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+
+      <a href="{{ url_for('jobs.employer_dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">
+        <i data-lucide="layout-dashboard"></i> Dashboard &amp; jobs
+      </a>
+
+      <a href="{{ url_for('jobs.create_job') }}" class="sidebar-link {% if active_key=='new_job' %}is-active{% endif %}">
+        <i data-lucide="plus-circle"></i> Publish job
+      </a>
+
+      <a href="{{ url_for('applications.employer_applicants_overview') }}" class="sidebar-link {% if active_key=='applicants' %}is-active{% endif %}">
+        <i data-lucide="users"></i> Applicants
+      </a>
+
+      <a href="{{ url_for('profile.employer_company') }}" class="sidebar-link {% if active_key=='company' %}is-active{% endif %}">
+        <i data-lucide="building-2"></i> Company profile
+      </a>
+
+      <a href="{{ url_for('applications.employer_notifications') }}" class="sidebar-link {% if active_key=='notifications' %}is-active{% endif %}">
+        <i data-lucide="bell"></i> Notifications
+      </a>
+
     {% elif role == 'admin' %}
       <div class="sidebar-title">Administrator</div>
-      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">Change password</a>
+
+      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">
+        <i data-lucide="lock"></i> Change password
+      </a>
+
     {% endif %}
   </aside>
 {% endmacro %}
+
 {% macro match_breakdown_panel(match_result, widget_id, open_by_default=False) %}
   {% if match_result %}
     {% set exp = match_result.explanation %}
