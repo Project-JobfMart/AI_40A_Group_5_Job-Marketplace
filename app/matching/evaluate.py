@@ -4,7 +4,9 @@ import math
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from app.matching.explain import evaluate_match
+from app.matching.explain import DEFAULT_WEIGHTS, evaluate_match
+from app.matching.semantic import SemanticSkillScorer
+from app.matching.taxonomy import build_taxonomy_lookup
 
 
 def parse_evaluation_pairs_csv(csv_text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
