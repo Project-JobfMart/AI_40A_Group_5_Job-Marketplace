@@ -1,6 +1,6 @@
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from app.models.user import User
+from app.models.user_model import User
 
 from tests.test_user_stories_2_11 import post_form, set_session
 

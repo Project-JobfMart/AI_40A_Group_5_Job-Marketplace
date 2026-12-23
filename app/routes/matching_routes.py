@@ -73,7 +73,7 @@ class MatchingRouter:
             mode = "hybrid"
         ctrl = MatchingController(self._db())
         guidance = ctrl.get_skill_guidance_for_seeker(int(g.current_user["id"]), mode=mode)
-        return render_template("seeker/skills_guidance.html", guidance=guidance, mode=mode)
+        return render_template("seeker/skill_guidance.html", guidance=guidance, mode=mode)
 
     @role_required("seeker")
     def api_skill_guidance(self):

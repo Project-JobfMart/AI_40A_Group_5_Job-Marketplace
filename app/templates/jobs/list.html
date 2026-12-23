@@ -335,8 +335,7 @@
                         <option value="">All locations</option>
 
                         {% for loc in locations %}
-                            <option value="{{ loc }}"
-                                {% if filters.location == loc %}selected{% endif %}>
+                            <option value="{{ loc }}"{% if filters.location == loc %} selected{% endif %}>
                                 {{ loc }}
                             </option>
                         {% endfor %}
@@ -387,23 +386,19 @@
                             name="sort"
                             class="form-control">
 
-                        <option value="newest"
-                            {% if filters.sort == 'newest' %}selected{% endif %}>
+                        <option value="newest"{% if filters.sort == 'newest' %} selected{% endif %}>
                             Newest
                         </option>
 
-                        <option value="salary_desc"
-                            {% if filters.sort == 'salary_desc' %}selected{% endif %}>
+                        <option value="salary_desc"{% if filters.sort == 'salary_desc' %} selected{% endif %}>
                             Salary
                         </option>
 
-                        <option value="experience_asc"
-                            {% if filters.sort == 'experience_asc' %}selected{% endif %}>
+                        <option value="experience_asc"{% if filters.sort == 'experience_asc' %} selected{% endif %}>
                             Experience
                         </option>
 
-                        <option value="title_asc"
-                            {% if filters.sort == 'title_asc' %}selected{% endif %}>
+                        <option value="title_asc"{% if filters.sort == 'title_asc' %} selected{% endif %}>
                             Title
                         </option>
 

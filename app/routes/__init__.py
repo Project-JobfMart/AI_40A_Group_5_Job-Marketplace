@@ -4,6 +4,8 @@ from app.routes.admin_routes import AdminRouter
 from app.routes.application_routes import ApplicationRouter
 from app.routes.auth_routes import AuthRouter
 from app.routes.job_routes import JobRouter
+from app.routes.logs_routes import LogsRouter
+from app.routes.matching_routes import MatchingRouter
 from app.routes.profile_routes import ProfileRouter
 
 __all__ = [
@@ -11,6 +13,8 @@ __all__ = [
     "ApplicationRouter",
     "AuthRouter",
     "JobRouter",
+    "LogsRouter",
+    "MatchingRouter",
     "ProfileRouter",
     "register_routes",
 ]
@@ -24,5 +28,7 @@ def register_routes(app) -> None:
         JobRouter(),
         ApplicationRouter(),
         AdminRouter(),
+        MatchingRouter(),
+        LogsRouter(),
     ):
         app.register_blueprint(router.blueprint)
