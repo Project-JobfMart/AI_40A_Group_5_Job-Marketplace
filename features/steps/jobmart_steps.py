@@ -469,3 +469,17 @@ def step_deactivate_user(context, email):
         data={"_csrf_token": csrf, "active": "0"},
         follow_redirects=True,
     )
+
+@when('I import team evaluation pairs CSV for the first job and "{email}"')
+def step_import_pairs(context, email):
+    jid = context.db.jobs[0]["id"]
+    uid = next(u["id"] for u in context.db.users if u["email"] == email.lower())
+    csrf = _csrf_for(context, "/admin/evaluation")
+    context.last_response = context.client.post(
+        "/admin/evaluation/pairs",
+        data={
+            "_csrf_token": csrf,
+            "pairs_text": f"job_id,candidate_user_id,relevance_label,notes,labeled_by\n{jid},{uid},2,Fit,Group5",
+        },
+        follow_redirects=True,
+    )

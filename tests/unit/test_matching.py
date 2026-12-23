@@ -172,3 +172,44 @@ class TestMatchingEngine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_ir_metrics_precision_and_ndcg(self):
+        revs = [2, 0, 1, 0]
+        self.assertEqual(precision_at_k(revs, 3), round(2 / 3, 4))
+        self.assertGreater(ndcg_at_k(revs, 4), 0.7)
+        self.assertLessEqual(ndcg_at_k(revs, 4), 1.0)
+        self.assertEqual(ndcg_at_k([0, 0, 0], 3), 0.0)
+
+    def test_evaluation_never_fabricates_when_pairs_empty(self):
+        report = run_ablation_evaluation(
+            pairs=[],
+            jobs_by_id={101: self.job},
+            candidates_by_id={1: self.strong_candidate},
+        )
+        self.assertEqual(report["status"], "waiting_for_data")
+        self.assertEqual(report["pair_count"], 0)
+        self.assertEqual(report["modes"], {})
+
+    def test_evaluation_ablation_computes_on_supplied_pairs(self):
+        pair_csv = (
+            "job_id,candidate_user_id,relevance_label,notes,labeled_by\n"
+            "101,1,2,Exact fit,Group5\n"
+            "101,2,1,Partial backend fit,Group5\n"
+        )
+        pairs, errs = parse_evaluation_pairs_csv(pair_csv)
+        self.assertEqual(errs, [])
+        tax_rows, _ = parse_taxonomy_csv(
+            "source_skill,target_skill,relation_type,similarity_weight,source_standard\n"
+            "Flask,Django,related,0.75,ESCO\n"
+        )
+        report = run_ablation_evaluation(
+            pairs=pairs,
+            jobs_by_id={101: self.job},
+            candidates_by_id={1: self.strong_candidate, 2: self.partial_candidate},
+            taxonomy_relations=tax_rows,
+            semantic_scorer=self.scorer,
+            ks=(1, 2),
+        )
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["pair_count"], 2)
+        self.assertEqual(report["modes"]["hybrid"]["ndcg@2"], 1.0)
+        self.assertEqual(report["modes"]["rules"]["precision@1"], 1.0)
