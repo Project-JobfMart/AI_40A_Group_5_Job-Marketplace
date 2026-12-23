@@ -144,3 +144,14 @@ CREATE TABLE IF NOT EXISTS skill_taxonomy (
     PRIMARY KEY (source_skill, target_skill, source_standard),
     INDEX idx_skill_taxonomy_target (target_skill)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    actor_id INT NULL,
+    action VARCHAR(80) NOT NULL,
+    target VARCHAR(160) NOT NULL,
+    details VARCHAR(255) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_audit_created (created_at),
+    CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
