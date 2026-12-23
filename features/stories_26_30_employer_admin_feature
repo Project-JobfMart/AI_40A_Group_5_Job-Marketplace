@@ -1,0 +1,7 @@
+@story_30
+  Scenario: Story 30 - Admin moderates jobs and records audit logs
+    Given an open job "Spam Role" by "Spam Corp" in "Kathmandu" requiring "Python"
+    When I log in with email "admin@jobmart.np" and password "AdminPass123!"
+    And I moderate the first job to "removed" with reason "Policy violation"
+    Then the response should contain "moderate_job_removed"
+    And browsing "/jobs" should not contain "Spam Role"
