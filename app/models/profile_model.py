@@ -29,18 +29,36 @@ class ProfileModel(BaseModel):
         return {"job_types": [], "min_salary_npr": 0, "remote_preferred": False}
 
     def get_candidate_profile(self, user_id: int) -> Optional[Dict[str, Any]]:
-        row = self.db.fetch_one(
-            """
-            SELECT u.id AS user_id, u.name, u.email,
-                   cp.headline, cp.education, cp.experience_years, cp.location,
-                   cp.preferences_json, cp.cv_filename, cp.cv_path, cp.photo_path,
-                   cp.updated_at
-            FROM users u
-            LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
-            WHERE u.id = %s
-            """,
-            (int(user_id),),
-        )
+        try:
+            row = self.db.fetch_one(
+                """
+                SELECT u.id AS user_id, u.name, u.email,
+                       cp.headline, cp.education, cp.experience_years, cp.location,
+                       cp.preferences_json, cp.cv_filename, cp.cv_path, cp.photo_path,
+                       cp.updated_at
+                FROM users u
+                LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+                WHERE u.id = %s
+                """,
+                (int(user_id),),
+            )
+        except Exception as exc:
+            if "photo_path" not in str(exc):
+                raise
+            row = self.db.fetch_one(
+                """
+                SELECT u.id AS user_id, u.name, u.email,
+                       cp.headline, cp.education, cp.experience_years, cp.location,
+                       cp.preferences_json, cp.cv_filename, cp.cv_path,
+                       cp.updated_at
+                FROM users u
+                LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+                WHERE u.id = %s
+                """,
+                (int(user_id),),
+            )
+            if row is not None:
+                row["photo_path"] = None
         if not row:
             return None
         row["preferences"] = self._parse_preferences(row.get("preferences_json"))
