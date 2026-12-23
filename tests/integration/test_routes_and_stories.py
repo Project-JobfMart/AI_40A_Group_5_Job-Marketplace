@@ -429,3 +429,12 @@ def test_story_25_skill_guidance_missing_skills(ctx):
     guidance = c.get("/api/seeker/guidance?mode=rules").get_json()
     names = [s["skill"] for s in guidance["suggestions"]]
     assert "Docker" in names and "Kubernetes" in names and "Python" not in names
+
+def test_story_29_admin_user_search_and_deactivate(ctx):
+    app, db = ctx
+    uid = _seed_user(db, role="seeker", email="target@np.org", name="Target User")
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    assert len(ca.get("/api/admin/users?q=Target").get_json()["users"]) >= 1
+    assert ca.post(f"/api/admin/users/{uid}/toggle", json={"active": False}, headers={"X-CSRF-Token": ba["csrf_token"]}).status_code == 200
+    assert _api_login(app.test_client(), "target@np.org", "Password123!")[0].status_code == 401

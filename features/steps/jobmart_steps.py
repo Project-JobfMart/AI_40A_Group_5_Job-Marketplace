@@ -459,3 +459,13 @@ def step_assert_job_search_filters(context, location, sort):
     body = context.last_response.get_data(as_text=True)
     assert f'value="{location}" selected' in body
     assert f'value="{sort}" selected' in body
+
+@when('I toggle user "{email}" active state to false')
+def step_deactivate_user(context, email):
+    uid = next(u["id"] for u in context.db.users if u["email"] == email.lower())
+    csrf = _csrf_for(context, "/admin/users")
+    context.last_response = context.client.post(
+        f"/admin/users/{uid}/toggle",
+        data={"_csrf_token": csrf, "active": "0"},
+        follow_redirects=True,
+    )

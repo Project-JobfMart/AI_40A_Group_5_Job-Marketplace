@@ -1,0 +1,9 @@
+ Scenario: Story 29 - Admin searches users and activates or deactivates accounts
+    Given a verified "seeker" user "targetuser@nepal.org" with password "Password123!"
+    When I log in with email "admin@jobmart.np" and password "AdminPass123!"
+    And I visit "/api/admin/users?q=targetuser"
+    Then the response should contain "targetuser@nepal.org"
+    When I toggle user "targetuser@nepal.org" active state to false
+    Then the response should contain "deactivated"
+    When I log in with email "targetuser@nepal.org" and password "Password123!"
+    Then the response should contain "deactivated"

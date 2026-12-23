@@ -732,4 +732,36 @@
       }
     });
   });
+ // Story 29: Async Admin user activate/deactivate toggle
+  document.querySelectorAll("form[data-api-user-toggle]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const userId = form.getAttribute("data-api-user-toggle");
+      const activeInput = form.querySelector('input[name="active"]');
+      const wantActive = activeInput ? activeInput.value === "1" : false;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      const resp = await apiJson("/api/admin/users/" + encodeURIComponent(userId) + "/toggle", "POST", {
+        active: wantActive,
+      });
+      if (btn) btn.disabled = false;
+      if (resp.ok) {
+        const row = form.closest("tr");
+        const badge = row ? row.querySelector(".user-status-badge") : null;
+        if (badge) {
+          badge.textContent = wantActive ? "Active" : "Deactivated";
+          badge.className =
+            "badge user-status-badge " + (wantActive ? "badge-success" : "badge-danger");
+        }
+        if (activeInput) activeInput.value = wantActive ? "0" : "1";
+        if (btn) {
+          btn.textContent = wantActive ? "Deactivate" : "Activate";
+          btn.className = "btn btn-sm " + (wantActive ? "btn-danger" : "btn-secondary");
+        }
+        showToast("success", resp.data.message || "User status updated.");
+      } else {
+        showToast("error", resp.data.message || "Action failed. Retry.");
+      }
+    });
+  });
 })();
