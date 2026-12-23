@@ -1,6 +1,6 @@
 """Pytest fixtures and in-memory Database test double for Stories 1–18."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -343,7 +343,7 @@ class FakeDatabase:
 
     def execute(self, query: str, params: Tuple[Any, ...] = ()) -> int:
         q = " ".join(query.split())
-        now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
         if q.startswith("INSERT INTO users"):
             uid = self._next_id("users")

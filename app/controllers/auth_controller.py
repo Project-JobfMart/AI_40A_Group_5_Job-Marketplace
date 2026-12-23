@@ -2,7 +2,7 @@
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -97,7 +97,7 @@ class AuthController(BaseController):
         user_id = self.users.create_user(clean_name, clean_email, pw_hash, clean_role, verified=0)
 
         raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.utcnow() + timedelta(
+        expires_at = datetime.now(timezone.utc) + timedelta(
             hours=int(current_app.config.get("VERIFY_TOKEN_EXPIRY_HOURS", 24))
         )
         self.users.create_token(user_id, "verify", hash_token(raw_token), expires_at)
@@ -154,7 +154,7 @@ class AuthController(BaseController):
             return True, generic_msg, None
 
         raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.utcnow() + timedelta(
+        expires_at = datetime.now(timezone.utc) + timedelta(
             minutes=int(current_app.config.get("RESET_TOKEN_EXPIRY_MINUTES", 30))
         )
         self.users.create_token(int(user["id"]), "reset", hash_token(raw_token), expires_at)

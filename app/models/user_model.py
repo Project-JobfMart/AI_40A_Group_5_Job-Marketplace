@@ -1,6 +1,6 @@
 """User & token persistence model (Stories 1-6)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from app.database import Database
@@ -80,7 +80,7 @@ class UserModel(BaseModel):
         )
 
     def find_valid_token(self, purpose: str, token_hash: str) -> Optional[Dict[str, Any]]:
-        now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         return self.db.fetch_one(
             """
             SELECT id, user_id, purpose, expires_at, used_at
@@ -92,7 +92,7 @@ class UserModel(BaseModel):
         )
 
     def mark_token_used(self, token_id: int) -> int:
-        now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         return self.db.execute(
             "UPDATE tokens SET used_at = %s WHERE id = %s",
             (now_str, int(token_id)),
