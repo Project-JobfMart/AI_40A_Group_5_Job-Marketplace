@@ -390,3 +390,20 @@ def test_story_21_rule_based_match_five_weighted_scores(ctx):
     m = c.get(f"/api/match/{jid}?mode=rules").get_json()
     assert 0 <= m["total"] <= 100
     assert m["skills"] + m["experience"] + m["education"] + m["location"] + m["preferences"] == m["total"]
+
+def test_story_27_applicant_ranking_sorted_with_reasons(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db, skills=("Python", "Flask"), owner_email="e27@np.org")
+    _seed_user(db, role="seeker", email="strong@np.org", name="Strong Cand")
+    _seed_user(db, role="seeker", email="weak@np.org", name="Weak Cand")
+    c1, c2, ce = app.test_client(), app.test_client(), app.test_client()
+    _, b1 = _api_login(c1, "strong@np.org", "Password123!")
+    _, b2 = _api_login(c2, "weak@np.org", "Password123!")
+    c1.post("/api/seeker/skills", json={"skill_name": "Python", "level": "Advanced"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c1.post("/api/seeker/skills", json={"skill_name": "Flask", "level": "Advanced"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c1.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Strong"}, headers={"X-CSRF-Token": b1["csrf_token"]})
+    c2.post(f"/api/jobs/{jid}/apply", json={"cover_note": "Weak"}, headers={"X-CSRF-Token": b2["csrf_token"]})
+    _api_login(ce, "e27@np.org", "Password123!")
+    ranked = ce.get(f"/api/employer/jobs/{jid}/rank?mode=rules").get_json()["applicants"]
+    assert ranked[0]["candidate_name"] == "Strong Cand"
+    assert ranked[0]["match"]["total"] >= ranked[1]["match"]["total"]
