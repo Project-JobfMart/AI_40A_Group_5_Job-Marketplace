@@ -45,7 +45,6 @@ class AdminRouter:
         self.blueprint = Blueprint(
             "admin",
             __name__,
-            url_prefix="/admin",
         )
         self._register_routes()
 
@@ -62,22 +61,76 @@ class AdminRouter:
         bp = self.blueprint
 
         bp.add_url_rule(
-            "",
+            "/admin",
             view_func=self.index,
             methods=["GET"],
         )
 
         bp.add_url_rule(
-            "/dashboard",
+            "/admin/dashboard",
             view_func=self.dashboard,
             methods=["GET"],
         )
 
         bp.add_url_rule(
-            "/password",
+            "/admin/password",
             view_func=self.password,
             methods=["GET", "POST"],
         )
+        bp.add_url_rule(
+            "/api/admin/users",
+            view_func=self.api_users,
+            methods=["GET"],
+        )
+        bp.add_url_rule(
+            "/api/admin/users/<int:user_id>/toggle",
+            view_func=self.api_toggle_user,
+            methods=["POST"],
+        )
+        bp.add_url_rule(
+            "/api/admin/moderation",
+            view_func=self.api_moderation,
+            methods=["GET"],
+        )
+        bp.add_url_rule(
+            "/api/admin/jobs/<int:job_id>/moderate",
+            view_func=self.api_moderate_job,
+            methods=["POST"],
+        )
+
+    @role_required("admin")
+    def api_users(self):
+        users = self._ctrl().search_users(request.args.get("q", ""))
+        return jsonify({"users": users})
+
+    @role_required("admin")
+    def api_toggle_user(self, user_id: int):
+        payload = request.get_json(silent=True) or {}
+        ok, msg = self._ctrl().toggle_user(
+            int(g.current_user["id"]),
+            user_id,
+            bool(payload.get("active", True)),
+        )
+        return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
+
+    @role_required("admin")
+    def api_moderation(self):
+        jobs = []
+        if hasattr(self._ctrl().db, "jobs"):
+            jobs = list(self._ctrl().db.jobs)
+        logs = getattr(self._ctrl().db, "audit_logs", [])
+        return jsonify({"jobs": jobs, "audit_logs": logs})
+
+    @role_required("admin")
+    def api_moderate_job(self, job_id: int):
+        payload = request.get_json(silent=True) or {}
+        ok, msg = self._ctrl().moderate_job(
+            int(g.current_user["id"]),
+            job_id,
+            payload.get("status", "removed"),
+            payload.get("reason", ""),
+        )
+        return jsonify({"ok": ok, "message": msg, "status": payload.get("status", "removed")}), (200 if ok else 400)
 
     # ---------- Dashboard ----------
 

@@ -15,7 +15,16 @@ class TaxonomyModel(BaseModel):
     def list_relations(self) -> List[Dict[str, Any]]:
         return self.db.fetch_all(
             """
-            SELECT source_skill, target_skill, relation_type, similarity_weight, source_standardnbTO skill_taxonomy
+            SELECT source_skill, target_skill, relation_type, similarity_weight, source_standard
+            FROM skill_taxonomy
+            ORDER BY source_skill, target_skill
+            """
+        )
+
+    def upsert_relation(self, relation: Dict[str, Any]) -> int:
+        return self.db.execute(
+            """
+            INSERT INTO skill_taxonomy
                 (source_skill, target_skill, relation_type, similarity_weight, source_standard)
             VALUES (%s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE

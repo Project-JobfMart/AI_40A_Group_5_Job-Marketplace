@@ -467,6 +467,8 @@ def step_moderate_first(context, status, reason):
     context.last_response = context.client.post(
         f"/admin/jobs/{jid}/moderate",
         data={"_csrf_token": csrf, "status": status, "reason": reason},
+        follow_redirects=True,
+    )
 @when('I toggle user "{email}" active state to false')
 def step_deactivate_user(context, email):
     uid = next(u["id"] for u in context.db.users if u["email"] == email.lower())

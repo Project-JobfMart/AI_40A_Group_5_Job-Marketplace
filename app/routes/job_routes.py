@@ -74,7 +74,6 @@ class JobRouter:
             view_func=self.api_employer_dashboard,
             methods=["GET"],
         )
-        bp.add_url_rule("/api/match/<int:job_id>", view_func=self.api_match, methods=["GET"])
         bp.add_url_rule(
             "/admin/evaluation/taxonomy",
             view_func=self.import_skill_taxonomy,

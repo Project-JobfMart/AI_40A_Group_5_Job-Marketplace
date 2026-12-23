@@ -4,6 +4,7 @@ from app.controllers.application_controller import ApplicationController
 from app.controllers.auth_controller import AuthController, login_required, role_required
 from app.controllers.base_controller import BaseController
 from app.controllers.job_controller import JobController
+from app.controllers.matching_controller import MatchingController
 from app.controllers.profile_controller import ProfileController
 
 __all__ = [
@@ -11,6 +12,7 @@ __all__ = [
     "AuthController",
     "BaseController",
     "JobController",
+    "MatchingController",
     "ProfileController",
     "login_required",
     "role_required",

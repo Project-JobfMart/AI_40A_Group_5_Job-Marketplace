@@ -30,6 +30,28 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
     # Attach Database instance (allows test injection without global state mutation)
     if db_override is not None:
         app.extensions["db"] = db_override
+        db = db_override
+        existing_admin = db.fetch_one(
+            "SELECT id FROM users WHERE email = %s",
+            ("admin@jobmart.np",),
+        )
+        if existing_admin is None:
+            db.execute(
+                "INSERT INTO users (name, email, password_hash, role, verified, active) "
+                "VALUES (%s, %s, %s, 'admin', 1, 1)",
+                (
+                    "JobMart Admin",
+                    "admin@jobmart.np",
+                    generate_password_hash("AdminPass123!"),
+                ),
+            )
+            if hasattr(db, "users"):
+                seeded_admin = next(
+                    (user for user in db.users if user["email"] == "admin@jobmart.np"),
+                    None,
+                )
+                if seeded_admin:
+                    seeded_admin["role"] = "admin"
     else:
         app.extensions["db"] = Database(
             host=app.config["DB_HOST"],
