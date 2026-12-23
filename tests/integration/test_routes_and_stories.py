@@ -402,3 +402,13 @@ def test_story_25_skill_guidance_missing_skills(ctx):
     names = [s["skill"] for s in guidance["suggestions"]]
     assert "Docker" in names and "Kubernetes" in names and "Python" not in names
 
+def test_story_30_admin_moderation_and_audit_logs(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    ca = app.test_client()
+    _, ba = _api_login(ca, "admin@jobmart.np", "AdminPass123!")
+    res = ca.post(f"/api/admin/jobs/{jid}/moderate", json={"status": "removed", "reason": "Spam"}, headers={"X-CSRF-Token": ba["csrf_token"]})
+    assert res.status_code == 200
+    mod = ca.get("/api/admin/moderation").get_json()
+    assert mod["jobs"][0]["status"] == "removed"
+    assert any(l["action"] == "moderate_job_removed" for l in mod["audit_logs"])
