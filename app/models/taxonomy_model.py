@@ -25,6 +25,7 @@ class TaxonomyModel(BaseModel):
         return self.db.execute(
             """
             INSERT INTO skill_taxonomy
+            SELECT source_skill, target_skill, relation_type, similarity_weight, source_standardnbTO skill_taxonomy
                 (source_skill, target_skill, relation_type, similarity_weight, source_standard)
             VALUES (%s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
