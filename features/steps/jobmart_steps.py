@@ -459,3 +459,13 @@ def step_assert_job_search_filters(context, location, sort):
     body = context.last_response.get_data(as_text=True)
     assert f'value="{location}" selected' in body
     assert f'value="{sort}" selected' in body
+
+@when('I moderate the first job to "{status}" with reason "{reason}"')
+def step_moderate_first(context, status, reason):
+    jid = context.db.jobs[0]["id"]
+    csrf = _csrf_for(context, "/admin/moderation")
+    context.last_response = context.client.post(
+        f"/admin/jobs/{jid}/moderate",
+        data={"_csrf_token": csrf, "status": status, "reason": reason},
+        follow_redirects=True,
+    )
