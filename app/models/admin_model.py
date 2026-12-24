@@ -103,3 +103,45 @@ class AdminModel(BaseModel):
             """,
             (password_hash, int(user_id)),
         )
+
+    # ---------- Users and moderation ----------
+
+    def list_users(self, q: str = "", role: str = "", active: str = ""):
+        like = f"%{q}%"
+        return self.db.fetch_all(
+            """
+            SELECT id, name, email, role, verified, active FROM users
+            WHERE (%s = '' OR name LIKE %s OR email LIKE %s)
+              AND (%s = '' OR role = %s) AND (%s = '' OR active = %s)
+            ORDER BY id DESC
+            """,
+            (q, like, like, role, role, active, active),
+        )
+
+    def list_jobs_for_moderation(self, q: str = "", status: str = ""):
+        like = f"%{q}%"
+        return self.db.fetch_all(
+            """
+            SELECT j.id, j.title, j.status, c.name AS company_name, u.email AS owner_email
+            FROM jobs j
+            JOIN companies c ON c.id = j.company_id
+            JOIN users u ON u.id = c.owner_id
+            WHERE (%s = '' OR j.title LIKE %s OR c.name LIKE %s)
+              AND (%s = '' OR j.status = %s)
+            ORDER BY j.id DESC
+            """,
+            (q, like, like, status, status),
+        )
+
+    def list_audit_logs(self, limit: int = 100):
+        return self.db.fetch_all(
+            """
+            SELECT l.created_at, u.email AS actor_email, l.action, l.target, l.details
+            FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_id
+            ORDER BY l.id DESC LIMIT %s
+            """,
+            (int(limit),),
+        )
+
+    def eval_pair_count(self) -> int:
+        return self._count("SELECT COUNT(*) AS n FROM evaluation_pairs")

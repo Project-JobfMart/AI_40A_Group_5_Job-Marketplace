@@ -1,5 +1,6 @@
 
 import math
+import os
 import re
 from collections import Counter
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -128,3 +129,15 @@ class SemanticSkillScorer:
             return None
         credit = round(min(0.85, best_sim * 0.85), 3)
         return best_cand, round(best_sim, 3), credit
+
+
+_shared_scorer = None
+
+
+def get_scorer() -> SemanticSkillScorer:
+    """One scorer per process. Set ENABLE_TRANSFORMER=1 to use the neural model."""
+    global _shared_scorer
+    if _shared_scorer is None:
+        _shared_scorer = SemanticSkillScorer(
+            enable_transformer=os.environ.get("ENABLE_TRANSFORMER") == "1")
+    return _shared_scorer

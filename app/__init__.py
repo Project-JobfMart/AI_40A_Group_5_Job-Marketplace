@@ -197,6 +197,26 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
             if "remote_ok" not in job_columns:
                 cursor.execute("ALTER TABLE jobs ADD COLUMN remote_ok TINYINT(1) NOT NULL DEFAULT 0")
 
+            # Add columns that older databases are missing (safe to run again).
+            upgrades = {
+                "companies": {"logo_path": "VARCHAR(255) NULL"},
+                "candidate_profiles": {"photo_path": "VARCHAR(255) NULL"},
+                "applications": {
+                    "interview_date": "VARCHAR(10) NULL",
+                    "interview_time": "VARCHAR(8) NULL",
+                    "interview_type": "VARCHAR(30) NULL",
+                    "interview_location": "VARCHAR(255) NULL",
+                    "meeting_link": "VARCHAR(255) NULL",
+                    "interview_instructions": "TEXT NULL",
+                },
+            }
+            for table, columns in upgrades.items():
+                cursor.execute(f"SHOW COLUMNS FROM {table}")
+                existing = {row["Field"] for row in cursor.fetchall()}
+                for column, definition in columns.items():
+                    if column not in existing:
+                        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
         click.echo("Initialized MySQL schema in flask_crud.")
 
     @app.cli.command("create-admin")
