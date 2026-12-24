@@ -103,6 +103,8 @@ class JobController:
         existing = self.jobs.get_job_by_id(job_id)
         if not company or not existing or int(existing["company_id"]) != int(company["id"]):
             return False, "Forbidden: you can only manage your own postings."
+        if existing.get("status") == "removed":
+            return False, "Forbidden: an administrator removed this posting."
         self.jobs.set_job_status(job_id, int(company["id"]), status)
         return True, f"Job marked as {status}."
 

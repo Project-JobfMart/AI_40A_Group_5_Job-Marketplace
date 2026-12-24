@@ -8,41 +8,14 @@ class LogsModel:
     def __init__(self, db: Database):
         self.db = db
 
-    def add_log(
-        self,
-        actor: Dict,
-        action: str,
-        target_type: str,
-        target_id: Optional[int],
-        details: str = ""
-    ) -> int:
-
-        return self.db.execute(
-            """
-            INSERT INTO audit_logs
-                (actor_id, actor_email, action,
-                 target_type, target_id, details)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            (
-                actor.get("id"),
-                actor.get("email", ""),
-                action,
-                target_type,
-                target_id,
-                (details or "")[:500]
-            )
-        )
-
     def list_logs(self, limit: int = 100) -> List[Dict[str, Any]]:
-
         return self.db.fetch_all(
             """
-            SELECT id, actor_id, actor_email,
-                   action, target_type, target_id,
-                   details, created_at
-            FROM audit_logs
-            ORDER BY created_at DESC, id DESC
+            SELECT l.id, l.actor_id, u.email AS actor_email, l.action,
+                   l.target, l.details, l.created_at
+            FROM audit_logs l
+            LEFT JOIN users u ON u.id = l.actor_id
+            ORDER BY l.created_at DESC, l.id DESC
             LIMIT %s
             """,
             (int(limit),)

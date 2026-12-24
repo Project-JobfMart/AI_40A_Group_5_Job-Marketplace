@@ -1,8 +1,9 @@
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.database import Database
 from app.matching.evaluate import parse_evaluation_pairs_csv, run_ablation_evaluation
 from app.matching.explain import evaluate_match, suggest_skill_guidance
-from app.matching.semantic import SemanticSkillScorer
+from app.matching.semantic import get_scorer
 from app.matching.taxonomy import build_taxonomy_lookup, parse_taxonomy_csv
 from app.models.application_model import ApplicationModel
 from app.models.job_model import JobModel
@@ -20,14 +21,18 @@ class MatchingController:
         self.applications = ApplicationModel(db)
         self.taxonomy = TaxonomyModel(db)
         self.matching = self
-        if not hasattr(self.db, "evaluation_pairs"):
+        self.persistent = isinstance(db, Database)
+        if not self.persistent and not hasattr(self.db, "evaluation_pairs"):
             self.db.evaluation_pairs = []
-        self.semantic_scorer = SemanticSkillScorer(enable_transformer=False)
+        self.semantic_scorer = get_scorer()
 
     def list_taxonomy_relations(self) -> List[Dict[str, Any]]:
         return self.taxonomy.list_relations()
 
     def list_evaluation_pairs(self) -> List[Dict[str, Any]]:
+        if self.persistent:
+            return self.db.fetch_all(
+                "SELECT job_id, candidate_user_id, relevance_label FROM evaluation_pairs")
         return list(getattr(self.db, "evaluation_pairs", []))
 
     def import_taxonomy_csv(
@@ -57,7 +62,7 @@ class MatchingController:
             return False, "No evaluation pairs CSV data was provided.", errors or ["No CSV data was provided."]
         if not pairs:
             return False, "No valid evaluation pairs were found.", errors
-        existing = getattr(self.db, "evaluation_pairs", [])
+        existing = self.list_evaluation_pairs()
         existing_keys = {(int(p["job_id"]), int(p["candidate_user_id"])) for p in existing}
         imported = 0
         for pair in pairs:
@@ -66,7 +71,13 @@ class MatchingController:
                 existing.append(pair)
                 existing_keys.add(key)
                 imported += 1
-        self.db.evaluation_pairs = existing
+                if self.persistent:
+                    self.db.execute(
+                        "INSERT INTO evaluation_pairs (job_id, candidate_user_id, relevance_label) "
+                        "VALUES (%s, %s, %s)",
+                        (key[0], key[1], int(pair["relevance_label"])))
+        if not self.persistent:
+            self.db.evaluation_pairs = existing
         return True, f"Imported {imported} evaluation pair(s).", errors
 
     def score_seeker_against_job(

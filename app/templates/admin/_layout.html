@@ -57,6 +57,10 @@
       
      
       
+      <a href="{{ url_for('admin.users') }}" class="{{ 'active' if admin_active == 'users' else '' }}">Users</a>
+      <a href="{{ url_for('admin.moderation') }}" class="{{ 'active' if admin_active == 'moderation' else '' }}">Moderation</a>
+      <a href="{{ url_for('logs.index') }}" class="{{ 'active' if admin_active == 'logs' else '' }}">Audit logs</a>
+      <a href="{{ url_for('matching.admin_evaluation') }}" class="{{ 'active' if admin_active == 'evaluation' else '' }}">Evaluation</a>
       <a href="{{ url_for('admin.password') }}"
    class="{{ 'active' if admin_active == 'password' else '' }}">
    Change password

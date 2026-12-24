@@ -3,6 +3,15 @@
 {% block title %}{{ job.title }} — {{ app_name }}{% endblock %}
 
 {% block content %}
+{% if current_user and current_user.role == 'seeker' %}
+<div class="container" style="display:flex; justify-content:flex-end; padding-top:1rem;">
+  <form method="post" action="{{ url_for('jobs.toggle_save_job', job_id=job.id) }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="detail">
+    <button type="submit" class="btn btn-secondary btn-sm">{{ 'Remove from saved' if is_saved else 'Save job' }}</button>
+  </form>
+</div>
+{% endif %}
 
 <style>
 /* =========================================

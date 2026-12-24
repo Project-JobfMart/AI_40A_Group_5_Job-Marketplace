@@ -14,6 +14,7 @@ from flask import (
 
 from app.controllers.application_controller import ApplicationController
 from app.controllers.auth_controller import role_required
+from app.controllers.matching_controller import MatchingController
 from app.models.application_model import VALID_STATUSES
 
 
@@ -146,10 +147,23 @@ class ApplicationRouter:
         )
         if err:
             return render_template("errors/403.html", message=err), 403
+        mode = request.args.get("mode", "hybrid")
+        if mode not in {"rules", "semantic", "hybrid"}:
+            mode = "hybrid"
+        _, ranked, _ = MatchingController(self._db()).rank_applicants_for_job(
+            int(g.current_user["id"]), job_id, mode=mode)
+        by_id = {int(item["id"]): item for item in applicants}
+        ordered = []
+        for row in ranked:
+            item = by_id[int(row.get("application_id", row.get("id")))]
+            item["match"] = row["match"]
+            ordered.append(item)
+
         return render_template(
             "employer/applicants.html",
+            mode=mode,
             job=job,
-            applicants=applicants,
+            applicants=ordered,
             statuses=VALID_STATUSES,
         )
     

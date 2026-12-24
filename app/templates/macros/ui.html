@@ -71,6 +71,14 @@
         <i data-lucide="bell"></i> Notifications
       </a>
 
+      <a href="{{ url_for('jobs.saved_jobs') }}" class="sidebar-link {% if active_key=='saved' %}is-active{% endif %}">
+        <i data-lucide="bookmark"></i> Saved jobs
+      </a>
+
+      <a href="{{ url_for('matching.skill_guidance') }}" class="sidebar-link {% if active_key=='guidance' %}is-active{% endif %}">
+        <i data-lucide="lightbulb"></i> Skill guidance
+      </a>
+
     {% elif role == 'employer' %}
       <div class="sidebar-title">Employer</div>
 
@@ -96,6 +104,26 @@
 
     {% elif role == 'admin' %}
       <div class="sidebar-title">Administrator</div>
+
+      <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">
+        <i data-lucide="layout-dashboard"></i> Dashboard
+      </a>
+
+      <a href="{{ url_for('admin.users') }}" class="sidebar-link {% if active_key=='users' %}is-active{% endif %}">
+        <i data-lucide="shield"></i> Users
+      </a>
+
+      <a href="{{ url_for('admin.moderation') }}" class="sidebar-link {% if active_key=='moderation' %}is-active{% endif %}">
+        <i data-lucide="shield"></i> Moderation
+      </a>
+
+      <a href="{{ url_for('logs.index') }}" class="sidebar-link {% if active_key=='logs' %}is-active{% endif %}">
+        <i data-lucide="shield"></i> Audit logs
+      </a>
+
+      <a href="{{ url_for('matching.admin_evaluation') }}" class="sidebar-link {% if active_key=='evaluation' %}is-active{% endif %}">
+        <i data-lucide="shield"></i> Evaluation
+      </a>
 
       <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">
         <i data-lucide="lock"></i> Change password

@@ -28,18 +28,19 @@ Built with the structure from the course: Routes -> Controllers -> Models -> Dat
 2. Set your MySQL connection details in `.env` (`DB_HOST`, `DB_PORT`,
    `DB_USER`, `DB_PASSWORD`, and `DB_NAME`). The app loads these settings on
    startup; the existing `MYSQL_*` environment variables are also supported.
-3. Install and run:
+3. Install, set up the database and run:
    ```
    python -m venv venv
    venv\Scripts\activate          (Windows)   |   source venv/bin/activate   (Mac/Linux)
    pip install -r requirements.txt
-   python test_db.py              (should print {'ok': 1} ...)
+   flask --app run init-db        (safe to run again; adds missing columns)
+   flask --app run create-admin
    python run.py
    ```
 4. Open http://127.0.0.1:5000/login
 
-The tables and the first admin are created automatically:
-**admin@example.com / admin123** (change this password after the first login).
+For debug mode set `FLASK_DEBUG=1`. For neural matching install
+`requirements-semantic.txt` and set `ENABLE_TRANSFORMER=1`.
 
 ## Emails (stories #2 and #4)
 

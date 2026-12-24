@@ -1,0 +1,13 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<h1 class="admin-title">Audit logs ({{ total_logs }})</h1>
+<p><a class="btn btn-secondary btn-sm" href="{{ url_for('logs.export') }}">Export CSV</a></p>
+<table class="admin-table">
+  <tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th></tr>
+  {% for row in logs %}
+  <tr><td>{{ row.created_at }}</td><td>{{ row.actor_email or 'System' }}</td><td>{{ row.action }}</td><td>{{ row.target_label }}</td><td>{{ row.details }}</td></tr>
+  {% else %}
+  <tr><td colspan="5">No actions logged yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

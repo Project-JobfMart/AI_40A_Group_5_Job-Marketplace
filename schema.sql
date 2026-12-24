@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS tokens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
+    photo_path VARCHAR(255) NULL,
     user_id INT PRIMARY KEY,
     headline VARCHAR(200) NOT NULL DEFAULT '',
     education VARCHAR(60) NOT NULL DEFAULT 'Bachelors',
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS candidate_profiles (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS companies (
+    logo_path VARCHAR(255) NULL,
     id INT AUTO_INCREMENT PRIMARY KEY,
     owner_id INT NOT NULL,
     name VARCHAR(160) NOT NULL,
@@ -98,6 +100,12 @@ CREATE TABLE IF NOT EXISTS job_skills (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS applications (
+    interview_date VARCHAR(10) NULL,
+    interview_time VARCHAR(8) NULL,
+    interview_type VARCHAR(30) NULL,
+    interview_location VARCHAR(255) NULL,
+    meeting_link VARCHAR(255) NULL,
+    interview_instructions TEXT NULL,
     id INT AUTO_INCREMENT PRIMARY KEY,
     job_id INT NOT NULL,
     user_id INT NOT NULL,
@@ -154,4 +162,11 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_audit_created (created_at),
     CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS evaluation_pairs (
+    job_id INT NOT NULL,
+    candidate_user_id INT NOT NULL,
+    relevance_label INT NOT NULL,
+    PRIMARY KEY (job_id, candidate_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

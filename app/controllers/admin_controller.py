@@ -118,7 +118,8 @@ class AdminController:
         return rows
 
     def toggle_user(self, actor_id: int, user_id: int, active: bool) -> tuple:
-        del actor_id
+        if int(actor_id) == int(user_id) and not active:
+            return False, "You cannot deactivate your own account."
         if hasattr(self.db, "users"):
             for user in self.db.users:
                 if int(user["id"]) == int(user_id):
@@ -136,6 +137,11 @@ class AdminController:
             "UPDATE users SET active = %s WHERE id = %s",
             (1 if active else 0, int(user_id)),
         )
+        if affected > 0:
+            self.db.execute(
+                "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
+                (int(actor_id), "toggle_user", str(user_id), "activated" if active else "deactivated"),
+            )
         return (affected > 0), ("User status updated." if affected > 0 else "User not found.")
 
     def moderate_job(self, actor_id: int, job_id: int, status: str, reason: str) -> tuple:

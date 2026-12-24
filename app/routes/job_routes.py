@@ -15,8 +15,8 @@ from flask import (
 from app.controllers.auth_controller import role_required
 from app.controllers.job_controller import JobController
 from app.matching.explain import evaluate_match
-from app.matching.semantic import SemanticSkillScorer
-from app.matching.taxonomy import build_taxonomy_lookup, parse_taxonomy_csv
+from app.matching.semantic import get_scorer
+from app.matching.taxonomy import build_taxonomy_lookup
 from app.models.application_model import ApplicationModel
 from app.models.taxonomy_model import TaxonomyModel
 from app.controllers.application_controller import ApplicationController
@@ -112,9 +112,7 @@ class JobRouter:
                     TaxonomyModel(db).list_relations()
                 )
 
-                semantic_scorer = SemanticSkillScorer(
-                    enable_transformer=False
-                )
+                semantic_scorer = get_scorer()
 
                 mode = request.args.get("mode", "hybrid")
 
@@ -176,13 +174,15 @@ class JobRouter:
                     taxonomy_lookup=build_taxonomy_lookup(
                         TaxonomyModel(db).list_relations()
                     ),
-                    semantic_scorer=SemanticSkillScorer(
-                        enable_transformer=False
-                    ),
+                    semantic_scorer=get_scorer(),
                 )
+
+        is_saved = bool(user and user.get("role") == "seeker"
+                        and job_id in ctrl.jobs.get_saved_job_ids(int(user["id"])))
 
         return render_template(
             "jobs/detail.html",
+            is_saved=is_saved,
             job=job,
             existing_app=existing_app,
             match=match,
@@ -202,6 +202,8 @@ class JobRouter:
             jobs.unsave_job(user_id, job_id)
         else:
             jobs.save_job(user_id, job_id)
+        if request.form.get("next") == "detail":
+            return redirect(url_for("jobs.job_detail", job_id=job_id))
         return redirect(url_for("jobs.saved_jobs"))
 
     @role_required("employer")
@@ -381,18 +383,7 @@ class JobRouter:
             taxonomy_lookup=build_taxonomy_lookup(
                 TaxonomyModel(self._db()).list_relations()
             ),
-            semantic_scorer=SemanticSkillScorer(enable_transformer=False),
+            semantic_scorer=get_scorer(),
         )
         return jsonify(result)
-
-    @role_required("admin")
-    def import_skill_taxonomy(self):
-        relations, errors = parse_taxonomy_csv(request.form.get("taxonomy_text", ""))
-        if errors:
-            return jsonify({"ok": False, "errors": errors}), 400
-        taxonomy = TaxonomyModel(self._db())
-        for relation in relations:
-            taxonomy.upsert_relation(relation)
-        flash(f"Imported {len(relations)} taxonomy relationship(s).", "success")
-        return redirect(url_for("jobs.list_jobs"))
     
