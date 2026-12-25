@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS companies (
     description TEXT NOT NULL,
     location VARCHAR(100) NOT NULL DEFAULT 'Kathmandu',
     website VARCHAR(255) NOT NULL DEFAULT '',
+    verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_company_owner (owner_id),
     CONSTRAINT fk_company_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     education VARCHAR(60) NOT NULL DEFAULT 'Bachelors',
     remote_ok TINYINT(1) NOT NULL DEFAULT 0,
     status ENUM('open', 'closed', 'removed') NOT NULL DEFAULT 'open',
+    deadline DATE NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_jobs_status_created (status, created_at),
     INDEX idx_jobs_location_type (location, type),
@@ -169,4 +171,28 @@ CREATE TABLE IF NOT EXISTS evaluation_pairs (
     candidate_user_id INT NOT NULL,
     relevance_label INT NOT NULL,
     PRIMARY KEY (job_id, candidate_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS job_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_id INT NOT NULL,
+    employer_id INT NOT NULL,
+    reporter_id INT NOT NULL,
+    reason VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    evidence_url VARCHAR(500) NOT NULL DEFAULT '',
+    status ENUM('pending','investigating','resolved','dismissed') NOT NULL DEFAULT 'pending',
+    admin_notes TEXT NULL,
+    reviewed_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_job_reports_job_reporter_status (job_id, reporter_id, status),
+    INDEX idx_job_reports_status_created (status, created_at),
+    INDEX idx_job_reports_reason_status (reason, status),
+    INDEX idx_job_reports_employer (employer_id),
+    CONSTRAINT fk_job_reports_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_employer FOREIGN KEY (employer_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

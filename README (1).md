@@ -33,7 +33,7 @@ Built with the structure from the course: Routes -> Controllers -> Models -> Dat
    python -m venv venv
    venv\Scripts\activate          (Windows)   |   source venv/bin/activate   (Mac/Linux)
    pip install -r requirements.txt
-   flask --app run init-db        (safe to run again; adds missing columns)
+   flask --app run init-db        (safe to run again; adds missing columns, including job-report fields)
    flask --app run create-admin
    python run.py
    ```

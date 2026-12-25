@@ -130,4 +130,47 @@ CREATE TABLE IF NOT EXISTS notifications (
     CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+
+
+-- Administrator alerts
+CREATE TABLE IF NOT EXISTS admin_alerts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(150) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    category VARCHAR(30) NOT NULL,
+    priority ENUM('high', 'medium', 'low') NOT NULL DEFAULT 'low',
+    link VARCHAR(255) NULL,
+    dedupe_key VARCHAR(190) NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_admin_alert_dedupe (dedupe_key),
+    INDEX idx_admin_alert_read_created (is_read, created_at),
+    INDEX idx_admin_alert_priority (priority),
+    INDEX idx_admin_alert_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS job_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_id INT NOT NULL,
+    employer_id INT NOT NULL,
+    reporter_id INT NOT NULL,
+    reason VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    evidence_url VARCHAR(500) NOT NULL DEFAULT '',
+    status ENUM('pending','investigating','resolved','dismissed') NOT NULL DEFAULT 'pending',
+    admin_notes TEXT NULL,
+    reviewed_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_job_reports_job_reporter_status (job_id, reporter_id, status),
+    INDEX idx_job_reports_status_created (status, created_at),
+    INDEX idx_job_reports_reason_status (reason, status),
+    INDEX idx_job_reports_employer (employer_id),
+    CONSTRAINT fk_job_reports_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_employer FOREIGN KEY (employer_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_job_reports_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 SET FOREIGN_KEY_CHECKS = 1;

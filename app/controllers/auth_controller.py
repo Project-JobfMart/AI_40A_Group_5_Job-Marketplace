@@ -9,8 +9,10 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from flask import current_app, flash, g, jsonify, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app import login_limiter
 from app.auth import normalize_role
 from app.controllers.base_controller import BaseController
+from app.controllers.alert_controller import AlertService
 from app.models.user_model import UserModel
 from app.services.mailer import Mailer
 from app.validation import valid_email_address
@@ -96,6 +98,12 @@ class AuthController(BaseController):
         pw_hash = generate_password_hash(password)
         user_id = self.users.create_user(clean_name, clean_email, pw_hash, clean_role, verified=0)
 
+        # Generate an administrator alert for the new registration.
+        try:
+            AlertService(self.db).user_registered(user_id, clean_name, clean_role)
+        except Exception:
+            pass
+
         raw_token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(
             hours=int(current_app.config.get("VERIFY_TOKEN_EXPIRY_HOURS", 24))
@@ -114,6 +122,32 @@ class AuthController(BaseController):
             "verify_url": verify_url,
         }
 
+    def resend_verification(self, email: str) -> Tuple[str, Optional[str]]:
+        clean_email = (email or "").strip().lower()
+        user = self.users.find_by_email(clean_email)
+        # Same message for every email, so nobody can check who has an account
+        msg = "If that account still needs verifying, a new link has been sent. Wait a minute before retrying."
+        if (
+            not user
+            or not user.get("active")
+            or user.get("verified")
+            or self.users.has_recent_token(int(user["id"]), "verify")
+        ):
+            return msg, None
+
+        raw_token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            hours=int(current_app.config.get("VERIFY_TOKEN_EXPIRY_HOURS", 24))
+        )
+        self.users.create_token(int(user["id"]), "verify", hash_token(raw_token), expires_at)
+        verify_url = url_for("auth.verify_email", token=raw_token, _external=True)
+        self._send_email_or_log(
+            clean_email,
+            "Verify your Jobmart Nepal account",
+            f"Click to verify your email (valid 24h): {verify_url}",
+        )
+        return msg, verify_url
+
     def verify_email_token(self, raw_token: str) -> Tuple[bool, str]:
         if not raw_token:
             return False, "Verification token is missing."
@@ -126,17 +160,23 @@ class AuthController(BaseController):
 
     def login(self, email: str, password: str) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
         clean_email = (email or "").strip().lower()
+        limit_key = f"{clean_email}|{request.remote_addr}"
+        if login_limiter.is_blocked(limit_key):
+            return False, "Too many failed attempts. Please try again in 15 minutes.", None
+
         user = self.users.find_by_email(clean_email)
         # Uniform error message prevents account enumeration (Story 3)
         uniform_err = "Invalid email or password."
 
         if not user or not check_password_hash(user["password_hash"], password or ""):
+            login_limiter.record_failure(limit_key)
             return False, uniform_err, None
         if not user.get("active"):
             return False, "This account is inactive.", None
         if not user.get("verified"):
             return False, "Please verify your email address before logging in.", None
 
+        login_limiter.clear(limit_key)
         session.clear()
         session.permanent = True
         session["user_id"] = int(user["id"])

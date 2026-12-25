@@ -1,0 +1,148 @@
+
+{% extends "admin/_layout.html" %}
+
+{% block title %}Alert Details — {{ app_name }}{% endblock %}
+
+{% block admin_content %}
+<style>
+  .alert-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .alert-detail-header h1 {
+    margin: 0;
+    font-size: 1.7rem;
+  }
+
+  .alert-detail-card {
+    padding: 1.5rem;
+  }
+
+  .alert-detail-message {
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    margin: 1.3rem 0;
+  }
+
+  .alert-detail-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .alert-detail-meta div {
+    padding: .9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .alert-detail-meta small {
+    display: block;
+    color: var(--text-muted);
+    margin-bottom: .3rem;
+  }
+
+  .alert-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-top: 1.5rem;
+  }
+
+  .alert-detail-priority {
+    display: inline-block;
+    padding: .2rem .7rem;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .priority-high {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  .priority-medium {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .priority-low {
+    background: #dcfce7;
+    color: #166534;
+  }
+</style>
+
+<div class="alert-detail-header">
+  <div>
+    <h1>Alert Details</h1>
+    <p style="color:var(--text-muted); margin:.35rem 0 0;">
+      Review administrator notification.
+    </p>
+  </div>
+
+  <a href="{{ url_for('admin.alerts') }}"
+     class="btn btn-secondary btn-sm">
+    Back to alerts
+  </a>
+</div>
+
+<section class="card alert-detail-card">
+  <h2 style="margin-top:0;">{{ alert.title }}</h2>
+
+  <p class="alert-detail-message">{{ alert.message }}</p>
+
+  <div class="alert-detail-meta">
+    <div>
+      <small>Category</small>
+      <strong>{{ alert.category|title }}</strong>
+    </div>
+
+    <div>
+      <small>Priority</small>
+      <span class="alert-detail-priority priority-{{ alert.priority }}">
+        {{ alert.priority }}
+      </span>
+    </div>
+
+    <div>
+      <small>Status</small>
+      <strong>{{ 'Read' if alert.is_read else 'Unread' }}</strong>
+    </div>
+
+    <div>
+      <small>Created</small>
+      <strong>{{ alert.created_at }}</strong>
+    </div>
+
+    <div>
+      <small>Alert ID</small>
+      <strong>#{{ alert.id }}</strong>
+    </div>
+  </div>
+
+  <div class="alert-detail-actions">
+    {% if alert.link %}
+      <a href="{{ alert.link }}" class="btn btn-primary">
+        Open related page
+      </a>
+    {% endif %}
+
+    <form method="post"
+          action="{{ url_for('admin.delete_alert', alert_id=alert.id) }}"
+          onsubmit="return confirm('Delete this alert permanently?');">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-danger">
+        Delete alert
+      </button>
+    </form>
+  </div>
+</section>
+{% endblock %}

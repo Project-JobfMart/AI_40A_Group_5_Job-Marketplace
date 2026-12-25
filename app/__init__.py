@@ -7,6 +7,20 @@ from pathlib import Path
 from typing import Optional
 
 
+def _upgrade_legacy_job_report_user_id(cursor) -> None:
+    cursor.execute("SHOW COLUMNS FROM job_reports")
+    columns = {row["Field"]: row for row in cursor.fetchall()}
+    if "user_id" not in columns or "reporter_id" not in columns:
+        return
+
+    cursor.execute(
+        "UPDATE job_reports SET reporter_id = user_id "
+        "WHERE reporter_id IS NULL AND user_id IS NOT NULL"
+    )
+    if columns["user_id"]["Null"] == "NO":
+        cursor.execute("ALTER TABLE job_reports MODIFY COLUMN user_id INT NULL")
+
+
 def create_app(test_config: Optional[dict] = None, db_override: Optional[object] = None):
     """Create and configure the Jobmart Nepal Flask application."""
     import click
@@ -199,7 +213,8 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
 
             # Add columns that older databases are missing (safe to run again).
             upgrades = {
-                "companies": {"logo_path": "VARCHAR(255) NULL"},
+                "companies": {"logo_path": "VARCHAR(255) NULL", "verified": "TINYINT(1) NOT NULL DEFAULT 0"},
+                "jobs": {"deadline": "DATE NULL"},
                 "candidate_profiles": {"photo_path": "VARCHAR(255) NULL"},
                 "applications": {
                     "interview_date": "VARCHAR(10) NULL",
@@ -209,6 +224,15 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
                     "meeting_link": "VARCHAR(255) NULL",
                     "interview_instructions": "TEXT NULL",
                 },
+                "job_reports": {
+                    "employer_id": "INT NULL",
+                    "reporter_id": "INT NULL",
+                    "description": "TEXT NULL",
+                    "evidence_url": "VARCHAR(500) NOT NULL DEFAULT ''",
+                    "admin_notes": "TEXT NULL",
+                    "reviewed_by": "INT NULL",
+                    "updated_at": "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
+                },
             }
             for table, columns in upgrades.items():
                 cursor.execute(f"SHOW COLUMNS FROM {table}")
@@ -216,6 +240,8 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
                 for column, definition in columns.items():
                     if column not in existing:
                         cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+            _upgrade_legacy_job_report_user_id(cursor)
 
         click.echo("Initialized MySQL schema in flask_crud.")
 

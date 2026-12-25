@@ -1,4 +1,3 @@
-
 """Admin business rules: dashboard and password."""
 
 import re
@@ -6,6 +5,7 @@ from typing import Any, Dict, Tuple
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.controllers.alert_controller import AlertService
 from app.models.admin_model import AdminModel
 
 
@@ -106,6 +106,7 @@ class AdminController:
                 }
                 for u in users
             ]
+
         rows = self.db.fetch_all(
             """
             SELECT id, name, email, role, verified, active
@@ -120,39 +121,80 @@ class AdminController:
     def toggle_user(self, actor_id: int, user_id: int, active: bool) -> tuple:
         if int(actor_id) == int(user_id) and not active:
             return False, "You cannot deactivate your own account."
+
+        success_message = (
+            "User successfully activated."
+            if active
+            else "User successfully deactivated."
+        )
+
         if hasattr(self.db, "users"):
             for user in self.db.users:
                 if int(user["id"]) == int(user_id):
                     user["active"] = 1 if active else 0
+
+                    # Generate an administrator alert after the status changes.
+                    try:
+                        AlertService(self.db).user_status_changed(user_id, active)
+                    except Exception:
+                        pass
+
                     if not hasattr(self.db, "audit_logs"):
                         self.db.audit_logs = []
+
                     self.db.audit_logs.append({
                         "action": "toggle_user",
                         "target": str(user_id),
-                        "details": "active" if active else "deactivated",
+                        "details": "activated" if active else "deactivated",
                     })
-                    return True, "User status updated."
+
+                    return True, success_message
+
             return False, "User not found."
+
         affected = self.db.execute(
             "UPDATE users SET active = %s WHERE id = %s",
             (1 if active else 0, int(user_id)),
         )
+
         if affected > 0:
+            # Generate an administrator alert after the status changes.
+            try:
+                AlertService(self.db).user_status_changed(user_id, active)
+            except Exception:
+                pass
+
             self.db.execute(
                 "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
-                (int(actor_id), "toggle_user", str(user_id), "activated" if active else "deactivated"),
+                (
+                    int(actor_id),
+                    "toggle_user",
+                    str(user_id),
+                    "activated" if active else "deactivated",
+                ),
             )
-        return (affected > 0), ("User status updated." if affected > 0 else "User not found.")
+            return True, success_message
+
+        return False, "User not found."
 
     def moderate_job(self, actor_id: int, job_id: int, status: str, reason: str) -> tuple:
         if status not in {"open", "closed", "removed"}:
             return False, "Invalid moderation status."
+
         if hasattr(self.db, "jobs"):
             for job in self.db.jobs:
                 if int(job["id"]) == int(job_id):
                     job["status"] = status
+
+                    # Generate an administrator alert after moderation succeeds.
+                    try:
+                        AlertService(self.db).job_status_changed(job_id, status)
+                    except Exception:
+                        pass
+
                     if not hasattr(self.db, "audit_logs"):
                         self.db.audit_logs = []
+
                     self.db.audit_logs.append({
                         "actor_id": int(actor_id),
                         "action": "moderate_job_removed" if status == "removed" else f"moderate_job_{status}",
@@ -161,14 +203,48 @@ class AdminController:
                         "created_at": "now",
                     })
                     return True, "Job moderation status updated."
+
             return False, "Job not found."
+
         affected = self.db.execute(
             "UPDATE jobs SET status = %s WHERE id = %s",
             (status, int(job_id)),
         )
+
         if affected > 0:
+            # Generate an administrator alert after moderation succeeds.
+            try:
+                AlertService(self.db).job_status_changed(job_id, status)
+            except Exception:
+                pass
+
             self.db.execute(
                 "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
                 (int(actor_id), f"moderate_job_{status}", str(job_id), (reason or "").strip()),
             )
-        return (affected > 0), ("Job moderation status updated." if affected > 0 else "Job not found.")
+
+        return (
+            affected > 0,
+            "Job moderation status updated." if affected > 0 else "Job not found.",
+        )
+
+    def set_company_verified(self, actor_id: int, company_id: int, verified: bool) -> tuple:
+        if not self.admin.set_company_verified(company_id, verified):
+            return False, "Company not found or already up to date."
+
+        # Generate an administrator alert after verification changes successfully.
+        try:
+            AlertService(self.db).verification_changed(company_id, verified)
+        except Exception:
+            pass
+
+        self.db.execute(
+            "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
+            (
+                int(actor_id),
+                "verify_company" if verified else "unverify_company",
+                str(company_id),
+                "",
+            ),
+        )
+        return True, "Company verified." if verified else "Verification removed."
