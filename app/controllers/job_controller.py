@@ -1,8 +1,10 @@
 """Job publishing, management, search, and filtering (Stories 10-12, 17-18)."""
 
+from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.models.job_model import JobModel
+from app.controllers.alert_controller import AlertService
+from app.models.job_model import JobModel, today_nepal
 from app.models.profile_model import ProfileModel
 
 VALID_JOB_TYPES = {"Full-time", "Part-time", "Internship", "Contract", "Remote"}
@@ -59,7 +61,20 @@ class JobController:
         if not req_skills:
             return False, "Please include at least one required skill (comma-separated).", None
 
+        deadline = str(form_data.get("deadline") or "").strip() or None
+        if deadline:
+            try:
+                deadline = date.fromisoformat(deadline).isoformat()
+            except ValueError:
+                return False, "Application deadline must be a valid date.", None
+
+            old = self.jobs.get_job_by_id(job_id) if job_id else None
+            unchanged = bool(old) and str(old.get("deadline")) == deadline
+            if deadline < today_nepal() and not unchanged:
+                return False, "Application deadline cannot be in the past.", None
+
         company_id = int(company["id"])
+
         if job_id is None:
             new_id = self.jobs.create_job(
                 company_id=company_id,
@@ -75,6 +90,16 @@ class JobController:
                 required_skills=req_skills,
                 nice_skills=nice_skills,
             )
+
+            if deadline:
+                self.jobs.set_deadline(new_id, company_id, deadline)
+
+            # Generate an administrator alert after the job is published.
+            try:
+                AlertService(self.db).job_published(new_id)
+            except Exception:
+                pass
+
             return True, f"Published job '{title}'.", new_id
 
         existing = self.jobs.get_job_by_id(job_id)
@@ -96,24 +121,53 @@ class JobController:
             required_skills=req_skills,
             nice_skills=nice_skills,
         )
+
+        if "deadline" in form_data:
+            self.jobs.set_deadline(job_id, company_id, deadline)
+
+        # Generate an administrator alert after the job is updated.
+        try:
+            AlertService(self.db).job_updated(job_id)
+        except Exception:
+            pass
+
         return True, f"Updated job '{title}'.", job_id
 
     def change_job_status(self, employer_user_id: int, job_id: int, status: str) -> Tuple[bool, str]:
         company = self.profiles.get_company_by_owner(employer_user_id)
         existing = self.jobs.get_job_by_id(job_id)
+
         if not company or not existing or int(existing["company_id"]) != int(company["id"]):
             return False, "Forbidden: you can only manage your own postings."
+
         if existing.get("status") == "removed":
             return False, "Forbidden: an administrator removed this posting."
+
         self.jobs.set_job_status(job_id, int(company["id"]), status)
+
+        # Generate an administrator alert after the status changes.
+        try:
+            AlertService(self.db).job_status_changed(job_id, status)
+        except Exception:
+            pass
+
         return True, f"Job marked as {status}."
 
     def delete_job(self, employer_user_id: int, job_id: int) -> Tuple[bool, str]:
         company = self.profiles.get_company_by_owner(employer_user_id)
         existing = self.jobs.get_job_by_id(job_id)
+
         if not company or not existing or int(existing["company_id"]) != int(company["id"]):
             return False, "Forbidden: you can only delete your own postings."
+
         self.jobs.delete_job(job_id, int(company["id"]))
+
+        # Generate an administrator alert for the deleted job.
+        try:
+            AlertService(self.db).job_status_changed(job_id, "removed")
+        except Exception:
+            pass
+
         return True, "Job posting deleted."
 
     def browse_jobs(
@@ -131,6 +185,7 @@ class JobController:
                 max_exp = max(0, int(max_exp_raw))
             except ValueError:
                 max_exp = None
+
         try:
             page = max(1, int(page))
         except (TypeError, ValueError):
@@ -146,6 +201,7 @@ class JobController:
             page=page,
             per_page=per_page,
         )
+
         return {
             "jobs": jobs,
             "total": total,

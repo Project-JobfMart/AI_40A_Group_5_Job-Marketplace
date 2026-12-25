@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container section" style="max-width:860px;">
+  <a href="{{ url_for('auth.companies') }}">&larr; All companies</a>
+
+  <section class="card" style="margin-top:1rem;">
+    {% if company.logo_path %}
+      <img src="{{ url_for('static', filename=company.logo_path) }}" alt="{{ company.name }} logo" style="width:80px; height:80px; object-fit:contain;">
+    {% endif %}
+      <h1 style="margin-bottom:4px;">{{ company.name }}{% if company.verified %} <span title="Verified employer" aria-label="Verified employer" style="display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#1d9bf0; color:#fff; font-size:12px; vertical-align:middle;">✓</span>{% endif %}</h1>
+
+    <p style="color:var(--text-muted);">{{ company.location }}</p>
+    <p style="white-space:pre-line;">{{ company.description }}</p>
+    {% if company.website %}
+      <p><a href="{{ company.website }}" target="_blank" rel="noopener noreferrer">Visit company website ↗</a></p>
+    {% endif %}
+  </section>
+
+  <h2>Open jobs ({{ jobs|length }})</h2>
+  {% for job in jobs %}
+    <article class="card" style="margin-bottom:0.75rem;">
+      <h3 style="margin:0;"><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a></h3>
+      <div class="meta-inline">{{ job.location }} &middot; {{ job.type }}</div>
+    </article>
+  {% else %}
+    <div class="empty-state">No open jobs right now.</div>
+  {% endfor %}
+</div>
+{% endblock %}

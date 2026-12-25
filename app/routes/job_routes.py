@@ -1,5 +1,5 @@
 """Job publishing, management, browsing, and filtering routes (Stories 10-12, 17-18)."""
-
+from app.models.job_model import is_expired, today_nepal
 from flask import (
     Blueprint,
     current_app,
@@ -20,6 +20,8 @@ from app.matching.taxonomy import build_taxonomy_lookup
 from app.models.application_model import ApplicationModel
 from app.models.taxonomy_model import TaxonomyModel
 from app.controllers.application_controller import ApplicationController
+from app.controllers.job_report_controller import JobReportController
+from app.models.job_report_model import JobReportModel, REPORT_REASONS
 
 
 
@@ -37,6 +39,11 @@ class JobRouter:
         bp = self.blueprint
         bp.add_url_rule("/jobs", view_func=self.list_jobs, methods=["GET"])
         bp.add_url_rule("/jobs/<int:job_id>", view_func=self.job_detail, methods=["GET"])
+        bp.add_url_rule(
+            "/jobs/<int:job_id>/report",
+            view_func=self.submit_job_report,
+            methods=["POST"],
+        )
         bp.add_url_rule("/seeker/saved", view_func=self.saved_jobs, methods=["GET"])
         bp.add_url_rule(
             "/seeker/saved/<int:job_id>/remove",
@@ -174,15 +181,51 @@ class JobRouter:
 
         is_saved = bool(user and user.get("role") == "seeker"
                         and job_id in ctrl.jobs.get_saved_job_ids(int(user["id"])))
+        existing_report = None
+        employer_user_id = job.get("employer_user_id")
+        if employer_user_id is None:
+            employer_user_id = job.get("employer_id")
+        can_report_job = bool(
+            user
+            and user.get("role") == "seeker"
+            and (
+                employer_user_id is None
+                or int(employer_user_id) != int(user["id"])
+            )
+        )
+        if can_report_job:
+            try:
+                existing_report = JobReportModel(db).find_by_job_and_reporter(
+                    job_id, int(user["id"])
+                )
+            except Exception:
+                existing_report = None
 
         return render_template(
             "jobs/detail.html",
             is_saved=is_saved,
             job=job,
+            
+            expired=is_expired(job),
             existing_app=existing_app,
             match=match,
-            mode=mode
+            mode=mode,
+            existing_report=existing_report,
+            can_report_job=can_report_job,
+            report_reasons=REPORT_REASONS,
         )
+
+    @role_required("seeker")
+    def submit_job_report(self, job_id: int):
+        ok, message, report_id = JobReportController(self._db()).submit(
+            job_id,
+            int(g.current_user["id"]),
+            request.form.get("reason", ""),
+            request.form.get("description", ""),
+            request.form.get("evidence_url", ""),
+        )
+        flash(message, "success" if ok else "error")
+        return redirect(url_for("jobs.job_detail", job_id=job_id))
 
     @role_required("seeker")
     def saved_jobs(self):
@@ -221,7 +264,8 @@ class JobRouter:
             "employer/dashboard.html",
             company=company,
             jobs=jobs,
-            stats=stats
+            stats=stats,
+            today=today_nepal(),
         )
 
     @role_required("employer")

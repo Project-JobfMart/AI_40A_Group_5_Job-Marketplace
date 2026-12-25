@@ -468,3 +468,123 @@ def test_story_28_evaluation_metrics_and_ablation(ctx):
     )
     rep = ca.get("/api/admin/evaluation/report").get_json()
     assert rep["status"] == "ready" and "hybrid" in rep["modes"] and rep["modes"]["hybrid"]["ndcg@3"] == 1.0
+
+
+def test_job_reporting_submission_duplicate_and_admin_moderation(ctx):
+    app, db = ctx
+    _, _, jid = _seed_employer_job(db)
+    seeker_id = _seed_user(
+        db,
+        role="seeker",
+        email="reporter@np.org",
+        name="Reporter",
+    )
+
+    seeker = app.test_client()
+    login, session = _api_login(seeker, "reporter@np.org", "Password123!")
+    assert login.status_code == 200
+
+    job_detail = seeker.get(f"/jobs/{jid}")
+    assert job_detail.status_code == 200
+    assert b"Report this job" in job_detail.get_data()
+
+    company = next(company for company in db.companies if company["id"] == db.jobs[0]["company_id"])
+    original_owner_id = company["owner_id"]
+    company["owner_id"] = seeker_id
+    owner_detail = seeker.get(f"/jobs/{jid}")
+    assert b"Report this job" in owner_detail.get_data()
+    company["owner_id"] = original_owner_id
+
+    response = seeker.post(
+        f"/jobs/{jid}/report",
+        data={
+            "_csrf_token": session["csrf_token"],
+            "reason": "Scam or fraudulent activity",
+            "description": "The employer requested a registration fee.",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert len(db.job_reports) == 1
+    report = db.job_reports[0]
+    assert report["reporter_id"] == seeker_id
+    assert report["evidence_url"] == ""
+    assert len(db.admin_alerts) == 1
+    assert db.admin_alerts[0]["priority"] == "high"
+    assert db.admin_alerts[0]["category"] == "moderation"
+
+    duplicate = seeker.post(
+        f"/jobs/{jid}/report",
+        data={
+            "_csrf_token": session["csrf_token"],
+            "reason": "Other",
+            "description": "A duplicate report attempt.",
+        },
+    )
+    assert duplicate.status_code == 302
+    assert len(db.job_reports) == 1
+
+    admin = app.test_client()
+    admin_login, admin_session = _api_login(
+        admin,
+        "admin@jobmart.np",
+        "AdminPass123!",
+    )
+    assert admin_login.status_code == 200
+    assert admin.get("/admin/reports").status_code == 200
+    assert admin.get(f"/admin/reports/{report['id']}").status_code == 200
+
+    investigating = admin.post(
+        f"/admin/reports/{report['id']}/status",
+        data={
+            "_csrf_token": admin_session["csrf_token"],
+            "status": "investigating",
+            "admin_notes": "Initial review started.",
+        },
+    )
+    assert investigating.status_code == 302
+    assert db.job_reports[0]["status"] == "investigating"
+
+    remove = admin.post(
+        f"/admin/reports/{report['id']}/remove-job",
+        data={
+            "_csrf_token": admin_session["csrf_token"],
+            "admin_notes": "Confirmed fraudulent listing.",
+        },
+    )
+    assert remove.status_code == 302
+    assert db.job_reports[0]["status"] == "resolved"
+    assert next(job for job in db.jobs if job["id"] == jid)["status"] == "removed"
+
+
+def test_job_reporting_rejects_owner_and_unauthorized_admin_access(ctx):
+    app, db = ctx
+    employer_id, _, jid = _seed_employer_job(db)
+
+    employer = app.test_client()
+    login, session = _api_login(
+        employer,
+        "emp@co.np",
+        "Password123!",
+    )
+    assert login.status_code == 200
+    employer_detail = employer.get(f"/jobs/{jid}")
+    assert employer_detail.status_code == 200
+    assert b"Report this job" not in employer_detail.get_data()
+
+    seeker_id = _seed_user(
+        db,
+        role="seeker",
+        email="unauthorized@np.org",
+        name="Unauthorized",
+    )
+    seeker = app.test_client()
+    seeker_login, _ = _api_login(
+        seeker,
+        "unauthorized@np.org",
+        "Password123!",
+    )
+    assert seeker_login.status_code == 200
+    assert seeker.get("/admin/reports").status_code in (403, 302)
+
+    assert employer_id != seeker_id

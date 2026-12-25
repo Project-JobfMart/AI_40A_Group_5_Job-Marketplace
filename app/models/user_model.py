@@ -78,6 +78,13 @@ class UserModel(BaseModel):
             """,
             (int(user_id), purpose, token_hash, expires_at.strftime("%Y-%m-%d %H:%M:%S")),
         )
+    def has_recent_token(self, user_id: int, purpose: str) -> bool:
+        row = self.db.fetch_one(
+            "SELECT id FROM tokens WHERE user_id = %s AND purpose = %s "
+            "AND created_at > NOW() - INTERVAL 60 SECOND LIMIT 1",
+            (int(user_id), purpose),
+        )
+        return row is not None
 
     def find_valid_token(self, purpose: str, token_hash: str) -> Optional[Dict[str, Any]]:
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")

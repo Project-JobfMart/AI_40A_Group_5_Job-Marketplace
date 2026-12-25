@@ -6,7 +6,7 @@ from app.matching.explain import evaluate_match, suggest_skill_guidance
 from app.matching.semantic import get_scorer
 from app.matching.taxonomy import build_taxonomy_lookup, parse_taxonomy_csv
 from app.models.application_model import ApplicationModel
-from app.models.job_model import JobModel
+from app.models.job_model import JobModel, is_expired
 from app.models.profile_model import ProfileModel
 from app.models.taxonomy_model import TaxonomyModel
 
@@ -88,7 +88,7 @@ class MatchingController:
     ) -> Optional[Dict[str, Any]]:
         candidate = self.profiles.get_candidate_profile(user_id)
         job = self.jobs.get_job_by_id(job_id)
-        if not candidate or not job or job.get("status") != "open":
+        if not candidate or not job or job.get("status") != "open" or is_expired(job):
             return None
         candidate["skills"] = self.profiles.get_candidate_skills(user_id)
         taxonomy_lookup = build_taxonomy_lookup(self.taxonomy.list_relations())

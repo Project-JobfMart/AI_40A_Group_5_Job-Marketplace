@@ -20,16 +20,16 @@
 <section class="pg">
   <div class="landing-container">
     <h1>Companies hiring in Nepal</h1>
-    <p class="pg-sub">Verified employers with open roles on JobMart.</p>
+    <p class="pg-sub">Employers with open roles.</p>
 
     {% if companies %}
       <div class="co-grid">
         {% for c in companies %}
           <div class="co-card">
             <div class="co-icon">{{ c.name[:2]|upper }}</div>
-            <h3>{{ c.name }}</h3>
+            <h3>{{ c.name }}{% if c.verified %} <span title="Verified employer" aria-label="Verified employer" style="display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; background:#1d9bf0; color:#fff; font-size:10px; vertical-align:middle;">✓</span>{% endif %}</h3>
             <p>{{ c.location or 'Nepal' }} · {{ c.roles }} open role{{ 's' if c.roles != 1 }}</p>
-            <a class="co-link" href="{{ url_for('jobs.list_jobs', q=c.name) }}">View roles</a>
+            <a class="co-link" href="{{ url_for('auth.company_detail', company_id=c.id) }}">View company</a>
           </div>
         {% endfor %}
       </div>

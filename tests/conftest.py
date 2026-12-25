@@ -21,6 +21,9 @@ class FakeDatabase:
             "applications": 0,
             "notifications": 0,
             "saved_jobs": 0,
+            "job_reports": 0,
+            "admin_alerts": 0,
+            "audit_logs": 0,
         }
         self.users: List[Dict[str, Any]] = []
         self.tokens: List[Dict[str, Any]] = []
@@ -34,6 +37,9 @@ class FakeDatabase:
         self.notifications: List[Dict[str, Any]] = []
         self.saved_jobs: List[Dict[str, Any]] = []
         self.skill_taxonomy: List[Dict[str, Any]] = []
+        self.job_reports: List[Dict[str, Any]] = []
+        self.admin_alerts: List[Dict[str, Any]] = []
+        self.audit_logs: List[Dict[str, Any]] = []
 
     def _next_id(self, table: str) -> int:
         self._seq[table] += 1
@@ -154,6 +160,7 @@ class FakeDatabase:
                 "company_location": c.get("location", ""),
                 "company_website": c.get("website", ""),
                 "employer_user_id": c.get("owner_id"),
+                "employer_id": c.get("owner_id"),
             }]
         
         # Employer dashboard statistics
@@ -221,7 +228,7 @@ class FakeDatabase:
                 if j["status"] == "open":
                     c = next((x for x in self.companies if x["id"] == j["company_id"]), {})
                     rows.append({**j, "company_name": c.get("name", ""), "company_location": c.get("location", "")})
-            return rows[: params[0]]
+            return rows[: params[-1]]
         if "SELECT COUNT(*) AS total FROM jobs j JOIN companies c ON c.id = j.company_id WHERE" in q:
             filtered = self._filter_jobs(q, params)
             return [{"total": len(filtered)}]
@@ -299,10 +306,126 @@ class FakeDatabase:
                     if c and c["owner_id"] == emp_id:
                         return [{"id": a["id"]}]
             return []
+        if "SELECT j.id, j.title, c.owner_id AS employer_id FROM jobs j" in q:
+            jid = params[0]
+            job = next((j for j in self.jobs if j["id"] == jid), None)
+            if not job:
+                return []
+            company = next((c for c in self.companies if c["id"] == job["company_id"]), {})
+            return [{"id": jid, "title": job["title"], "employer_id": company.get("owner_id")}]
+        if "SELECT id, status FROM job_reports WHERE job_id = %s" in q:
+            jid, reporter_id = params
+            row = next((
+                r for r in self.job_reports
+                if r["job_id"] == jid and r["reporter_id"] == reporter_id
+                and r["status"] in ("pending", "investigating")
+            ), None)
+            return [dict(row)] if row else []
+        if "SELECT id, status, reason, created_at FROM job_reports WHERE job_id = %s" in q:
+            jid, reporter_id = params
+            row = next((
+                r for r in reversed(self.job_reports)
+                if r["job_id"] == jid and r["reporter_id"] == reporter_id
+            ), None)
+            return [dict(row)] if row else []
+        if "FROM job_reports jr JOIN jobs j" in q:
+            rows = []
+            for r in reversed(self.job_reports):
+                job = next((j for j in self.jobs if j["id"] == r["job_id"]), {})
+                company = next((c for c in self.companies if c["id"] == job.get("company_id")), {})
+                reporter = next((u for u in self.users if u["id"] == r["reporter_id"]), {})
+                employer = next((u for u in self.users if u["id"] == r["employer_id"]), {})
+                row = {
+                    **r,
+                    "job_title": job.get("title", ""),
+                    "job_status": job.get("status", ""),
+                    "job_location": job.get("location", ""),
+                    "job_description": job.get("description", ""),
+                    "company_id": company.get("id"),
+                    "company_name": company.get("name", ""),
+                    "company_website": company.get("website", ""),
+                    "company_verified": company.get("verified", 0),
+                    "reporter_name": reporter.get("name", ""),
+                    "reporter_email": reporter.get("email", ""),
+                    "employer_name": employer.get("name", ""),
+                    "employer_email": employer.get("email", ""),
+                    "reviewer_name": "",
+                    "reviewer_email": "",
+                }
+                reviewer_id = r.get("reviewed_by")
+                if reviewer_id:
+                    reviewer = next((u for u in self.users if u["id"] == reviewer_id), {})
+                    row["reviewer_name"] = reviewer.get("name", "")
+                    row["reviewer_email"] = reviewer.get("email", "")
+                rows.append(row)
+            if "COUNT(*) AS n" in q:
+                return [{"n": len(rows)}]
+            if "COUNT(*) AS total" in q:
+                return [{
+                    "total": len(self.job_reports),
+                    "pending": sum(r["status"] == "pending" for r in self.job_reports),
+                    "investigating": sum(r["status"] == "investigating" for r in self.job_reports),
+                    "resolved": sum(r["status"] == "resolved" for r in self.job_reports),
+                    "dismissed": sum(r["status"] == "dismissed" for r in self.job_reports),
+                }]
+            status = reason = search = ""
+            if params:
+                for value in params:
+                    if value in ("pending", "investigating", "resolved", "dismissed"):
+                        status = value
+                    elif value in (
+                        "Fake or misleading job",
+                        "Fake employer or company",
+                        "Employer requesting payment or registration fees",
+                        "Scam or fraudulent activity",
+                        "Misleading salary or job description",
+                        "Discriminatory or inappropriate content",
+                        "Other",
+                    ):
+                        reason = value
+            if status:
+                rows = [r for r in rows if r["status"] == status]
+            if reason:
+                rows = [r for r in rows if r["reason"] == reason]
+            if "WHERE jr.id = %s" in q:
+                rid = params[0]
+                return [r for r in rows if r["id"] == rid][:1]
+            if "LIMIT %s OFFSET %s" in q:
+                limit, offset = params[-2:]
+                return rows[int(offset):int(offset) + int(limit)]
+            return rows
+        if "SELECT COUNT(*) AS n FROM admin_alerts" in q:
+            return [{"n": len(self.admin_alerts)}]
+        if "SELECT id, title, message, category, priority, link, is_read, created_at FROM admin_alerts" in q:
+            rows = list(reversed(self.admin_alerts))
+            if "WHERE id = %s" in q:
+                return [r for r in rows if r["id"] == params[0]][:1]
+            if "LIMIT %s OFFSET %s" in q:
+                limit, offset = params[-2:]
+                return rows[int(offset):int(offset) + int(limit)]
+            return rows
+        if "SELECT COUNT(*) AS n FROM job_reports" in q:
+            return [{"n": len(self.job_reports)}]
+        if "SELECT COUNT(*) AS total" in q and "FROM job_reports" in q:
+            return [{
+                "total": len(self.job_reports),
+                "pending": sum(r["status"] == "pending" for r in self.job_reports),
+                "investigating": sum(r["status"] == "investigating" for r in self.job_reports),
+                "resolved": sum(r["status"] == "resolved" for r in self.job_reports),
+                "dismissed": sum(r["status"] == "dismissed" for r in self.job_reports),
+            }]
         return []
+
+    @staticmethod
+    def _not_expired(job: Dict[str, Any], today: str) -> bool:
+        return not job.get("deadline") or job["deadline"] >= today
 
     def _filter_jobs(self, q: str, params: Tuple[Any, ...]) -> List[Dict[str, Any]]:
         idx = 0
+        today = None
+        if "j.deadline >= %s" in q:
+            today = params[idx]
+            idx += 1
         keyword = ""
         if "j.title LIKE %s" in q:
             keyword = str(params[idx]).strip("%").lower()
@@ -321,7 +444,7 @@ class FakeDatabase:
 
         results = []
         for j in reversed(self.jobs):
-            if j["status"] != "open":
+            if j["status"] != "open" or (today and not self._not_expired(j, today)):
                 continue
             c = next((x for x in self.companies if x["id"] == j["company_id"]), {})
             if keyword:
@@ -345,6 +468,61 @@ class FakeDatabase:
         q = " ".join(query.split())
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
+        if q.startswith("INSERT INTO job_reports"):
+            rid = self._next_id("job_reports")
+            self.job_reports.append({
+                "id": rid,
+                "job_id": params[0],
+                "employer_id": params[1],
+                "reporter_id": params[2],
+                "reason": params[3],
+                "description": params[4],
+                "evidence_url": params[5],
+                "status": "pending",
+                "admin_notes": "",
+                "reviewed_by": None,
+                "created_at": now,
+                "updated_at": now,
+            })
+            return rid
+        if q.startswith("UPDATE job_reports SET status"):
+            rid = params[3]
+            for report in self.job_reports:
+                if report["id"] == rid:
+                    report["status"] = params[0]
+                    report["admin_notes"] = params[1]
+                    report["reviewed_by"] = params[2]
+                    report["updated_at"] = now
+                    return 1
+            return 0
+        if q.startswith("INSERT INTO admin_alerts"):
+            aid = self._next_id("admin_alerts")
+            existing = next((a for a in self.admin_alerts if params[5] and a.get("dedupe_key") == params[5]), None)
+            if existing:
+                return existing["id"]
+            self.admin_alerts.append({
+                "id": aid,
+                "title": params[0],
+                "message": params[1],
+                "category": params[2],
+                "priority": params[3],
+                "link": params[4],
+                "dedupe_key": params[5],
+                "is_read": 0,
+                "created_at": now,
+            })
+            return aid
+        if q.startswith("INSERT INTO audit_logs"):
+            aid = self._next_id("audit_logs")
+            self.audit_logs.append({
+                "id": aid,
+                "actor_id": params[0],
+                "action": params[1],
+                "target": params[2],
+                "details": params[3],
+                "created_at": now,
+            })
+            return aid
         if q.startswith("INSERT INTO users"):
             uid = self._next_id("users")
             verified = params[4] if len(params) > 4 else 1
