@@ -1,0 +1,90 @@
+{% extends "admin/_layout.html" %}
+
+{% block title %}Report #{{ report.id }} — {{ app_name }}{% endblock %}
+
+{% block admin_content %}
+<div style="display:flex; justify-content:space-between; gap:1rem; align-items:center; flex-wrap:wrap;">
+  <h1 class="admin-title">Job Report #{{ report.id }}</h1>
+  <a href="{{ url_for('admin.reports') }}" class="btn btn-secondary btn-sm">Back to reports</a>
+</div>
+
+<div class="admin-stats">
+  <div class="card admin-stat"><small>Status</small><strong style="font-size:1.25rem;">{{ report.status|title }}</strong></div>
+  <div class="card admin-stat"><small>Submitted</small><strong style="font-size:1rem;">{{ report.created_at }}</strong></div>
+  <div class="card admin-stat"><small>Reviewed by</small><strong style="font-size:1rem;">{{ report.reviewer_name or 'Not reviewed' }}</strong></div>
+</div>
+
+<div style="display:grid; grid-template-columns:minmax(0,1.4fr) minmax(260px,.6fr); gap:1rem;">
+  <section class="card">
+    <h2 style="margin-top:0;">Report information</h2>
+    <dl class="job-meta">
+      <div class="job-fact"><dt>Reason</dt><dd>{{ report.reason }}</dd></div>
+      <div class="job-fact"><dt>Evidence URL</dt><dd>{% if report.evidence_url %}<a href="{{ report.evidence_url }}" rel="noopener noreferrer" target="_blank">{{ report.evidence_url }}</a>{% else %}None provided{% endif %}</dd></div>
+    </dl>
+    <h3>Additional explanation</h3>
+    <p style="white-space:pre-line;">{{ report.description }}</p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;">Reported job</h2>
+    <p><strong>{{ report.job_title }}</strong></p>
+    <p class="sub">{{ report.company_name }}</p>
+    <p class="sub">{{ report.job_location }} · {{ report.job_status|title }}</p>
+    <a href="{{ url_for('jobs.job_detail', job_id=report.job_id) }}" class="btn btn-secondary btn-sm">Open job</a>
+  </section>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1rem; margin-top:1rem;">
+  <section class="card">
+    <h2 style="margin-top:0;">Reporter</h2>
+    <p><strong>{{ report.reporter_name }}</strong><br>{{ report.reporter_email }}</p>
+  </section>
+  <section class="card">
+    <h2 style="margin-top:0;">Employer</h2>
+    <p><strong>{{ report.employer_name }}</strong><br>{{ report.employer_email }}</p>
+    <p>{{ report.company_name }}{% if report.company_verified %} · Verified{% endif %}</p>
+  </section>
+</div>
+
+<section class="card" style="margin-top:1rem;">
+  <h2 style="margin-top:0;">Moderation</h2>
+  <form method="post" action="{{ url_for('admin.update_report_status', report_id=report.id) }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="form-group">
+      <label for="admin_notes" class="form-label">Internal admin notes</label>
+      <textarea id="admin_notes" name="admin_notes" class="form-control" maxlength="2000" placeholder="Record review notes...">{{ report.admin_notes or '' }}</textarea>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:.5rem;">
+      <select name="status" class="form-control" style="width:auto;" required>
+        <option value="">Select status</option>
+        <option value="investigating" {% if report.status == 'investigating' %}selected{% endif %}>Investigating</option>
+        <option value="resolved" {% if report.status == 'resolved' %}selected{% endif %}>Resolved</option>
+        <option value="dismissed" {% if report.status == 'dismissed' %}selected{% endif %}>Dismissed</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Update report</button>
+    </div>
+  </form>
+
+  <hr>
+  <div style="display:flex; flex-wrap:wrap; gap:.5rem;">
+    {% if report.job_status != 'removed' %}
+    <form method="post" action="{{ url_for('admin.remove_reported_job', report_id=report.id) }}"
+          data-adm-confirm="Remove the reported job '{{ report.job_title }}'? This is a moderation action."
+          data-adm-confirm-title="Remove Reported Job?"
+          data-adm-confirm-button="Yes, Remove Job">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="admin_notes" value="{{ report.admin_notes or '' }}">
+      <button type="submit" class="btn btn-danger btn-sm">Remove reported job</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.deactivate_report_employer', report_id=report.id) }}"
+          data-adm-confirm="Deactivate employer '{{ report.employer_name }}'? Confirm sufficient evidence of fraud."
+          data-adm-confirm-title="Deactivate Employer?"
+          data-adm-confirm-button="Yes, Deactivate">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="admin_notes" value="{{ report.admin_notes or '' }}">
+      <button type="submit" class="btn btn-danger btn-sm">Deactivate employer</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
