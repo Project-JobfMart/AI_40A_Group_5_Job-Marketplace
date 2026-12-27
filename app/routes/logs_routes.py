@@ -5,7 +5,8 @@ from flask import (
     Blueprint,
     Response,
     current_app,
-    render_template
+    render_template,
+    request,
 )
 
 from app.controllers.auth_controller import role_required
@@ -48,13 +49,19 @@ class LogsRouter:
         return render_template(
             "admin/logs.html",
             admin_active="logs",
-            **self._ctrl().logs_data()
+            **self._ctrl().logs_data(
+                request.args.get("user", ""),
+                request.args.get("date", ""),
+            )
         )
 
     @role_required("admin")
     def export(self):
 
-        logs = self._ctrl().logs_data()["logs"]
+        logs = self._ctrl().logs_data(
+            request.args.get("user", ""),
+            request.args.get("date", ""),
+        )["logs"]
 
         buffer = io.StringIO()
         writer = csv.writer(buffer)
