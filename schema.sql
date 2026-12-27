@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS companies (
     description TEXT NOT NULL,
     location VARCHAR(100) NOT NULL DEFAULT 'Kathmandu',
     website VARCHAR(255) NOT NULL DEFAULT '',
+    industry VARCHAR(100) NOT NULL DEFAULT '',
+    company_size VARCHAR(40) NOT NULL DEFAULT '',
     logo_path VARCHAR(255) NULL,
     verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -121,6 +123,16 @@ CREATE TABLE IF NOT EXISTS applications (
     INDEX idx_apps_user (user_id),
     CONSTRAINT fk_apps_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
     CONSTRAINT fk_apps_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS application_status_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    application_id INT NOT NULL,
+    status ENUM('Applied', 'Under Review', 'Shortlisted', 'Interview', 'Offered', 'Rejected') NOT NULL,
+    changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_application_status_history_app_date (application_id, changed_at, id),
+    CONSTRAINT fk_application_status_history_application
+        FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notifications (
