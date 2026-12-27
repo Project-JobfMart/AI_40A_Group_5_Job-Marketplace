@@ -158,8 +158,12 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
         db: Database = app.extensions["db"]
         with db.transaction() as cursor:
             for stmt in sql_text.split(";"):
-                cleaned = stmt.strip()
-                if cleaned and not cleaned.startswith("--"):
+                lines = [
+                    line for line in stmt.splitlines()
+                    if line.strip() and not line.strip().startswith("--")
+                ]
+                cleaned = "\n".join(lines).strip()
+                if cleaned:
                     cursor.execute(cleaned)
 
             cursor.execute("SHOW COLUMNS FROM jobs")

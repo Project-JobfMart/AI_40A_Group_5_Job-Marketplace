@@ -25,8 +25,10 @@ CREATE TABLE IF NOT EXISTS job_reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Existing installations that already have the older job_reports table can
--- add the new columns with these non-destructive statements. Run only the
--- statements that are needed for the existing schema.
+-- add the new columns with these non-destructive statements.
+-- NOTE: `ADD COLUMN IF NOT EXISTS` works on MariaDB/TiDB but NOT MySQL 8.0.
+-- Prefer running `python migrate_db.py` which checks information_schema first
+-- and is safe on MySQL 8, MariaDB, and TiDB Cloud.
 ALTER TABLE job_reports ADD COLUMN IF NOT EXISTS employer_id INT NULL;
 ALTER TABLE job_reports ADD COLUMN IF NOT EXISTS reporter_id INT NULL;
 ALTER TABLE job_reports ADD COLUMN IF NOT EXISTS description TEXT NULL;

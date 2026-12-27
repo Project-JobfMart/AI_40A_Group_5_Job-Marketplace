@@ -1,4 +1,5 @@
--- Jobmart Nepal Relational Schema (MySQL 8 / MariaDB, database: flask_crud)
+-- Jobmart Nepal Relational Schema
+-- Compatible with MySQL 8, MariaDB, and TiDB Cloud (database: flask_crud)
 -- ST4005CMD Integrative Project - AI 40A Group 5
 
 SET NAMES utf8mb4;
@@ -29,7 +30,6 @@ CREATE TABLE IF NOT EXISTS tokens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
-    photo_path VARCHAR(255) NULL,
     user_id INT PRIMARY KEY,
     headline VARCHAR(200) NOT NULL DEFAULT '',
     education VARCHAR(60) NOT NULL DEFAULT 'Bachelors',
@@ -38,18 +38,19 @@ CREATE TABLE IF NOT EXISTS candidate_profiles (
     preferences_json JSON NOT NULL,
     cv_filename VARCHAR(255) NULL,
     cv_path VARCHAR(255) NULL,
+    photo_path VARCHAR(255) NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_cand_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS companies (
-    logo_path VARCHAR(255) NULL,
     id INT AUTO_INCREMENT PRIMARY KEY,
     owner_id INT NOT NULL,
     name VARCHAR(160) NOT NULL,
     description TEXT NOT NULL,
     location VARCHAR(100) NOT NULL DEFAULT 'Kathmandu',
     website VARCHAR(255) NOT NULL DEFAULT '',
+    logo_path VARCHAR(255) NULL,
     verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_company_owner (owner_id),
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_jobs_status_created (status, created_at),
     INDEX idx_jobs_location_type (location, type),
+    INDEX idx_jobs_deadline (deadline),
     CONSTRAINT fk_jobs_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -102,17 +104,17 @@ CREATE TABLE IF NOT EXISTS job_skills (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS applications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status ENUM('Applied', 'Under Review', 'Shortlisted', 'Interview', 'Offered', 'Rejected') NOT NULL DEFAULT 'Applied',
+    cover_note TEXT NOT NULL,
     interview_date VARCHAR(10) NULL,
     interview_time VARCHAR(8) NULL,
     interview_type VARCHAR(30) NULL,
     interview_location VARCHAR(255) NULL,
     meeting_link VARCHAR(255) NULL,
     interview_instructions TEXT NULL,
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    job_id INT NOT NULL,
-    user_id INT NOT NULL,
-    status ENUM('Applied', 'Under Review', 'Shortlisted', 'Interview', 'Offered', 'Rejected') NOT NULL DEFAULT 'Applied',
-    cover_note TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_application_job_user (job_id, user_id),
@@ -120,8 +122,6 @@ CREATE TABLE IF NOT EXISTS applications (
     CONSTRAINT fk_apps_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
     CONSTRAINT fk_apps_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS notifications (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -173,17 +173,21 @@ CREATE TABLE IF NOT EXISTS evaluation_pairs (
     PRIMARY KEY (job_id, candidate_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-<<<<<<< HEAD
-CREATE TABLE IF NOT EXISTS skill_taxonomy (
+CREATE TABLE IF NOT EXISTS admin_alerts (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    source_skill VARCHAR(100) NOT NULL,
-    target_skill VARCHAR(100) NOT NULL,
-    relation_type VARCHAR(50) NOT NULL DEFAULT 'related',
-    similarity_weight DECIMAL(5,4) NOT NULL DEFAULT 1.0000,
-    source_standard VARCHAR(80) NOT NULL DEFAULT '',
-    UNIQUE KEY uq_skill_taxonomy_pair (source_skill, target_skill)
+    title VARCHAR(150) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    category VARCHAR(30) NOT NULL,
+    priority ENUM('high', 'medium', 'low') NOT NULL DEFAULT 'low',
+    link VARCHAR(255) NULL,
+    dedupe_key VARCHAR(191) NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_admin_alert_dedupe (dedupe_key),
+    INDEX idx_admin_alert_read_created (is_read, created_at),
+    INDEX idx_admin_alert_priority (priority),
+    INDEX idx_admin_alert_category (category)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-=======
 
 CREATE TABLE IF NOT EXISTS job_reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -193,7 +197,7 @@ CREATE TABLE IF NOT EXISTS job_reports (
     reason VARCHAR(100) NOT NULL,
     description TEXT NOT NULL,
     evidence_url VARCHAR(500) NOT NULL DEFAULT '',
-    status ENUM('pending','investigating','resolved','dismissed') NOT NULL DEFAULT 'pending',
+    status ENUM('pending', 'investigating', 'resolved', 'dismissed') NOT NULL DEFAULT 'pending',
     admin_notes TEXT NULL,
     reviewed_by INT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -207,4 +211,5 @@ CREATE TABLE IF NOT EXISTS job_reports (
     CONSTRAINT fk_job_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_job_reports_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
->>>>>>> a242d7846465fc6cc01d6da39bebe494e7c17fef
+
+SET FOREIGN_KEY_CHECKS = 1;

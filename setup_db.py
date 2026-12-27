@@ -1,25 +1,38 @@
+"""Load schema.sql into the configured MySQL / MariaDB / TiDB database."""
+
+import os
+from pathlib import Path
+
 import pymysql
-from dotenv import dotenv_values
+from dotenv import load_dotenv
 from pymysql.constants import CLIENT
 
-env = dotenv_values(".env")
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
-conn = pymysql.connect(
-    host=env.get("DB_HOST", "localhost"),
-    user=env.get("DB_USER", "root"),
-    password=env["DB_PASSWORD"],
-    database=env.get("DB_NAME", "flask_crud"),
+conn_args = dict(
+    host=os.environ.get("DB_HOST") or os.environ.get("MYSQL_HOST", "localhost"),
+    port=int(os.environ.get("DB_PORT") or os.environ.get("MYSQL_PORT", "3306")),
+    user=os.environ.get("DB_USER") or os.environ.get("MYSQL_USER", "root"),
+    password=os.environ.get("DB_PASSWORD") or os.environ.get("MYSQL_PASSWORD", ""),
+    database=os.environ.get("DB_NAME") or os.environ.get("MYSQL_DATABASE", "flask_crud"),
+    charset="utf8mb4",
     client_flag=CLIENT.MULTI_STATEMENTS,
 )
 
-with open("schema.sql", encoding="utf-8") as f:
-    sql = f.read()
+ca_path = os.environ.get("DB_SSL_CA", "")
+if ca_path and os.path.exists(ca_path):
+    conn_args["ssl"] = {"ca": ca_path}
 
-with conn.cursor() as cur:
-    cur.execute(sql)
-    while cur.nextset():
-        pass
+conn = pymysql.connect(**conn_args)
+schema_sql = (BASE_DIR / "schema.sql").read_text(encoding="utf-8")
 
-conn.commit()
-conn.close()
-print("Schema loaded")
+try:
+    with conn.cursor() as cur:
+        cur.execute(schema_sql)
+        while cur.nextset():
+            pass
+    conn.commit()
+    print(f"Schema loaded into {conn_args['database']}")
+finally:
+    conn.close()
