@@ -155,10 +155,19 @@ DEMO_JOBS = [
     {
         "company_name": "Himalayan Tech Solutions",
         "title": "Backend Python Developer (Flask)",
-        "description": "Build and maintain RESTful APIs and job-matching services using Python, Flask, and MySQL. Collaborate with frontend engineers and product designers.",
+        "description": (
+            "Join our core engineering team building scalable web platforms and AI-powered matching APIs for Nepal's growing tech ecosystem.\n\n"
+            "Key Responsibilities:\n"
+            "- Design, build, and maintain RESTful APIs using Python, Flask, and MySQL.\n"
+            "- Optimize SQL queries, indexing, and background data workflows.\n"
+            "- Write clean, well-tested code and participate in code reviews.\n"
+            "- Collaborate with frontend developers and product leads to ship features reliably.\n\n"
+            "What We Offer:\n"
+            "- Hybrid flexibility, mentorship from senior engineers, learning budget, and festival bonus."
+        ),
         "location": "Kathmandu",
         "type": "Full-time",
-        "salary": "Negotiable",
+        "salary": "Competitive (Negotiable)",
         "salary_min_npr": 0,
         "min_experience": 2,
         "education": "Bachelors",
@@ -170,10 +179,19 @@ DEMO_JOBS = [
     {
         "company_name": "Himalayan Tech Solutions",
         "title": "Frontend React Developer",
-        "description": "Develop responsive, accessible interfaces for our marketplace platform using React, modern JavaScript, HTML, and CSS.",
+        "description": (
+            "Craft fast, accessible, and responsive web interfaces used by thousands of job seekers and recruiters every day.\n\n"
+            "Key Responsibilities:\n"
+            "- Build reusable UI components with React, modern JavaScript, HTML5, and CSS3.\n"
+            "- Integrate REST APIs and ensure smooth loading, empty, and error states.\n"
+            "- Partner with designers to maintain visual consistency and mobile responsiveness.\n"
+            "- Profile and improve frontend performance across browsers.\n\n"
+            "What We Offer:\n"
+            "- Flexible working hours, supportive design-engineering culture, and clear career progression."
+        ),
         "location": "Kathmandu",
         "type": "Full-time",
-        "salary": "Negotiable",
+        "salary": "Competitive (Negotiable)",
         "salary_min_npr": 0,
         "min_experience": 1,
         "education": "Bachelors",
@@ -185,7 +203,15 @@ DEMO_JOBS = [
     {
         "company_name": "Himalayan Tech Solutions",
         "title": "Software Engineering Intern",
-        "description": "Paid internship for final-year students eager to learn full-stack web development, SQL databases, and version control in a supportive team.",
+        "description": (
+            "A structured 3-month paid internship for final-year IT/CS students ready to gain real production experience.\n\n"
+            "What You Will Do:\n"
+            "- Assist engineers in building web features with Python, SQL, and Git.\n"
+            "- Write unit tests, debug issues, and learn agile sprint workflows.\n"
+            "- Receive weekly feedback and hands-on code review mentorship.\n\n"
+            "What We Offer:\n"
+            "- Dedicated mentor, internship completion certificate, and potential full-time conversion."
+        ),
         "location": "Bhaktapur",
         "type": "Internship",
         "salary": "Negotiable",
@@ -200,10 +226,19 @@ DEMO_JOBS = [
     {
         "company_name": "Everest Cloud Labs",
         "title": "Data Analyst",
-        "description": "Analyze marketplace trends, build executive Power BI dashboards, and write efficient SQL queries to support hiring insights.",
+        "description": (
+            "Turn hiring and marketplace activity into clear business insights that shape product strategy and employer outcomes.\n\n"
+            "Key Responsibilities:\n"
+            "- Write clean, reliable SQL queries to track funnel metrics and trends.\n"
+            "- Clean and analyze datasets using Python and Pandas.\n"
+            "- Build interactive Power BI dashboards for leadership and operations teams.\n"
+            "- Present actionable findings clearly to non-technical stakeholders.\n\n"
+            "What We Offer:\n"
+            "- Remote-friendly setup, health insurance, annual learning allowance, and collaborative team culture."
+        ),
         "location": "Lalitpur",
         "type": "Full-time",
-        "salary": "Negotiable",
+        "salary": "Competitive (Negotiable)",
         "salary_min_npr": 0,
         "min_experience": 1,
         "education": "Bachelors",
@@ -215,10 +250,19 @@ DEMO_JOBS = [
     {
         "company_name": "Everest Cloud Labs",
         "title": "Junior Machine Learning Engineer",
-        "description": "Help improve semantic job-candidate matching pipelines, evaluate ranking metrics, and deploy lightweight Python inference services.",
+        "description": (
+            "Work on applied NLP and recommendation systems that match candidates to the right roles with transparent explanations.\n\n"
+            "Key Responsibilities:\n"
+            "- Build, benchmark, and improve semantic skill-matching pipelines.\n"
+            "- Evaluate ranking quality using precision, recall, and relevance metrics.\n"
+            "- Package lightweight inference APIs in Python and integrate them with backend services.\n"
+            "- Document experiments clearly and collaborate with product engineers.\n\n"
+            "What We Offer:\n"
+            "- Research-friendly environment, conference/course support, and modern cloud tooling."
+        ),
         "location": "Lalitpur",
         "type": "Full-time",
-        "salary": "Negotiable",
+        "salary": "Competitive (Negotiable)",
         "salary_min_npr": 0,
         "min_experience": 2,
         "education": "Bachelors",
@@ -230,10 +274,19 @@ DEMO_JOBS = [
     {
         "company_name": "Everest Cloud Labs",
         "title": "DevOps & Linux Engineer",
-        "description": "Maintain Linux servers, Docker deployments, database backups, and CI/CD pipelines for high-availability web applications.",
+        "description": (
+            "Keep our cloud infrastructure fast, secure, and dependable as our platform scales across Nepal and beyond.\n\n"
+            "Key Responsibilities:\n"
+            "- Manage Linux servers, Docker deployments, TLS certificates, and CI/CD pipelines.\n"
+            "- Automate database backups, health monitoring, and incident alerting.\n"
+            "- Partner with developers to improve deployment speed and reliability.\n"
+            "- Strengthen application security and access controls.\n\n"
+            "What We Offer:\n"
+            "- Fully remote role, home-office stipend, flexible schedule, and on-call recognition."
+        ),
         "location": "Remote",
         "type": "Remote",
-        "salary": "Negotiable",
+        "salary": "Competitive (Negotiable)",
         "salary_min_npr": 0,
         "min_experience": 3,
         "education": "Bachelors",
@@ -245,7 +298,15 @@ DEMO_JOBS = [
     {
         "company_name": "Pokhara Digital Studio",
         "title": "Django Web Developer",
-        "description": "Build tourism booking portals and custom CMS backends using Django, PostgreSQL, and clean REST APIs.",
+        "description": (
+            "Deliver modern tourism booking platforms and e-commerce web apps for local and international clients.\n\n"
+            "Key Responsibilities:\n"
+            "- Develop maintainable backend features using Django and PostgreSQL.\n"
+            "- Build clean REST APIs and third-party payment or notification integrations.\n"
+            "- Collaborate with UI designers and QA testers during client delivery sprints.\n\n"
+            "What We Offer:\n"
+            "- Flexible contract schedule, remote collaboration, and diverse portfolio projects."
+        ),
         "location": "Pokhara",
         "type": "Contract",
         "salary": "Negotiable",
@@ -260,7 +321,15 @@ DEMO_JOBS = [
     {
         "company_name": "Pokhara Digital Studio",
         "title": "Part-time Technical Support & QA",
-        "description": "Test web apps across devices, reproduce reported bugs, and communicate clearly with clients and developers.",
+        "description": (
+            "Help ensure every website we launch is polished, reliable, and easy to use across desktop and mobile.\n\n"
+            "Key Responsibilities:\n"
+            "- Run functional and cross-browser QA checks before releases.\n"
+            "- Write clear, reproducible bug reports for the development team.\n"
+            "- Support clients with straightforward onboarding and content updates.\n\n"
+            "What We Offer:\n"
+            "- Flexible part-time hours ideal for students, remote option, and friendly team environment."
+        ),
         "location": "Pokhara",
         "type": "Part-time",
         "salary": "Negotiable",
