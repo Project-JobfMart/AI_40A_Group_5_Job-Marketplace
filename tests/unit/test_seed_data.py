@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-import seed_db
+from scripts import seed_db
 
 
 class TestSeedDataIntegrity:

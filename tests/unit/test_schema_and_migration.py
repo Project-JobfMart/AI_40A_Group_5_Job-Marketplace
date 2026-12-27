@@ -6,7 +6,7 @@ from typing import Dict, List, Set
 
 import pytest
 
-import migrate_db
+from scripts import migrate_db
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "schema.sql"
