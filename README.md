@@ -1,122 +1,180 @@
+<div align="center">
+
+<img src="app/static/image/jobmart-logo.png" alt="JobMart Nepal logo" width="130">
 
 # JobMart Nepal
 
-A job marketplace web application with skill-based job matching, built with Flask and MySQL.
+**Your Career. Our Priority.**
 
-ST4005CMD Integrative Project, AI 40A Group 5.
+A job marketplace that matches people to jobs by their skills, and explains every score.
 
-## Features
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.0-000000?logo=flask&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-pytest%20%7C%20Behave-0A9EDC)
 
-**Job seekers**
-- Register, verify email, log in, reset and change password
-- Create a profile, add skills, upload a CV and photo
-- Search, filter, save and apply for jobs
-- Track applications and notifications
-- See match scores and skill guidance
+[Features](#-features) · [Matching](#-how-matching-works) · [Setup](#-getting-started) · [Tests](#-testing) · [Team](#-team)
 
-**Employers**
-- Manage a company profile and logo
-- Post, edit, close and delete jobs
-- Review applicants, update their status and schedule interviews
+</div>
 
-**Admins**
-- Manage users and moderate jobs
-- Verify companies, handle job reports and alerts
-- View logs and matching evaluation
-- Manage the skill taxonomy
+---
 
-## Job matching
+## ✨ Features
 
-Each match is scored out of 100 and comes with an explanation.
+| 👤 Job seekers | 🏢 Employers | 🛡️ Admins |
+|---|---|---|
+| Register and verify email | Manage company profile and logo | Manage users |
+| Build a profile with skills, CV and photo | Post, edit, close and delete jobs | Moderate jobs |
+| Search, filter and save jobs | Review applicants | Verify companies |
+| Apply and track applications | Update application status | Handle job reports and alerts |
+| See match scores and skill guidance | Schedule interviews | View audit logs |
+| Get notifications | See applicants ranked by match | Evaluate matching and manage skill taxonomy |
+
+## 🎯 How matching works
+
+Every match is scored **out of 100** and comes with a plain explanation.
 
 | Factor | Weight |
-|---|---|
+|---|:---:|
 | Skills | 40 |
 | Experience | 20 |
 | Education | 15 |
 | Location | 15 |
 | Preferences | 10 |
 
-There are three modes: `rules`, `semantic` and `hybrid`. Web pages use `hybrid` by default.
+Skills can be compared in three ways:
 
-## Tech stack
+| Mode | What counts |
+|---|---|
+| `rules` | Exact skill matches only |
+| `semantic` | Exact matches, plus partial credit for similar skills |
+| `hybrid` *(default on web pages)* | Semantic matching, plus related skills from the skill taxonomy |
 
-- Python, Flask 3
-- MySQL 8 or MariaDB, with PyMySQL
-- Jinja templates, CSS, JavaScript
-- pytest and Behave for testing
-- sentence-transformers (optional)
+### Neural matching (optional)
 
-## Project structure
+By default, similarity is based on the text of the skill names. To use the `all-MiniLM-L6-v2` neural model, add this to `.env`:
 
-```
-app/
-  routes/        URL rules
-  controllers/   application logic
-  models/        database queries
-  matching/      scoring and explanations
-  services/      email
-  templates/     HTML pages
-  static/        CSS and JavaScript
-tests/           unit and integration tests
-features/        BDD scenarios
-config.py        settings
-schema.sql       database tables
-run.py           entry point
+```env
+ENABLE_TRANSFORMER=1
 ```
 
-## Setup
+The model is downloaded the first time it is used.
 
-You need Python 3 and a running MySQL or MariaDB server.
+## 🧱 Architecture
 
-1. Clone the repository.
+```mermaid
+flowchart LR
+    A[Browser] --> B[Routes]
+    B --> C[Controllers]
+    C --> D[Models]
+    D --> E[(MySQL)]
+    C --> F[Matching engine]
+    C --> G[Email service]
+    B --> H[Jinja templates]
+```
 
-   ```bash
-   git clone https://github.com/Project-JobfMart/AI_40A_Group_5_Job-Marketplace.git
-   cd AI_40A_Group_5_Job-Marketplace
-   ```
+**Built with:** Python · Flask 3 · MySQL 8 / MariaDB · PyMySQL · Jinja · CSS · JavaScript · sentence-transformers
 
-2. Create a virtual environment and install the packages.
+## 🔒 Security
 
-   ```bash
-   python -m venv venv
-   source venv/bin/activate      # Windows: venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+- Passwords are stored as salted hashes
+- CSRF protection on all state-changing requests
+- Role-based access for seekers, employers and admins
+- Login is blocked for 15 minutes after repeated wrong passwords
+- Database queries use parameters
+- CVs are stored outside the public folder
 
-3. Create the database.
+## 🚀 Getting started
 
-   ```sql
-   CREATE DATABASE flask_crud CHARACTER SET utf8mb4;
-   ```
+**You need:** Python 3 and a running MySQL or MariaDB server.
 
-4. Copy `.env.example` to `.env`. Set `SECRET_KEY` and your `DB_*` values. For local development, add `FLASK_DEBUG=1`.
+**1. Clone the repository**
 
-5. Create the tables and an admin account.
+```bash
+git clone https://github.com/Project-JobfMart/AI_40A_Group_5_Job-Marketplace.git
+cd AI_40A_Group_5_Job-Marketplace
+```
 
-   ```bash
-   flask --app run init-db
-   flask --app run create-admin
-   ```
+**2. Create a virtual environment and install packages**
 
-6. Start the app and open http://127.0.0.1:5000.
+```bash
+python -m venv venv
+source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-   ```bash
-   python run.py
-   ```
+**3. Create the database**
 
-## Email
+```sql
+CREATE DATABASE flask_crud CHARACTER SET utf8mb4;
+```
 
-To send verification and password reset emails, set the `MAIL_*` values in `.env`.
+**4. Configure your environment**
 
-Without a mail server, use `FLASK_DEBUG=1` so the app can show the link on the page. Never use debug mode on a live server.
+Copy `.env.example` to `.env`, then set `SECRET_KEY` and your `DB_*` values. For local development, add `FLASK_DEBUG=1`.
 
+**5. Create the tables and an admin account**
 
-Then add `ENABLE_TRANSFORMER=1` to `.env`. Without it, a lighter text similarity method is used.
+```bash
+flask --app run init-db
+flask --app run create-admin
+```
 
-## Tests
+**6. Run the app**
+
+```bash
+python run.py
+```
+
+Open **http://127.0.0.1:5000** 🎉
+
+### 📧 Email
+
+Set the `MAIL_*` values in `.env` to send verification and password reset emails.
+
+Without a mail server, `FLASK_DEBUG=1` shows the link on the page instead.
+
+> ⚠️ Never use debug mode on a live server.
+
+## 🧪 Testing
 
 ```bash
 pytest     # unit and integration tests
 behave     # BDD scenarios
 ```
+
+## 📁 Project structure
+
+```text
+├── app/
+│   ├── routes/         URL rules
+│   ├── controllers/    application logic
+│   ├── models/         database queries
+│   ├── matching/       scoring and explanations
+│   ├── services/       email
+│   ├── templates/      HTML pages
+│   └── static/         CSS, JavaScript and images
+├── features/           BDD scenarios
+├── tests/              unit and integration tests
+├── config.py           settings
+├── schema.sql          database tables
+└── run.py              entry point
+```
+
+## 👥 Team
+
+**AI 40A · Group 5**
+
+- Aakash Baral
+- Rachana Bhusal
+- Ribisha Adhikari
+- Safal Bhandari
+- Safal Karki
+
+---
+
+<div align="center">
+
+Made for the **ST4005CMD Integrative Project** · Softwarica College / Coventry University
+
+</div>
