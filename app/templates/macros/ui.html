@@ -105,7 +105,7 @@
     {% elif role == 'admin' %}
       <div class="sidebar-title">Administrator</div>
 
-      {% set current = 'password' if active_key == 'security' else active_key %}
+      {% set current = active_key %}
       {% for key, label, endpoint, icon in [
           ('dashboard', 'Dashboard', 'admin.dashboard', '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>'),
           ('users', 'Users', 'admin.users', '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M18 14a6 6 0 0 1 4 6v1"/>'),
@@ -113,8 +113,7 @@
           ('logs', 'Audit logs', 'logs.index', '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
           ('alerts', 'Alerts', 'admin.alerts', '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"/>'),
           ('reports', 'Reports', 'admin.reports', '<path d="M4 21V10l8-7 8 7v11"/><path d="M9 21v-6h6v6"/><path d="M12 8v2"/>'),
-          ('evaluation', 'Evaluation', 'matching.admin_evaluation', '<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>'),
-          ('password', 'Change password', 'admin.password', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')] %}
+          ('evaluation', 'Evaluation', 'matching.admin_evaluation', '<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>')] %}
         <a href="{{ url_for(endpoint) }}" class="sidebar-link {% if current == key %}is-active{% endif %}"
            {% if current == key %}aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>

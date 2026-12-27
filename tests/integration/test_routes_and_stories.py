@@ -843,7 +843,11 @@ def test_job_reporting_submission_duplicate_and_admin_moderation(ctx):
         "AdminPass123!",
     )
     assert admin_login.status_code == 200
-    assert admin.get("/admin/reports").status_code == 200
+    reports_page = admin.get("/admin/reports")
+    assert reports_page.status_code == 200
+    assert f'data-report-url="/admin/reports/{report["id"]}"'.encode() in reports_page.data
+    assert b'role="link"' in reports_page.data
+    assert b"Change password" not in reports_page.data
     assert admin.get(f"/admin/reports/{report['id']}").status_code == 200
 
     investigating = admin.post(

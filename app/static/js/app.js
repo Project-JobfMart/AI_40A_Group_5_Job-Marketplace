@@ -16,6 +16,22 @@
   const csrfMeta = document.querySelector('meta[name="csrf-token"]');
   const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
 
+  document.querySelectorAll("[data-report-url]").forEach(function (row) {
+    row.style.cursor = "pointer";
+
+    function openReport() {
+      window.location.href = row.getAttribute("data-report-url");
+    }
+
+    row.addEventListener("click", function (event) {
+      if (event.target.closest("a, button, input, select, textarea")) return;
+      openReport();
+    });
+    row.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") openReport();
+    });
+  });
+
   function applyTheme(theme) {
     const chosen = theme === "dark" ? "dark" : "light";
     root.setAttribute("data-theme", chosen);

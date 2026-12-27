@@ -46,7 +46,7 @@
     </thead>
     <tbody>
       {% for report in reports %}
-      <tr>
+      <tr class="admin-report-row" data-report-url="{{ url_for('admin.report_detail', report_id=report.id) }}" tabindex="0" role="link" aria-label="View report #{{ report.id }}">
         <td><a href="{{ url_for('admin.report_detail', report_id=report.id) }}"><strong>#{{ report.id }}</strong></a></td>
         <td>
           <strong>{{ report.job_title }}</strong>
