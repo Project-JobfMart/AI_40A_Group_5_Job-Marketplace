@@ -105,29 +105,45 @@
     {% elif role == 'admin' %}
       <div class="sidebar-title">Administrator</div>
 
-      <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link {% if active_key=='dashboard' %}is-active{% endif %}">
-        <i data-lucide="layout-dashboard"></i> Dashboard
-      </a>
-
-      <a href="{{ url_for('admin.users') }}" class="sidebar-link {% if active_key=='users' %}is-active{% endif %}">
-        <i data-lucide="shield"></i> Users
-      </a>
-
-      <a href="{{ url_for('admin.moderation') }}" class="sidebar-link {% if active_key=='moderation' %}is-active{% endif %}">
-        <i data-lucide="shield"></i> Moderation
-      </a>
-
-      <a href="{{ url_for('logs.index') }}" class="sidebar-link {% if active_key=='logs' %}is-active{% endif %}">
-        <i data-lucide="shield"></i> Audit logs
-      </a>
-
-      <a href="{{ url_for('matching.admin_evaluation') }}" class="sidebar-link {% if active_key=='evaluation' %}is-active{% endif %}">
-        <i data-lucide="shield"></i> Evaluation
-      </a>
-
-      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link {% if active_key=='security' %}is-active{% endif %}">
-        <i data-lucide="lock"></i> Change password
-      </a>
+      {% set current = 'password' if active_key == 'security' else active_key %}
+      {% for key, label, endpoint, icon in [
+          ('dashboard', 'Dashboard', 'admin.dashboard', '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>'),
+          ('users', 'Users', 'admin.users', '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M18 14a6 6 0 0 1 4 6v1"/>'),
+          ('moderation', 'Moderation', 'admin.moderation', '<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/>'),
+          ('logs', 'Audit logs', 'logs.index', '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
+          ('alerts', 'Alerts', 'admin.alerts', '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"/>'),
+          ('reports', 'Reports', 'admin.reports', '<path d="M4 21V10l8-7 8 7v11"/><path d="M9 21v-6h6v6"/><path d="M12 8v2"/>'),
+          ('evaluation', 'Evaluation', 'matching.admin_evaluation', '<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>'),
+          ('password', 'Change password', 'admin.password', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')] %}
+        <a href="{{ url_for(endpoint) }}" class="sidebar-link {% if current == key %}is-active{% endif %}"
+           {% if current == key %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>
+          {{ label }}
+            {% if key == 'alerts' %}
+            <span class="badge badge-danger" data-alert-count style="display:none; margin-left:auto;"></span>
+          {% endif %}
+        </a>
+      {% endfor %}
+        <script>
+        (function () {
+          var badge = document.querySelector('[data-alert-count]');
+          function refresh() {
+            if (document.hidden) return;
+            fetch("{{ url_for('admin.alerts_unread_count') }}", {credentials: 'same-origin'})
+              .then(function (res) { return res.ok ? res.json() : null; })
+              .then(function (data) {
+                if (!data) return;
+                badge.textContent = data.unread > 99 ? '99+' : data.unread;
+                badge.setAttribute('aria-label', data.unread + ' unread alerts');
+                badge.style.display = data.unread ? '' : 'none';
+              })
+              .catch(function () {});
+          }
+          refresh();
+          setInterval(refresh, 30000);
+          document.addEventListener('visibilitychange', refresh);
+        })();
+      </script>
 
     {% endif %}
   </aside>

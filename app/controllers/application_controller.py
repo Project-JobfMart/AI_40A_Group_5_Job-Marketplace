@@ -1,10 +1,14 @@
+
 """Application and status workflow controller (Stories 14-16)."""
 
 from typing import Any, Dict, List, Optional, Tuple
+from flask import current_app, url_for
 
+from app.controllers.alert_controller import AlertService
 from app.models.application_model import ApplicationModel, VALID_STATUSES
-from app.models.job_model import JobModel
+from app.models.job_model import JobModel, is_expired
 from app.models.profile_model import ProfileModel
+from app.services.mailer import Mailer
 
 
 class ApplicationController:
@@ -84,16 +88,51 @@ class ApplicationController:
         if not job or job.get("status") != "open":
             return False, "This job is not open for applications.", None
 
+        if is_expired(job):
+            return False, "The deadline for this job has passed.", None
+
         if self.apps.find_by_job_and_user(job_id, user_id):
             return False, "You have already applied to this position.", None
 
         app_id = self.apps.create_application(job_id, user_id, cover_note)
+
+        # Generate an administrator alert after successful application submission.
+        try:
+            AlertService(self.db).application_submitted(app_id, job_id)
+        except Exception:
+            pass
+
         self.apps.create_notification(
             int(job["employer_user_id"]),
             f"A new application was submitted for {job['title']}.",
             f"/employer/jobs/{job_id}/applicants",
         )
         return True, f"Application submitted to {job['company_name']}.", app_id
+
+    @staticmethod
+    def _email_candidate(app_row: Dict[str, Any], text: str) -> None:
+        link = url_for("applications.seeker_applications", _external=True)
+        Mailer.send_or_log(
+            current_app.config,
+            app_row["candidate_email"],
+            f"Application update: {app_row['job_title']}",
+            f"Hello {app_row['candidate_name']},\n\n{text}\n\nView your applications: {link}",
+        )
+
+    def withdraw_application(self, user_id: int, app_id: int) -> Tuple[bool, str]:
+        app_row = self.apps.find_by_id(app_id)
+        if not app_row or int(app_row["user_id"]) != int(user_id):
+            return False, "Application not found."
+        if app_row["status"] == "Rejected":
+            return False, "A rejected application cannot be withdrawn."
+
+        self.apps.delete_by_id(app_id)
+        self.apps.create_notification(
+            int(app_row["employer_user_id"]),
+            f"{app_row['candidate_name']} withdrew their application for {app_row['job_title']}.",
+            f"/employer/jobs/{app_row['job_id']}/applicants",
+        )
+        return True, "Application withdrawn."
 
     def get_employer_applicants(
         self,
@@ -128,12 +167,19 @@ class ApplicationController:
 
         if not self.apps.update_status(app_id, new_status):
             return False, "Application status could not be updated.", None
+
         if app_row["status"] != new_status:
             self.apps.create_notification(
                 int(app_row["user_id"]),
                 f"Your application for {app_row['job_title']} was updated to {new_status}.",
                 "/seeker/applications",
             )
+            self._email_candidate(
+                app_row,
+                f"Your application for {app_row['job_title']} at {app_row['company_name']} "
+                f"is now: {new_status}.",
+            )
+
         return True, f"Updated {app_row['candidate_name']} to '{new_status}'.", int(app_row["job_id"])
 
     def list_applicants_by_status(self, employer_user_id: int, status: str) -> List[Dict[str, Any]]:
@@ -245,6 +291,15 @@ class ApplicationController:
             message,
             "/seeker/applications",
         )
+
+        details = [message, f"Type: {interview_type}"]
+        if interview_location:
+            details.append(f"Location: {interview_location}")
+        if meeting_link:
+            details.append(f"Meeting link: {meeting_link}")
+        if interview_instructions:
+            details.append(f"Instructions: {interview_instructions}")
+        self._email_candidate(app_row, "\n".join(details))
 
         return (
             True,

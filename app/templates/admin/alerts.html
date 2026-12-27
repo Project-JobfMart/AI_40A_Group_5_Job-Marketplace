@@ -1,0 +1,387 @@
+
+{% extends "admin/_layout.html" %}
+
+{% block title %}Administrator Alerts — {{ app_name }}{% endblock %}
+
+{% block admin_content %}
+<style>
+  .alerts-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .alerts-heading h1 {
+    margin: 0;
+    font-size: 1.7rem;
+  }
+
+  .alerts-muted {
+    color: var(--text-muted);
+    margin: .35rem 0 0;
+  }
+
+  .alerts-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .alert-stat {
+    background: var(--surface, var(--card-bg, #fff));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+  }
+
+  .alert-stat small {
+    display: block;
+    color: var(--text-muted);
+    margin-bottom: .3rem;
+  }
+
+  .alert-stat strong {
+    font-size: 1.8rem;
+  }
+
+  .alert-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    margin-bottom: 1rem;
+  }
+
+  .alert-filters input,
+  .alert-filters select {
+    min-width: 130px;
+    flex: 1 1 140px;
+  }
+
+  .alert-filters input[type="search"] {
+    flex: 2 1 220px;
+  }
+
+  .alert-row {
+    display: flex;
+    align-items: flex-start;
+    gap: .9rem;
+  }
+
+  .alert-dot {
+    width: 9px;
+    height: 9px;
+    min-width: 9px;
+    border-radius: 50%;
+    margin-top: .45rem;
+    background: #94a3b8;
+  }
+
+  .alert-dot.unread {
+    background: #2563eb;
+  }
+
+  .alert-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .alert-content a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .alert-content a:hover {
+    color: var(--brand-600, #1d4ed8);
+  }
+
+  .alert-message {
+    color: var(--text-muted);
+    font-size: .88rem;
+    margin: .3rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .alert-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: .78rem;
+  }
+
+  .alert-actions {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .alert-priority {
+    display: inline-block;
+    padding: .15rem .55rem;
+    border-radius: 999px;
+    font-size: .73rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .priority-high {
+    color: #b91c1c;
+    background: #fee2e2;
+  }
+
+  .priority-medium {
+    color: #92400e;
+    background: #fef3c7;
+  }
+
+  .priority-low {
+    color: #166534;
+    background: #dcfce7;
+  }
+
+  .alert-empty {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .alert-pagination {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  .alert-pagination a,
+  .alert-pagination span {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .35rem .7rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .alert-pagination .current {
+    color: white;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
+
+  @media(max-width:650px) {
+    .alert-actions {
+      margin-top: .4rem;
+    }
+  }
+</style>
+
+<div class="alerts-heading">
+  <div>
+    <h1>Administrator Alerts</h1>
+    <p class="alerts-muted">Monitor important activity across JobMart Nepal.</p>
+  </div>
+
+  <div class="alerts-actions">
+    <form method="post" action="{{ url_for('admin.read_all_alerts') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-secondary btn-sm">
+        Mark all as read
+      </button>
+    </form>
+
+    <form method="post" action="{{ url_for('admin.clear_read_alerts') }}"
+          onsubmit="return confirm('Delete all read alerts? This cannot be undone.');">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-sm">
+        Clear read
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="admin-stats">
+  <div class="alert-stat">
+    <small>Total alerts</small>
+    <strong>{{ stats.total }}</strong>
+  </div>
+
+  <div class="alert-stat">
+    <small>Unread alerts</small>
+    <strong>{{ stats.unread }}</strong>
+  </div>
+
+  <div class="alert-stat">
+    <small>High priority</small>
+    <strong>{{ stats.high }}</strong>
+  </div>
+
+  <div class="alert-stat">
+    <small>Last 7 days</small>
+    <strong>{{ stats.recent }}</strong>
+  </div>
+</div>
+
+<section class="card">
+  <form method="get" action="{{ url_for('admin.alerts') }}"
+        class="alert-filters">
+
+    <input type="search" name="q" class="form-control"
+           placeholder="Search alerts..."
+           value="{{ filters.q }}">
+
+    <select name="category" class="form-control">
+      <option value="">All categories</option>
+      {% for category in categories %}
+        <option value="{{ category }}"
+          {% if filters.category == category %}selected{% endif %}>
+          {{ category|title }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="priority" class="form-control">
+      <option value="">All priorities</option>
+      {% for priority in priorities %}
+        <option value="{{ priority }}"
+          {% if filters.priority == priority %}selected{% endif %}>
+          {{ priority|title }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="status" class="form-control">
+      <option value="">All statuses</option>
+      <option value="unread"
+        {% if filters.status == 'unread' %}selected{% endif %}>
+        Unread
+      </option>
+      <option value="read"
+        {% if filters.status == 'read' %}selected{% endif %}>
+        Read
+      </option>
+    </select>
+
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{{ url_for('admin.alerts') }}"
+       class="btn btn-secondary btn-sm">Reset</a>
+  </form>
+
+  {% if alerts %}
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Alert</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for alert in alerts %}
+            <tr>
+              <td>
+                <div class="alert-row">
+                  <span class="alert-dot {% if not alert.is_read %}unread{% endif %}"></span>
+                  <div class="alert-content">
+                    <strong>
+                      <a href="{{ url_for('admin.alert_detail', alert_id=alert.id) }}">
+                        {{ alert.title }}
+                      </a>
+                    </strong>
+                    <p class="alert-message">{{ alert.message }}</p>
+                  </div>
+                </div>
+              </td>
+
+              <td>{{ alert.category|title }}</td>
+
+              <td>
+                <span class="alert-priority priority-{{ alert.priority }}">
+                  {{ alert.priority }}
+                </span>
+              </td>
+
+              <td class="sub">
+                {{ alert.created_at }}
+              </td>
+
+              <td>
+                {% if alert.is_read %}
+                  <span class="pill pill-ok">Read</span>
+                {% else %}
+                  <span class="pill pill-info">Unread</span>
+                {% endif %}
+              </td>
+
+              <td>
+                <div class="alert-actions">
+                  {% if not alert.is_read %}
+                    <form method="post"
+                          action="{{ url_for('admin.read_alert', alert_id=alert.id) }}">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-secondary btn-sm">
+                        Mark read
+                      </button>
+                    </form>
+                  {% endif %}
+
+                  <form method="post"
+                        action="{{ url_for('admin.delete_alert', alert_id=alert.id) }}"
+                        onsubmit="return confirm('Delete this alert?');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                      Delete
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pages > 1 %}
+      <nav class="alert-pagination" aria-label="Alert pages">
+        {% if page > 1 %}
+          <a href="{{ url_for('admin.alerts', page=page-1, q=filters.q, category=filters.category, priority=filters.priority, status=filters.status) }}">
+            Previous
+          </a>
+        {% endif %}
+
+        {% for p in range(1, pages + 1) %}
+          {% if p == page %}
+            <span class="current">{{ p }}</span>
+          {% else %}
+            <a href="{{ url_for('admin.alerts', page=p, q=filters.q, category=filters.category, priority=filters.priority, status=filters.status) }}">
+              {{ p }}
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page < pages %}
+          <a href="{{ url_for('admin.alerts', page=page+1, q=filters.q, category=filters.category, priority=filters.priority, status=filters.status) }}">
+            Next
+          </a>
+        {% endif %}
+      </nav>
+    {% endif %}
+
+  {% else %}
+    <div class="alert-empty">
+      <h3>No alerts found</h3>
+      <p>No alerts match your current filters.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

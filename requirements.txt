@@ -5,4 +5,9 @@ cryptography==42.0.8
 Werkzeug==3.0.3
 pytest==8.2.2
 behave==1.2.6
+<<<<<<< HEAD
 gunicorn==23.0.0
+=======
+gunicorn==23.0.0
+sentence-transformers
+>>>>>>> a242d7846465fc6cc01d6da39bebe494e7c17fef

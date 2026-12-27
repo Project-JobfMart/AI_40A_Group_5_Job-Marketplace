@@ -145,3 +145,19 @@ class AdminModel(BaseModel):
 
     def eval_pair_count(self) -> int:
         return self._count("SELECT COUNT(*) AS n FROM evaluation_pairs")
+
+    def list_companies(self):
+        return self.db.fetch_all(
+            """
+            SELECT c.id, c.name, c.website, c.verified, u.email AS owner_email
+            FROM companies c
+            JOIN users u ON u.id = c.owner_id
+            ORDER BY c.verified ASC, c.id DESC
+            """
+        )
+
+    def set_company_verified(self, company_id: int, verified: bool) -> int:
+        return self.db.execute(
+            "UPDATE companies SET verified = %s WHERE id = %s",
+            (1 if verified else 0, int(company_id)),
+        )

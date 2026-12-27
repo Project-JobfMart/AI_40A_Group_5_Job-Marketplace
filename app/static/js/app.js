@@ -543,6 +543,7 @@
       pendingForm = form;
       if (modal && modalMsg) {
         modalMsg.textContent = form.getAttribute("data-confirm") || "Confirm this action.";
+        if (modalProceed) modalProceed.textContent = form.getAttribute("data-confirm-button") || "Delete item";
         modal.removeAttribute("hidden");
         if (modalProceed) modalProceed.focus();
       }
@@ -577,12 +578,18 @@
       const targetId = btn.getAttribute("data-match-toggle");
       const panel = document.getElementById(targetId);
       if (!panel) return;
+
       const willOpen = panel.hasAttribute("hidden");
-      if (willOpen) panel.removeAttribute("hidden");
-      else panel.setAttribute("hidden", "");
+
+      if (willOpen) {
+        panel.removeAttribute("hidden");
+      } else {
+        panel.setAttribute("hidden", "");
+      }
+
       btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     });
-    });
+  });
 
   // Story 20: Async save/unsave bookmark buttons
   document.querySelectorAll("[data-async-save]").forEach(function (btn) {
@@ -802,6 +809,70 @@
       }
     });
   });
+  // Admin confirmations: deactivate/activate, remove/restore job, verify employer
+  (function () {
+    if (!modal || !modalMsg || !modalProceed || !modalCancel) return;
+    let waiting = null;
+    let approved = null;
+
+    function question(form) {
+      const value = function (name) {
+        const input = form.querySelector('input[name="' + name + '"]');
+        return input ? input.value : null;
+      };
+      if (form.hasAttribute("data-api-user-toggle")) {
+        return value("active") === "1"
+          ? ["Activate this user?", "Yes, activate"]
+          : ["Deactivate this user?", "Yes, deactivate"];
+      }
+      if (form.hasAttribute("data-api-job-moderate")) {
+        return value("status") === "open"
+          ? ["Restore this job posting?", "Yes, restore"]
+          : ["Remove this job posting?", "Yes, remove"];
+      }
+      if (value("verified") !== null) {
+        return value("verified") === "1"
+          ? ["Verify this employer?", "Yes, verify"]
+          : ["Remove this employer's verification?", "Yes, remove"];
+      }
+      return null;
+    }
+
+    // Capture phase: runs before the form's own submit handler
+    document.addEventListener("submit", function (event) {
+      const form = event.target;
+      if (form === approved) {
+        approved = null;
+        return;
+      }
+      const text = question(form);
+      if (!text) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      waiting = form;
+      modalMsg.textContent = text[0];
+      modalProceed.textContent = text[1];
+      modal.removeAttribute("hidden");
+      modalCancel.focus();
+    }, true);
+
+    modalProceed.addEventListener("click", function () {
+      const form = waiting;
+      if (!form) return;
+      waiting = null;
+      closeModal();
+      approved = form;
+      form.requestSubmit();
+    });
+    modalCancel.addEventListener("click", function () { waiting = null; });
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) waiting = null;
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") waiting = null;
+    });
+  })();
+
   // Story 28: CSV validation hint for Evaluation & Taxonomy uploads
   ["pairs_csv", "taxonomy_csv"].forEach(function (id) {
     const csvInput = document.getElementById(id);

@@ -14,7 +14,8 @@ from flask import (
 )
 
 from app.controllers.auth_controller import AuthController, login_required
-from app.models.job_model import JobModel
+from app.models.job_model import JobModel, is_expired
+from app.models.profile_model import ProfileModel
 
 
 class AuthRouter:
@@ -32,9 +33,11 @@ class AuthRouter:
         # HTML routes
         bp.add_url_rule("/", view_func=self.landing, methods=["GET"])
         bp.add_url_rule("/companies", view_func=self.companies, methods=["GET"])
+        bp.add_url_rule("/companies/<int:company_id>", view_func=self.company_detail, methods=["GET"])
         bp.add_url_rule("/about", view_func=self.about, methods=["GET"])
         bp.add_url_rule("/register", view_func=self.register, methods=["GET", "POST"])
         bp.add_url_rule("/verify/<token>", view_func=self.verify_email, methods=["GET"])
+        bp.add_url_rule("/resend-verification", view_func=self.resend_verification, methods=["GET", "POST"])
         bp.add_url_rule("/login", view_func=self.login, methods=["GET", "POST"])
         bp.add_url_rule("/logout", view_func=self.logout, methods=["POST"])
         bp.add_url_rule("/forgot-password", view_func=self.forgot_password, methods=["GET", "POST"])
@@ -73,14 +76,32 @@ class AuthRouter:
             if not name:
                 continue
             entry = grouped.setdefault(
-                name,
-                {"name": name, "location": job.get("company_location"), "roles": 0},
+                job["company_id"],
+                {
+                    "id": job["company_id"],
+                    "name": name,
+                    "location": job.get("company_location"),
+                    "verified": job.get("company_verified"),
+                    "roles": 0,
+                },
             )
             entry["roles"] += 1
         return render_template(
             "companies.html",
             companies=sorted(grouped.values(), key=lambda c: c["name"]),
         )
+
+
+    def company_detail(self, company_id: int):
+        db = self._db()
+        company = ProfileModel(db).get_company_by_id(company_id)
+        if not company:
+            return render_template("errors/404.html"), 404
+        jobs = [
+            job for job in JobModel(db).list_company_jobs(company_id)
+            if job.get("status") == "open" and not is_expired(job)
+        ]
+        return render_template("company_detail.html", company=company, jobs=jobs)
 
     def about(self):
         return render_template("about.html")
@@ -111,6 +132,16 @@ class AuthRouter:
         ok, msg = ctrl.verify_email_token(token)
         flash(msg, "success" if ok else "error")
         return redirect(url_for("auth.login"))
+
+    def resend_verification(self):
+        preview_url = None
+        if request.method == "POST":
+            msg, verify_url = AuthController(self._db()).resend_verification(
+                request.form.get("email", ""))
+            flash(msg, "success")
+            if current_app.config.get("DEBUG", False):
+                preview_url = verify_url
+        return render_template("auth/resend.html", preview_url=preview_url)
 
     def login(self):
         if getattr(g, "current_user", None):

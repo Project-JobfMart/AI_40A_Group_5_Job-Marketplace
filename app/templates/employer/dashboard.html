@@ -205,13 +205,13 @@
 
                   <td>
                     <span class="badge job-status-badge
-                      {% if job.status == 'open' %}
+                      {% if job.status == 'open' and not (job.deadline and job.deadline|string < today) %}
                         badge-success
                       {% else %}
                         badge-neutral
                       {% endif %}
                     ">
-                      {{ job.status|title }}
+                      {{ 'Expired' if job.status == 'open' and job.deadline and job.deadline|string < today else job.status|title }}
                     </span>
                   </td>
 

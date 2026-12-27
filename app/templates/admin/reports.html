@@ -1,0 +1,82 @@
+{% extends "admin/_layout.html" %}
+
+{% block title %}Job Reports — {{ app_name }}{% endblock %}
+
+{% block admin_content %}
+<h1 class="admin-title">Job Reports</h1>
+
+<div class="admin-stats">
+  <div class="card admin-stat"><small>Total reports</small><strong>{{ stats.total }}</strong></div>
+  <div class="card admin-stat"><small>Pending</small><strong>{{ stats.pending }}</strong></div>
+  <div class="card admin-stat"><small>Investigating</small><strong>{{ stats.investigating }}</strong></div>
+  <div class="card admin-stat"><small>Resolved</small><strong>{{ stats.resolved }}</strong></div>
+  <div class="card admin-stat"><small>Dismissed</small><strong>{{ stats.dismissed }}</strong></div>
+</div>
+
+<form method="get" action="{{ url_for('admin.reports') }}" class="admin-filter">
+  <input name="q" type="search" value="{{ filters.q }}" class="form-control" placeholder="Search job, company, or reporter...">
+  <select name="status" class="form-control" style="width:auto;">
+    <option value="">All statuses</option>
+    {% for status in statuses %}
+      <option value="{{ status }}" {% if filters.status == status %}selected{% endif %}>{{ status|title }}</option>
+    {% endfor %}
+  </select>
+  <select name="reason" class="form-control" style="width:auto;">
+    <option value="">All reasons</option>
+    {% for reason in reasons %}
+      <option value="{{ reason }}" {% if filters.reason == reason %}selected{% endif %}>{{ reason }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+</form>
+
+{% if reports %}
+<div class="table-wrap">
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Report</th>
+        <th>Reported job</th>
+        <th>Employer</th>
+        <th>Reporter</th>
+        <th>Reason</th>
+        <th>Status</th>
+        <th>Submitted</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td><a href="{{ url_for('admin.report_detail', report_id=report.id) }}"><strong>#{{ report.id }}</strong></a></td>
+        <td>
+          <strong>{{ report.job_title }}</strong>
+          {% if report.job_status == 'removed' %}<span class="pill pill-bad">Removed</span>{% endif %}
+        </td>
+        <td>{{ report.company_name }}<div class="sub">{{ report.employer_email }}</div></td>
+        <td>{{ report.reporter_name }}<div class="sub">{{ report.reporter_email }}</div></td>
+        <td>{{ report.reason }}</td>
+        <td>
+          <span class="pill {% if report.status == 'resolved' %}pill-ok{% elif report.status == 'dismissed' %}pill-bad{% else %}pill-info{% endif %}">
+            {{ report.status|title }}
+          </span>
+        </td>
+        <td>{{ report.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="admin-pager">
+  {% for page_number in range(1, pages + 1) %}
+    {% if page_number == page %}
+      <span class="cur">{{ page_number }}</span>
+    {% else %}
+      <a href="{{ url_for('admin.reports', page=page_number, q=filters.q, status=filters.status, reason=filters.reason) }}">{{ page_number }}</a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="card admin-empty">No job reports match the selected filters.</div>
+{% endif %}
+{% endblock %}

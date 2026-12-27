@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Resend verification — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="card" style="max-width:440px; margin:0 auto;">
+    <h1 style="margin-top:0;">Resend verification</h1>
+    <p style="color:var(--text-muted);">Enter the email you registered with.</p>
+
+    <form method="post" class="form-grid" data-loading-form>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label for="email" class="form-label">Email Address</label>
+        <input id="email" name="email" type="email" class="form-control" required autocomplete="email">
+      </div>
+      <button type="submit" class="btn btn-primary" data-loading-text="Sending...">Send new link</button>
+    </form>
+
+    {% if preview_url %}
+      <p style="word-break:break-all;">Development link: <a href="{{ preview_url }}">{{ preview_url }}</a></p>
+    {% endif %}
+    <p style="margin-bottom:0;"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+  </div>
+</div>
+{% endblock %}

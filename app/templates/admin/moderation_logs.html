@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros/ui.html" import role_sidebar %}
-{% block title %}Moderation & Audit Logs — {{ app_name }}{% endblock %}
+{% block title %}Moderation — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="container workspace-layout">
@@ -46,7 +46,13 @@
                     </span>
                   </td>
                   <td>
-                    <form method="post" action="{{ url_for('admin.moderate_job', job_id=j.id) }}" data-api-job-moderate="{{ j.id }}" style="display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;">
+                    <form method="post"
+                          action="{{ url_for('admin.moderate_job', job_id=j.id) }}"
+                          data-api-job-moderate="{{ j.id }}"
+                          data-adm-confirm="Are you sure you want to {{ 'restore' if j.status == 'removed' else 'remove' }} the job '{{ j.title }}'?"
+                          data-adm-confirm-title="{{ 'Restore Job?' if j.status == 'removed' else 'Remove Job?' }}"
+                          data-adm-confirm-button="{{ 'Yes, Restore' if j.status == 'removed' else 'Yes, Remove' }}"
+                          style="display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;">
                       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                       <input name="reason" type="text" class="form-control" style="width:160px;" placeholder="Reason (logged)">
                       {% if j.status != 'removed' %}
@@ -69,36 +75,38 @@
     </section>
 
     <section class="card">
-      <h2 style="margin-top:0;">Audit Logs (Latest 100)</h2>
-      {% if logs %}
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
+      <h2 style="margin-top:0;">Employer Verification</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Company</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for c in companies %}
               <tr>
-                <th>Timestamp</th>
-                <th>Actor</th>
-                <th>Action</th>
-                <th>Target</th>
-                <th>Details</th>
+                <td><a href="{{ url_for('auth.company_detail', company_id=c.id) }}">{{ c.name }}</a><br>{{ c.owner_email }}{% if c.website %} · {{ c.website }}{% endif %}</td>
+                <td>{{ 'Verified' if c.verified else 'Not verified' }}</td>
+                <td>
+                  <form method="post"
+                        action="{{ url_for('admin.verify_company', company_id=c.id) }}"
+                        data-adm-confirm="Are you sure you want to {{ 'remove verification from' if c.verified else 'verify' }} {{ c.name }}?"
+                        data-adm-confirm-title="{{ 'Remove Verification?' if c.verified else 'Verify Employer?' }}"
+                        data-adm-confirm-button="{{ 'Yes, Remove' if c.verified else 'Yes, Verify' }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="verified" value="{{ '0' if c.verified else '1' }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ 'Remove verification' if c.verified else 'Verify' }}</button>
+                  </form>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {% for log in logs %}
-                <tr>
-                  <td class="tabular">{{ log.created_at }}</td>
-                  <td>{{ log.actor_email or 'System' }}</td>
-                  <td><span class="badge badge-indigo">{{ log.action }}</span></td>
-                  <td>{{ log.target }}</td>
-                  <td>{{ log.details }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <div class="empty-state">No moderation or security actions logged yet.</div>
-      {% endif %}
+            {% else %}
+              <tr><td colspan="3">No companies yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
+
   </div>
 </div>
+
+
+
 {% endblock %}

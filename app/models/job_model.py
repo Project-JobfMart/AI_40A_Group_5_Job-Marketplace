@@ -5,7 +5,19 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.database import Database
 from app.models.base_model import BaseModel
 from app.models.profile_model import ProfileModel
+from datetime import datetime, timedelta, timezone
 
+NEPAL_TIME = timezone(timedelta(hours=5, minutes=45))
+
+
+def today_nepal() -> str:
+    return datetime.now(NEPAL_TIME).date().isoformat()
+
+
+def is_expired(job: Dict[str, Any]) -> bool:
+    """True once the last day to apply has passed."""
+    deadline = job.get("deadline")
+    return bool(deadline) and str(deadline)[:10] < today_nepal()
 
 class JobModel(BaseModel):
     """Handles job postings, skills, and discovery queries."""
@@ -143,6 +155,13 @@ class JobModel(BaseModel):
             (status, int(job_id), int(company_id)),
         )
 
+
+    def set_deadline(self, job_id: int, company_id: int, deadline: Optional[str]) -> int:
+        return self.db.execute(
+            "UPDATE jobs SET deadline = %s WHERE id = %s AND company_id = %s",
+            (deadline, int(job_id), int(company_id)),
+        )
+
     def delete_job(self, job_id: int, company_id: int) -> int:
         return self.db.execute(
             "DELETE FROM jobs WHERE id = %s AND company_id = %s",
@@ -182,14 +201,15 @@ class JobModel(BaseModel):
     def get_featured_jobs(self, limit: int = 6) -> List[Dict[str, Any]]:
         rows = self.db.fetch_all(
             """
-            SELECT j.*, c.name AS company_name, c.location AS company_location
+            SELECT j.*, c.name AS company_name, c.location AS company_location,
+                   c.verified AS company_verified
             FROM jobs j
             JOIN companies c ON c.id = j.company_id
-            WHERE j.status = 'open'
+            WHERE j.status = 'open' AND (j.deadline IS NULL OR j.deadline >= %s)
             ORDER BY j.created_at DESC, j.id DESC
             LIMIT %s
             """,
-            (int(limit),),
+            (today_nepal(), int(limit)),
         )
         return self._attach_skills(rows)
 
@@ -204,8 +224,8 @@ class JobModel(BaseModel):
         per_page: int = 20,
     ) -> Tuple[List[Dict[str, Any]], int]:
         """Search open jobs by keyword and any combination of supported filters."""
-        where_clauses = ["j.status = 'open'"]
-        params: List[Any] = []
+        where_clauses = ["j.status = 'open'", "(j.deadline IS NULL OR j.deadline >= %s)"]
+        params: List[Any] = [today_nepal()]
 
         cleaned_q = (q or "").strip()
         if cleaned_q:

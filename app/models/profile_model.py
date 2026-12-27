@@ -207,7 +207,7 @@ class ProfileModel(BaseModel):
 
     def get_company_by_id(self, company_id: int) -> Optional[Dict[str, Any]]:
         return self.db.fetch_one(
-            "SELECT id, owner_id, name, description, location, website, logo_path, created_at "
+            "SELECT id, owner_id, name, description, location, website, logo_path, verified, created_at "
             "FROM companies WHERE id = %s",
             (int(company_id),),
         )
@@ -222,6 +222,11 @@ class ProfileModel(BaseModel):
     ) -> int:
         existing = self.get_company_by_owner(owner_id)
         if existing:
+            # A renamed company has to be verified again
+            if existing["name"] != name.strip():
+                self.db.execute(
+                    "UPDATE companies SET verified = 0 WHERE id = %s", (int(existing["id"]),)
+                )
             self.db.execute(
                 """
                 UPDATE companies

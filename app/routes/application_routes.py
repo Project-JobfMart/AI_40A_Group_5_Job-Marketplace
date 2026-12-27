@@ -118,6 +118,12 @@ class ApplicationRouter:
             methods=["POST"],
         )
 
+        bp.add_url_rule(
+            "/seeker/applications/<int:app_id>/withdraw",
+            view_func=self.withdraw,
+            methods=["POST"],
+        )
+
     @role_required("seeker")
     def apply(self, job_id: int):
         ctrl = ApplicationController(self._db())
@@ -138,6 +144,14 @@ class ApplicationRouter:
             applications=apps,
             pipeline_stages=VALID_STATUSES[:-1],
         )
+
+    @role_required("seeker")
+    def withdraw(self, app_id: int):
+        ok, msg = ApplicationController(self._db()).withdraw_application(
+            int(g.current_user["id"]), app_id
+        )
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("applications.seeker_applications"))
 
     @role_required("employer")
     def employer_applicants(self, job_id: int):

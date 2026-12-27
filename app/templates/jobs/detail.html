@@ -3,16 +3,6 @@
 {% block title %}{{ job.title }} — {{ app_name }}{% endblock %}
 
 {% block content %}
-{% if current_user and current_user.role == 'seeker' %}
-<div class="container" style="display:flex; justify-content:flex-end; padding-top:1rem;">
-  <form method="post" action="{{ url_for('jobs.toggle_save_job', job_id=job.id) }}">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="next" value="detail">
-    <button type="submit" class="btn btn-secondary btn-sm">{{ 'Remove from saved' if is_saved else 'Save job' }}</button>
-  </form>
-</div>
-{% endif %}
-
 <style>
 /* =========================================
    JOBMART - JOB DETAIL PAGE
@@ -27,15 +17,90 @@
 .job-back {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    margin-bottom: 20px;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 7px 14px 7px 8px;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 999px;
+    background: var(--surface, #fff);
     color: var(--text-muted);
     text-decoration: none;
     font-weight: 600;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    transition: color 160ms ease, border-color 160ms ease,
+        box-shadow 160ms ease, transform 160ms ease;
 }
 
 .job-back:hover {
     color: var(--primary);
+    text-decoration: none;
+    border-color: var(--primary, #2563eb);
+    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.12);
+    transform: translateX(-2px);
+}
+
+.job-back:focus-visible {
+    text-decoration: none;
+}
+
+.job-back-icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--primary, #2563eb);
+}
+
+.job-back-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+.job-card-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 4px;
+}
+
+.job-save-form {
+    margin: 0;
+}
+
+.job-save-button {
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 13px;
+    border-radius: 12px;
+    color: var(--primary, #2563eb);
+    border-color: rgba(37, 99, 235, 0.2);
+    background: rgba(37, 99, 235, 0.06);
+}
+
+.job-save-button:hover:not(:disabled) {
+    color: var(--primary, #2563eb);
+    border-color: var(--primary, #2563eb);
+    background: rgba(37, 99, 235, 0.11);
+}
+
+.job-save-button svg {
+    width: 17px;
+    height: 17px;
+}
+
+[data-theme="dark"] .job-save-button {
+    color: #93c5fd;
+    border-color: #36557d;
+    background: #1e293b;
+}
+
+[data-theme="dark"] .job-save-button:hover:not(:disabled) {
+    color: #bfdbfe;
+    border-color: #60a5fa;
+    background: #26374f;
 }
 
 .job-detail-card {
@@ -399,6 +464,16 @@
         padding: 19px;
     }
 
+    .job-card-toolbar {
+        align-items: flex-start;
+    }
+
+    .job-save-button {
+        gap: 6px;
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+
     .match-header,
     .match-body {
         padding: 19px;
@@ -499,13 +574,34 @@
 <div class="container section job-detail-page">
 
     <a href="{{ url_for('jobs.list_jobs') }}" class="job-back">
-        &larr; Back to jobs
+        <span class="job-back-icon" aria-hidden="true">
+            <i data-lucide="arrow-left"></i>
+        </span>
+        <span>Back to jobs</span>
     </a>
 
     <div class="card job-detail-card">
 
         <!-- JOB HEADER -->
-        <span class="job-status">{{ job.status|title }}</span>
+        <div class="job-card-toolbar">
+            <span class="job-status">{{ 'Applications closed' if expired else job.status|title }}</span>
+            {% if current_user and current_user.role == 'seeker' %}
+                <form method="post"
+                      action="{{ url_for('jobs.toggle_save_job', job_id=job.id) }}"
+                      class="job-save-form">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="detail">
+                    <button type="submit"
+                            class="btn btn-secondary job-save-button"
+                            aria-pressed="{{ 'true' if is_saved else 'false' }}"
+                            aria-label="{{ 'Remove from saved jobs' if is_saved else 'Save this job' }}">
+                        <i data-lucide="{{ 'bookmark-check' if is_saved else 'bookmark-plus' }}"
+                           aria-hidden="true"></i>
+                        <span>{{ 'Remove from saved' if is_saved else 'Save job' }}</span>
+                    </button>
+                </form>
+            {% endif %}
+        </div>
 
         <h1 class="job-heading">{{ job.title }}</h1>
 
@@ -537,6 +633,14 @@
         <dt>Salary</dt>
         <dd>{{ job.salary or "Not disclosed" }}</dd>
     </div>
+
+
+    {% if job.deadline %}
+    <div class="job-fact">
+        <dt>Apply by</dt>
+        <dd>{{ job.deadline }}</dd>
+    </div>
+    {% endif %}
 </dl>
 
         <div class="job-actions">
@@ -546,7 +650,7 @@
                        class="btn btn-secondary">
                         Already applied · View application
                     </a>
-                {% else %}
+                {% elif not expired %}
                     <a href="#apply" class="btn btn-primary">
                         Apply now
                     </a>
@@ -794,6 +898,7 @@
             {% endif %}
         </section>
 
+        
         <!-- APPLICATION SECTION -->
         {% if current_user and current_user.role == 'seeker' %}
 
@@ -812,6 +917,12 @@
                        class="btn btn-secondary btn-sm">
                         View application
                     </a>
+                </div>
+
+            {% elif expired %}
+
+                <div class="toast toast-warning" style="margin-top:1rem;">
+                    The deadline for this job has passed. Applications are closed.
                 </div>
 
             {% else %}
@@ -866,6 +977,64 @@
 
         {% endif %}
 
+        {% if current_user and current_user.role == 'seeker' %}
+            <hr class="job-divider">
+            {% if existing_report and existing_report.status in ('pending', 'investigating') %}
+                <div class="toast toast-warning" style="margin-top:1rem;">
+                    Your report for this job is {{ existing_report.status }}.
+                </div>
+            {% else %}
+                <details id="report-job" class="report-job-panel" style="margin-top:1rem;">
+                    <summary class="btn btn-secondary" style="width:max-content;">
+                        <i data-lucide="flag" aria-hidden="true"></i>
+                        Report this job
+                    </summary>
+                    <form method="post"
+                          action="{{ url_for('jobs.submit_job_report', job_id=job.id) }}"
+                          class="form-grid apply-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <div class="form-group">
+                            <label for="report_reason" class="form-label">Report reason</label>
+                            <select id="report_reason" name="reason" class="form-control" required>
+                                <option value="">Select a reason</option>
+                                {% for reason in report_reasons %}
+                                    <option value="{{ reason }}">{{ reason }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="report_description" class="form-label">Additional explanation</label>
+                            <textarea id="report_description"
+                                      name="description"
+                                      class="form-control"
+                                      minlength="1"
+                                      maxlength="2000"
+                                      required
+                                      placeholder="Describe why this job appears suspicious or fraudulent."></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="report_evidence_url" class="form-label">Evidence URL (optional)</label>
+                            <input id="report_evidence_url"
+                                   name="evidence_url"
+                                   type="url"
+                                   class="form-control"
+                                   maxlength="500"
+                                   placeholder="https://example.com/evidence">
+                        </div>
+                        <div class="job-actions" style="margin-top:0;">
+                            <button type="submit" class="btn btn-danger">Submit Report</button>
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    onclick="this.closest('details').open=false">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </details>
+            {% endif %}
+        {% endif %}
+
+        
     </div>
 </div>
 
