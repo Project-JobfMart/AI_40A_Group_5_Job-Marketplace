@@ -111,11 +111,6 @@ To send verification and password reset emails, set the `MAIL_*` values in `.env
 
 Without a mail server, use `FLASK_DEBUG=1` so the app can show the link on the page. Never use debug mode on a live server.
 
-## Neural matching (optional)
-
-```bash
-pip install -r requirements-semantic.txt
-```
 
 Then add `ENABLE_TRANSFORMER=1` to `.env`. Without it, a lighter text similarity method is used.
 
