@@ -17,7 +17,7 @@ from flask import (
 )
 
 from app.controllers.auth_controller import login_required, role_required
-from app.controllers.profile_controller import ProfileController
+from app.controllers.profile_controller import COMPANY_SIZE_OPTIONS, ProfileController
 
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -120,6 +120,9 @@ class ProfileRouter:
             "seeker/profile.html",
             profile=workspace["profile"],
             skills=workspace["skills"],
+            profile_completion=ctrl.profile_completeness(
+                workspace["profile"], workspace["skills"]
+            ),
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
         )
 
@@ -196,6 +199,8 @@ class ProfileRouter:
                 description=request.form.get("description", ""),
                 location=request.form.get("location", "Kathmandu"),
                 website=request.form.get("website", ""),
+                industry=request.form.get("industry", ""),
+                company_size=request.form.get("company_size", ""),
             )
             flash(msg, "success" if ok else "error")
             if ok:
@@ -206,6 +211,7 @@ class ProfileRouter:
             "employer/company.html",
             company=company,
             locations=current_app.config.get("ALLOWED_LOCATIONS", []),
+            company_sizes=COMPANY_SIZE_OPTIONS,
         )
 
     @role_required("employer")
@@ -298,6 +304,8 @@ class ProfileRouter:
                 description=payload.get("description", ""),
                 location=payload.get("location", "Kathmandu"),
                 website=payload.get("website", ""),
+                industry=payload.get("industry", ""),
+                company_size=payload.get("company_size", ""),
             )
             return jsonify({"ok": ok, "message": msg, "company": ctrl.profiles.get_company_by_owner(uid)}), (200 if ok else 400)
         return jsonify({"company": ctrl.profiles.get_company_by_owner(uid)})
