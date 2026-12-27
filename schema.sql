@@ -170,3 +170,13 @@ CREATE TABLE IF NOT EXISTS evaluation_pairs (
     relevance_label INT NOT NULL,
     PRIMARY KEY (job_id, candidate_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS skill_taxonomy (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    source_skill VARCHAR(100) NOT NULL,
+    target_skill VARCHAR(100) NOT NULL,
+    relation_type VARCHAR(50) NOT NULL DEFAULT 'related',
+    similarity_weight DECIMAL(5,4) NOT NULL DEFAULT 1.0000,
+    source_standard VARCHAR(80) NOT NULL DEFAULT '',
+    UNIQUE KEY uq_skill_taxonomy_pair (source_skill, target_skill)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
