@@ -1,6 +1,7 @@
 """Authentication, tokens, RBAC decorators, and password management (Stories 1-6)."""
 
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -15,7 +16,9 @@ from app.controllers.base_controller import BaseController
 from app.controllers.alert_controller import AlertService
 from app.models.user_model import UserModel
 from app.services.mailer import Mailer
-from app.validation import valid_email_address
+from app.validation import password_error_message, password_failures, valid_email_address
+
+logger = logging.getLogger(__name__)
 
 
 def hash_token(raw_token: str) -> str:
@@ -88,8 +91,9 @@ class AuthController(BaseController):
             return False, "Full name must be at least 2 characters.", None
         if not valid_email_address(clean_email):
             return False, "Please enter a valid email address.", None
-        if len(password or "") < 8:
-            return False, "Password must be at least 8 characters long.", None
+        failures = password_failures(password or "", clean_email)
+        if failures:
+            return False, password_error_message(failures), None
         if not clean_role:
             return False, "Role must be either Job Seeker or Employer.", None
         if self.users.find_by_email(clean_email):
@@ -182,6 +186,14 @@ class AuthController(BaseController):
         session["user_id"] = int(user["id"])
         session["role"] = user["role"]
         session["_csrf_token"] = secrets.token_urlsafe(32)
+        try:
+            self.db.execute(
+                "INSERT INTO audit_logs (actor_id, action, target, details) "
+                "VALUES (%s, %s, %s, %s)",
+                (int(user["id"]), "user_login", str(user["id"]), "Successful login"),
+            )
+        except Exception:
+            logger.exception("Could not record successful login for user %s", user["id"])
         return True, f"Welcome back, {user['name']}.", user
 
     def request_password_reset(self, email: str) -> Tuple[bool, str, Optional[str]]:
@@ -207,11 +219,15 @@ class AuthController(BaseController):
         return True, generic_msg, raw_token
 
     def reset_password_with_token(self, raw_token: str, new_password: str) -> Tuple[bool, str]:
-        if len(new_password or "") < 8:
-            return False, "New password must be at least 8 characters."
         row = self.users.find_valid_token("reset", hash_token((raw_token or "").strip()))
         if not row:
             return False, "Reset link is invalid or has expired."
+        user = self.users.find_by_id(int(row["user_id"]))
+        if not user:
+            return False, "Reset link is invalid or has expired."
+        failures = password_failures(new_password or "", user["email"])
+        if failures:
+            return False, password_error_message(failures)
         pw_hash = generate_password_hash(new_password)
         self.users.update_password(int(row["user_id"]), pw_hash)
         self.users.mark_token_used(int(row["id"]))
@@ -228,8 +244,9 @@ class AuthController(BaseController):
             return False, "Account not found."
         if not check_password_hash(user["password_hash"], old_password or ""):
             return False, "Current password is incorrect."
-        if len(new_password or "") < 8:
-            return False, "New password must be at least 8 characters."
+        failures = password_failures(new_password or "", user["email"])
+        if failures:
+            return False, password_error_message(failures)
         if old_password == new_password:
             return False, "New password must differ from current password."
         self.users.update_password(user_id, generate_password_hash(new_password))
