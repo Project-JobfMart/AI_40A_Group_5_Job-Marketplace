@@ -61,6 +61,17 @@
               </div>
             {% endif %}
 
+            {% if app_item.status_history %}
+              <div style="margin-top:0.75rem;">
+                <strong>Application status history</strong>
+                <ul>
+                  {% for history_item in app_item.status_history %}
+                    <li>{{ history_item.status }} — {{ history_item.changed_at }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
             <!-- Interview details -->
             {% if app_item.status == 'Interview' and app_item.interview_date %}
               <div style="
