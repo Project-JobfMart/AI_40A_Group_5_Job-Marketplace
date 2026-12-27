@@ -128,6 +128,7 @@ When pulling new schema changes against an existing MySQL 8, MariaDB, or TiDB Cl
 python migrate_db.py --dry-run   # preview changes without modifying data
 python migrate_db.py             # apply missing tables, columns, and indexes
 python migrate_db.py --tidb      # apply against TiDB Cloud using TIDB_* env vars
+python seed_db.py                # optional: load idempotent demo data
 ```
 
 **6. Run the app**
