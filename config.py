@@ -39,11 +39,12 @@ class Config:
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
     UPLOAD_MAX_MB = int(os.environ.get("UPLOAD_MAX_MB", "5"))
     MAX_CONTENT_LENGTH = UPLOAD_MAX_MB * 1024 * 1024
-    ALLOWED_CV_EXTENSIONS = {"pdf", "docx", "txt"}
+    ALLOWED_CV_EXTENSIONS = {"pdf", "docx"}
 
     # Authentication tokens
     VERIFY_TOKEN_EXPIRY_HOURS = 24
     RESET_TOKEN_EXPIRY_MINUTES = 30
+    JOB_MATCH_NOTIFICATION_THRESHOLD = 70
 
     # SMTP settings (optional; console log fallback in dev)
     MAIL_SERVER = os.environ.get("MAIL_SERVER") or os.environ.get("SMTP_HOST", "")
