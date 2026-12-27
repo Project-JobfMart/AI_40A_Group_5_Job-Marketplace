@@ -12,13 +12,14 @@
       <div class="grid-cards">
         {% for job in jobs %}
           {% set mres = match_scores.get(job.id) %}
+          {% set posted_date = job.created_at.strftime('%Y-%m-%d') if job.created_at.strftime is defined else (job.created_at|string)[:10] %}
           <article class="card">
             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
               <div>
                 <h2 style="margin:0; font-size:1.1rem;">
                   <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a>
                 </h2>
-                <div class="meta-inline">{{ job.company_name }} &middot; {{ job.location }} &middot; {{ job.type }}</div>
+                <div class="meta-inline">{{ job.company_name }} &middot; {{ job.location }} &middot; {{ job.type }} &middot; Posted {{ posted_date }}</div>
               </div>
               {% if mres %}
                 {{ match_score_widget(mres, 'saved-' ~ job.id) }}
