@@ -1,11 +1,15 @@
 """OOP MatchingRouter Blueprint (Stories 21, 23-25, 27, 28 HTML & JSON APIs)."""
 
+import csv
+import io
+
 from flask import (
     Blueprint,
     current_app,
     flash,
     g,
     jsonify,
+    Response,
     redirect,
     render_template,
     request,
@@ -31,6 +35,11 @@ class MatchingRouter:
         # HTML routes
         bp.add_url_rule("/seeker/guidance", view_func=self.skill_guidance, methods=["GET"])
         bp.add_url_rule("/admin/evaluation", view_func=self.admin_evaluation, methods=["GET"])
+        bp.add_url_rule(
+            "/admin/evaluation/export",
+            view_func=self.export_evaluation,
+            methods=["GET"],
+        )
         bp.add_url_rule(
             "/admin/evaluation/taxonomy",
             view_func=self.import_taxonomy,
@@ -118,6 +127,69 @@ class MatchingRouter:
             taxonomy_sample=taxonomy_rows[:12],
             pair_count=len(pair_rows),
             pair_sample=pair_rows[:15],
+        )
+
+    @role_required("admin")
+    def export_evaluation(self):
+        report = MatchingController(self._db()).run_evaluation_report()
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow([
+            "status",
+            "pair_count",
+            "job_count",
+            "skipped_missing_entities",
+            "taxonomy_edge_count",
+            "semantic_backend",
+            "mode",
+            "precision@3",
+            "precision@5",
+            "precision@10",
+            "ndcg@3",
+            "ndcg@5",
+            "ndcg@10",
+        ])
+        modes = report.get("modes", {})
+        if modes:
+            for mode in ("rules", "semantic", "hybrid"):
+                if mode not in modes:
+                    continue
+                metrics = modes[mode]
+                writer.writerow([
+                    report.get("status", ""),
+                    report.get("pair_count", ""),
+                    report.get("job_count", ""),
+                    report.get("skipped_missing_entities", ""),
+                    report.get("taxonomy_edge_count", ""),
+                    report.get("semantic_backend", ""),
+                    mode,
+                    metrics.get("precision@3", ""),
+                    metrics.get("precision@5", ""),
+                    metrics.get("precision@10", ""),
+                    metrics.get("ndcg@3", ""),
+                    metrics.get("ndcg@5", ""),
+                    metrics.get("ndcg@10", ""),
+                ])
+        else:
+            writer.writerow([
+                report.get("status", ""),
+                report.get("pair_count", ""),
+                report.get("job_count", ""),
+                report.get("skipped_missing_entities", ""),
+                report.get("taxonomy_edge_count", ""),
+                report.get("semantic_backend", ""),
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+            ])
+        return Response(
+            buffer.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=evaluation_report.csv"},
         )
 
     @role_required("admin")
