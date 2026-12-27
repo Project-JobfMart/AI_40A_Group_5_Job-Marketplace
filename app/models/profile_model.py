@@ -200,14 +200,14 @@ class ProfileModel(BaseModel):
 
     def get_company_by_owner(self, owner_id: int) -> Optional[Dict[str, Any]]:
         return self.db.fetch_one(
-            "SELECT id, owner_id, name, description, location, website, logo_path, created_at "
+            "SELECT id, owner_id, name, description, location, website, industry, company_size, logo_path, created_at "
             "FROM companies WHERE owner_id = %s",
             (int(owner_id),),
         )
 
     def get_company_by_id(self, company_id: int) -> Optional[Dict[str, Any]]:
         return self.db.fetch_one(
-            "SELECT id, owner_id, name, description, location, website, logo_path, verified, created_at "
+            "SELECT id, owner_id, name, description, location, website, industry, company_size, logo_path, verified, created_at "
             "FROM companies WHERE id = %s",
             (int(company_id),),
         )
@@ -219,6 +219,8 @@ class ProfileModel(BaseModel):
         description: str,
         location: str,
         website: str = "",
+        industry: str = "",
+        company_size: str = "",
     ) -> int:
         existing = self.get_company_by_owner(owner_id)
         if existing:
@@ -230,16 +232,24 @@ class ProfileModel(BaseModel):
             self.db.execute(
                 """
                 UPDATE companies
-                SET name = %s, description = %s, location = %s, website = %s
+                SET name = %s, description = %s, location = %s, website = %s,
+                    industry = %s, company_size = %s
                 WHERE owner_id = %s
                 """,
-                (name.strip(), description.strip(), location.strip(), website.strip(), int(owner_id)),
+                (
+                    name.strip(), description.strip(), location.strip(), website.strip(),
+                    industry.strip(), company_size.strip(), int(owner_id),
+                ),
             )
             return int(existing["id"])
         return self.db.execute(
             """
-            INSERT INTO companies (owner_id, name, description, location, website)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO companies
+                (owner_id, name, description, location, website, industry, company_size)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (int(owner_id), name.strip(), description.strip(), location.strip(), website.strip()),
+            (
+                int(owner_id), name.strip(), description.strip(), location.strip(),
+                website.strip(), industry.strip(), company_size.strip(),
+            ),
         )

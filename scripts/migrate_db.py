@@ -94,6 +94,8 @@ CREATE_TABLE_STATEMENTS: List[Tuple[str, str]] = [
             description TEXT NOT NULL,
             location VARCHAR(100) NOT NULL DEFAULT 'Kathmandu',
             website VARCHAR(255) NOT NULL DEFAULT '',
+            industry VARCHAR(100) NOT NULL DEFAULT '',
+            company_size VARCHAR(40) NOT NULL DEFAULT '',
             logo_path VARCHAR(255) NULL,
             verified TINYINT(1) NOT NULL DEFAULT 0,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -185,6 +187,20 @@ CREATE_TABLE_STATEMENTS: List[Tuple[str, str]] = [
             INDEX idx_apps_user (user_id),
             CONSTRAINT fk_apps_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
             CONSTRAINT fk_apps_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """,
+    ),
+    (
+        "application_status_history",
+        """
+        CREATE TABLE IF NOT EXISTS application_status_history (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            application_id INT NOT NULL,
+            status ENUM('Applied', 'Under Review', 'Shortlisted', 'Interview', 'Offered', 'Rejected') NOT NULL,
+            changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_application_status_history_app_date (application_id, changed_at, id),
+            CONSTRAINT fk_application_status_history_application
+                FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """,
     ),
@@ -312,6 +328,8 @@ ADD_COLUMNS: List[Tuple[str, str, str]] = [
     ("candidate_profiles", "photo_path", "VARCHAR(255) NULL"),
     ("companies", "logo_path", "VARCHAR(255) NULL"),
     ("companies", "verified", "TINYINT(1) NOT NULL DEFAULT 0"),
+    ("companies", "industry", "VARCHAR(100) NOT NULL DEFAULT ''"),
+    ("companies", "company_size", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("jobs", "deadline", "DATE NULL"),
     ("applications", "interview_date", "VARCHAR(10) NULL"),
     ("applications", "interview_time", "VARCHAR(8) NULL"),
@@ -441,6 +459,17 @@ def run_migration(cursor, db_name: str, dry_run: bool = False) -> List[str]:
             if not dry_run:
                 cursor.execute(create_sql.strip())
                 tables.add(table_name.lower())
+
+    if "application_status_history" in planned_creates and "applications" in tables:
+        backfill_sql = (
+            "INSERT INTO application_status_history (application_id, status, changed_at) "
+            "SELECT a.id, a.status, COALESCE(a.updated_at, a.created_at) "
+            "FROM applications a LEFT JOIN application_status_history h "
+            "ON h.application_id = a.id WHERE h.id IS NULL"
+        )
+        actions.append(backfill_sql)
+        if not dry_run:
+            cursor.execute(backfill_sql)
 
     # 2. Add missing columns safely (MySQL 8 / MariaDB / TiDB compatible)
     for table_name, col_name, col_def in ADD_COLUMNS:

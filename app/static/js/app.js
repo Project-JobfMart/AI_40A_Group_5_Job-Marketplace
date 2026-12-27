@@ -223,8 +223,8 @@
       const file = cvInput.files && cvInput.files[0];
       if (!file) return;
       const ext = file.name.split(".").pop().toLowerCase();
-      if (["pdf", "docx", "txt"].indexOf(ext) === -1) {
-        showToast("error", "Unsupported file format. Upload a PDF, DOCX, or TXT file.");
+      if (["pdf", "docx"].indexOf(ext) === -1) {
+        showToast("error", "Unsupported file format. Upload a PDF or DOCX file.");
         cvInput.value = "";
         return;
       }

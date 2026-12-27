@@ -687,7 +687,7 @@ def seed(cursor) -> Dict[str, int]:
             "Pokhara Digital Studio has registered and is awaiting admin verification.",
             "company",
             "medium",
-            "/admin/companies",
+            "/admin/moderation",
             "seed:verify-pokhara-digital",
         ),
         (

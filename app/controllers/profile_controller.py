@@ -9,8 +9,11 @@ from flask import current_app
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
+from app.controllers.alert_controller import AlertService
 from app.models.application_model import ApplicationModel
 from app.models.profile_model import ProfileModel
+
+COMPANY_SIZE_OPTIONS = ("1-10", "11-50", "51-200", "201-500", "501-1,000", "1,001+")
 
 
 class ProfileController:
@@ -25,6 +28,26 @@ class ProfileController:
         profile = self.profiles.get_candidate_profile(user_id)
         skills = self.profiles.get_candidate_skills(user_id)
         return {"profile": profile, "skills": skills}
+
+    @staticmethod
+    def profile_completeness(profile: Optional[Dict[str, Any]], skills: List[Dict[str, Any]]) -> int:
+        profile_saved = bool(profile and profile.get("updated_at"))
+        preferences = (profile or {}).get("preferences") or {}
+        completed = (
+            bool(profile and profile.get("headline")),
+            profile_saved and bool(profile and profile.get("education")),
+            profile_saved and profile is not None and profile.get("experience_years") is not None,
+            profile_saved and bool(profile and profile.get("location")),
+            bool(
+                preferences.get("job_types")
+                or preferences.get("remote_preferred")
+                or preferences.get("min_salary_npr", 0)
+            ),
+            bool(skills),
+            bool(profile and profile.get("cv_path")),
+            bool(profile and profile.get("photo_path")),
+        )
+        return int(round(sum(completed) * 100 / len(completed)))
 
     def save_seeker_profile(
         self,
@@ -80,15 +103,15 @@ class ProfileController:
 
     def upload_cv(self, user_id: int, file_storage: Optional[FileStorage]) -> Tuple[bool, str]:
         if not file_storage or not file_storage.filename:
-            return False, "Please choose a CV file (.pdf, .docx, or .txt)."
+            return False, "Please choose a CV file (.pdf or .docx)."
 
         original_name = secure_filename(file_storage.filename)
         if "." not in original_name:
-            return False, "File must have a valid extension (.pdf, .docx, .txt)."
+            return False, "File must have a valid extension (.pdf or .docx)."
         ext = original_name.rsplit(".", 1)[1].lower()
-        allowed = current_app.config.get("ALLOWED_CV_EXTENSIONS", {"pdf", "docx", "txt"})
+        allowed = current_app.config.get("ALLOWED_CV_EXTENSIONS", {"pdf", "docx"})
         if ext not in allowed:
-            return False, f"Unsupported file type '.{ext}'. Allowed: PDF, DOCX, TXT."
+            return False, f"Unsupported file type '.{ext}'. Allowed: PDF, DOCX."
 
         file_storage.stream.seek(0, os.SEEK_END)
         size_bytes = file_storage.stream.tell()
@@ -154,6 +177,8 @@ class ProfileController:
         description: str,
         location: str,
         website: str,
+        industry: str = "",
+        company_size: str = "",
     ) -> Tuple[bool, str]:
         if len((name or "").strip()) < 2:
             return False, "Company name must be at least 2 characters."
@@ -161,9 +186,28 @@ class ProfileController:
             return False, "Company description must be at least 10 characters."
         if not (location or "").strip():
             return False, "Company location is required."
+        if industry is not None and not isinstance(industry, str):
+            return False, "Industry must be text."
+        if company_size is not None and not isinstance(company_size, str):
+            return False, "Company size must be text."
+        clean_industry = (industry or "").strip()
+        if clean_industry and not 2 <= len(clean_industry) <= 100:
+            return False, "Industry must be between 2 and 100 characters."
+        clean_company_size = (company_size or "").strip()
+        if clean_company_size and clean_company_size not in COMPANY_SIZE_OPTIONS:
+            return False, "Please select a valid company size."
         clean_web = (website or "").strip()
         if clean_web and not (clean_web.startswith("http://") or clean_web.startswith("https://")):
             clean_web = "https://" + clean_web
 
-        self.profiles.upsert_company(owner_id, name, description, location, clean_web)
+        existing_company = self.profiles.get_company_by_owner(owner_id)
+        verification_requested = (
+            not existing_company or existing_company["name"] != name.strip()
+        )
+        company_id = self.profiles.upsert_company(
+            owner_id, name, description, location, clean_web,
+            clean_industry, clean_company_size,
+        )
+        if verification_requested:
+            AlertService(self.db).verification_requested(company_id)
         return True, "Company profile saved."

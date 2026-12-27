@@ -26,11 +26,12 @@
       <div class="form-grid form-grid-2">
         <div class="form-group">
           <label for="location" class="form-label">Location</label>
-          <select id="location" name="location" class="form-control">
+          <input id="location" name="location" type="text" list="job-location-options" class="form-control" required maxlength="100" value="{{ job.location if job else '' }}" placeholder="Enter or choose a Nepal location">
+          <datalist id="job-location-options">
             {% for loc in locations %}
-              <option value="{{ loc }}" {% if job and job.location == loc %}selected{% endif %}>{{ loc }}</option>
+              <option value="{{ loc }}">
             {% endfor %}
-          </select>
+          </datalist>
         </div>
         <div class="form-group">
           <label for="type" class="form-label">Employment Type</label>

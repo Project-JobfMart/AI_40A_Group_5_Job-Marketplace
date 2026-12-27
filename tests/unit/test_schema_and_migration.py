@@ -22,6 +22,7 @@ EXPECTED_TABLES = {
     "jobs",
     "job_skills",
     "applications",
+    "application_status_history",
     "notifications",
     "saved_jobs",
     "skill_taxonomy",
@@ -117,6 +118,8 @@ class TestCanonicalSchema:
         [
             ("companies", "verified"),
             ("companies", "logo_path"),
+            ("companies", "industry"),
+            ("companies", "company_size"),
             ("jobs", "deadline"),
             ("candidate_profiles", "photo_path"),
             ("applications", "interview_date"),
@@ -160,15 +163,21 @@ class TestMigrateDb:
     def test_migration_adds_missing_verified_deadline_and_index(self):
         tables, columns, indexes = _full_schema_state()
         columns["companies"].pop("verified")
+        columns["companies"].pop("industry")
+        columns["companies"].pop("company_size")
         columns["jobs"].pop("deadline")
         indexes["jobs"].discard("idx_jobs_deadline")
+        tables.discard("application_status_history")
 
         cursor = _FakeMigrationCursor(tables, columns, indexes)
         actions = migrate_db.run_migration(cursor, "flask_crud", dry_run=False)
 
         assert any("companies" in a and "verified" in a for a in actions)
+        assert any("companies" in a and "industry" in a for a in actions)
+        assert any("companies" in a and "company_size" in a for a in actions)
         assert any("jobs" in a and "deadline" in a and "ADD COLUMN" in a for a in actions)
         assert any("idx_jobs_deadline" in a for a in actions)
+        assert any("application_status_history" in a and "INSERT INTO" in a for a in actions)
 
     def test_migration_is_idempotent_when_schema_current(self):
         cursor = _FakeMigrationCursor(*_full_schema_state())

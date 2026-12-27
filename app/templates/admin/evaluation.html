@@ -12,6 +12,7 @@
       <p style="color:var(--text-muted);">
         Computes repeatable <strong>Precision@K</strong> and <strong>NDCG@K</strong> strictly on team-labelled CSV pairs (no synthetic or fabricated metrics).
       </p>
+      <p><a class="btn btn-secondary btn-sm" href="{{ url_for('matching.export_evaluation') }}">Download report CSV</a></p>
 
       {% if report.status == 'waiting_for_data' %}
         <div class="toast toast-warning">

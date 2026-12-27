@@ -81,6 +81,35 @@
 
     </section>
 
+    <section class="card">
+      <h2>Recent applications</h2>
+      {% if recent_applications %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Candidate</th><th>Job</th><th>Status</th><th>Applied</th></tr>
+            </thead>
+            <tbody>
+              {% for application in recent_applications %}
+                <tr>
+                  <td>{{ application.candidate_name }}</td>
+                  <td>
+                    <a href="{{ url_for('applications.employer_applicants', job_id=application.job_id) }}">
+                      {{ application.job_title }}
+                    </a>
+                  </td>
+                  <td>{{ application.status }}</td>
+                  <td>{{ application.created_at }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">No applications received yet.</div>
+      {% endif %}
+    </section>
+
 
     <!-- Job Postings -->
     <section class="card">

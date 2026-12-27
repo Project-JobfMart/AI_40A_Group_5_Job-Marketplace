@@ -46,16 +46,18 @@ class ApplicationModel(BaseModel):
         )
 
     def create_application(self, job_id: int, user_id: int, cover_note: str) -> int:
-        return self.db.execute(
+        app_id = self.db.execute(
             """
             INSERT INTO applications (job_id, user_id, status, cover_note)
             VALUES (%s, %s, 'Applied', %s)
             """,
             (int(job_id), int(user_id), (cover_note or "").strip()),
         )
+        self._record_status_history(app_id, "Applied")
+        return app_id
 
     def list_seeker_applications(self, user_id: int) -> List[Dict[str, Any]]:
-        return self.db.fetch_all(
+        applications = self.db.fetch_all(
             """
             SELECT a.*, j.title AS job_title, j.location AS job_location, j.type AS job_type,
                    j.status AS job_status, c.name AS company_name
@@ -66,6 +68,26 @@ class ApplicationModel(BaseModel):
             ORDER BY a.updated_at DESC, a.id DESC
             """,
             (int(user_id),),
+        )
+        for application in applications:
+            application["status_history"] = self.list_status_history(int(application["id"]))
+        return applications
+
+    def list_status_history(self, app_id: int) -> List[Dict[str, Any]]:
+        return self.db.fetch_all(
+            """
+            SELECT status, changed_at
+            FROM application_status_history
+            WHERE application_id = %s
+            ORDER BY changed_at ASC, id ASC
+            """,
+            (int(app_id),),
+        )
+
+    def _record_status_history(self, app_id: int, status: str) -> int:
+        return self.db.execute(
+            "INSERT INTO application_status_history (application_id, status) VALUES (%s, %s)",
+            (int(app_id), status),
         )
 
     def list_job_applicants(self, job_id: int) -> List[Dict[str, Any]]:
@@ -81,6 +103,24 @@ class ApplicationModel(BaseModel):
             ORDER BY a.created_at DESC, a.id DESC
             """,
             (int(job_id),),
+        )
+
+    def list_recent_company_applications(
+        self, employer_user_id: int, limit: int = 5
+    ) -> List[Dict[str, Any]]:
+        return self.db.fetch_all(
+            """
+            SELECT a.id, a.job_id, a.status, a.created_at,
+                   j.title AS job_title, u.name AS candidate_name
+            FROM applications a
+            JOIN jobs j ON j.id = a.job_id
+            JOIN companies c ON c.id = j.company_id
+            JOIN users u ON u.id = a.user_id
+            WHERE c.owner_id = %s
+            ORDER BY a.created_at DESC, a.id DESC
+            LIMIT %s
+            """,
+            (int(employer_user_id), int(limit)),
         )
 
     def has_employer_access_to_candidate(self, employer_user_id: int, candidate_user_id: int) -> bool:
@@ -100,10 +140,19 @@ class ApplicationModel(BaseModel):
     def update_status(self, app_id: int, status: str) -> int:
         if status not in VALID_STATUSES:
             return 0
-        return self.db.execute(
+        existing = self.db.fetch_one(
+            "SELECT status FROM applications WHERE id = %s",
+            (int(app_id),),
+        )
+        if not existing:
+            return 0
+        affected = self.db.execute(
             "UPDATE applications SET status = %s WHERE id = %s",
             (status, int(app_id)),
         )
+        if affected > 0 and existing["status"] != status:
+            self._record_status_history(app_id, status)
+        return affected
 
     
     def schedule_interview(
@@ -118,7 +167,11 @@ class ApplicationModel(BaseModel):
     ) -> int:
         """Save or reschedule an interview for an application."""
 
-        return self.db.execute(
+        existing = self.db.fetch_one(
+            "SELECT status FROM applications WHERE id = %s",
+            (int(app_id),),
+        )
+        affected = self.db.execute(
             """
             UPDATE applications
             SET status = 'Interview',
@@ -140,6 +193,9 @@ class ApplicationModel(BaseModel):
                 int(app_id),
             ),
         )
+        if affected > 0 and existing and existing["status"] != "Interview":
+            self._record_status_history(app_id, "Interview")
+        return affected
 
 
     def create_notification(self, user_id: int, message: str, link: str = "") -> int:

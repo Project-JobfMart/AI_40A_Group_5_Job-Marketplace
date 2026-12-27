@@ -173,6 +173,7 @@ class JobModel(BaseModel):
             """
             SELECT j.*, c.name AS company_name, c.description AS company_description,
                    c.location AS company_location, c.website AS company_website,
+                   c.industry AS company_industry, c.company_size AS company_size,
                    c.owner_id AS employer_user_id
             FROM jobs j
             JOIN companies c ON c.id = j.company_id

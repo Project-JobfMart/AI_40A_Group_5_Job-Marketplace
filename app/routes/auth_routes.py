@@ -130,6 +130,11 @@ class AuthRouter:
     def verify_email(self, token: str):
         ctrl = AuthController(self._db())
         ok, msg = ctrl.verify_email_token(token)
+        if not ok:
+            return render_template(
+                "auth/verify.html",
+                verification_error=msg,
+            ), 400
         flash(msg, "success" if ok else "error")
         return redirect(url_for("auth.login"))
 

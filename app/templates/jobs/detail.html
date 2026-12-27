@@ -886,6 +886,12 @@
             <h2>About {{ job.company_name }}</h2>
 
             <p>{{ job.company_description }}</p>
+            {% if job.company_industry %}
+                <p><strong>Industry:</strong> {{ job.company_industry }}</p>
+            {% endif %}
+            {% if job.company_size %}
+                <p><strong>Company size:</strong> {{ job.company_size }} employees</p>
+            {% endif %}
 
             {% if job.company_website %}
                 <p>

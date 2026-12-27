@@ -11,7 +11,7 @@ PASSWORD_MIN = 8
 PASSWORD_MAX = 128
 MAX_COVER_NOTE = 1000
 ALLOWED_SELF_ROLES = ("seeker", "employer")
-ALLOWED_CV_EXTENSIONS = {".pdf", ".docx", ".txt"}
+ALLOWED_CV_EXTENSIONS = {".pdf", ".docx"}
 
 VALID_ROLES = {"seeker", "employer", "admin"}
 ROLE_ALIASES = {
@@ -118,5 +118,5 @@ def validate_cv_extension(filename: str) -> Tuple[bool, str]:
     """Check allowed CV file extensions for Story 13."""
     ext = os.path.splitext((filename or "").strip())[1].lower()
     if ext not in ALLOWED_CV_EXTENSIONS:
-        return False, "Only PDF, DOCX, or TXT files are allowed."
+        return False, "Only PDF or DOCX files are allowed."
     return True, ext.lstrip(".")

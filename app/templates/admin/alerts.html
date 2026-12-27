@@ -337,7 +337,8 @@
 
                   <form method="post"
                         action="{{ url_for('admin.delete_alert', alert_id=alert.id) }}"
-                        onsubmit="return confirm('Delete this alert?');">
+                        data-confirm="Delete this alert permanently?"
+                        data-confirm-button="Delete alert">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-danger btn-sm">
                       Delete

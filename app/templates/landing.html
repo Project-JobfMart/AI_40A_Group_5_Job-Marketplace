@@ -916,6 +916,7 @@
                 <div class="landing-job-list">
 
                     {% for job in featured_jobs %}
+                        {% set posted_date = job.created_at.strftime('%Y-%m-%d') if job.created_at.strftime is defined else (job.created_at|string)[:10] %}
 
                         {# ENTIRE JOB CARD IS ONE CLICKABLE LINK #}
 
@@ -945,6 +946,7 @@
                                         · {{ job.type }}
                                         · {{ job.min_experience }}+ yrs
                                         · {{ job.salary }}
+                                        · Posted {{ posted_date }}
                                     </div>
 
                                     {% if job.skills %}

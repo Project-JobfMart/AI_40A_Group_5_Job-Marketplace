@@ -217,7 +217,12 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
 
             # Add columns that older databases are missing (safe to run again).
             upgrades = {
-                "companies": {"logo_path": "VARCHAR(255) NULL", "verified": "TINYINT(1) NOT NULL DEFAULT 0"},
+                "companies": {
+                    "logo_path": "VARCHAR(255) NULL",
+                    "verified": "TINYINT(1) NOT NULL DEFAULT 0",
+                    "industry": "VARCHAR(100) NOT NULL DEFAULT ''",
+                    "company_size": "VARCHAR(40) NOT NULL DEFAULT ''",
+                },
                 "jobs": {"deadline": "DATE NULL"},
                 "candidate_profiles": {"photo_path": "VARCHAR(255) NULL"},
                 "applications": {
@@ -244,6 +249,16 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
                 for column, definition in columns.items():
                     if column not in existing:
                         cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+            cursor.execute(
+                """
+                INSERT INTO application_status_history (application_id, status, changed_at)
+                SELECT a.id, a.status, COALESCE(a.updated_at, a.created_at)
+                FROM applications a
+                LEFT JOIN application_status_history h ON h.application_id = a.id
+                WHERE h.id IS NULL
+                """
+            )
 
             _upgrade_legacy_job_report_user_id(cursor)
 

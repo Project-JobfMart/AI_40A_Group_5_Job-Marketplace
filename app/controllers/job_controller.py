@@ -1,13 +1,20 @@
 """Job publishing, management, search, and filtering (Stories 10-12, 17-18)."""
 
+import logging
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
+from flask import current_app
+
 from app.controllers.alert_controller import AlertService
+from app.matching.explain import evaluate_match
+from app.models.application_model import ApplicationModel
 from app.models.job_model import JobModel, today_nepal
 from app.models.profile_model import ProfileModel
 
 VALID_JOB_TYPES = {"Full-time", "Part-time", "Internship", "Contract", "Remote"}
+
+logger = logging.getLogger(__name__)
 
 
 class JobController:
@@ -17,6 +24,7 @@ class JobController:
         self.db = db
         self.jobs = JobModel(db)
         self.profiles = ProfileModel(db)
+        self.applications = ApplicationModel(db)
 
     @staticmethod
     def _parse_skill_csv(raw: str) -> List[str]:
@@ -47,6 +55,8 @@ class JobController:
             return False, "Job description must be at least 20 characters.", None
         if not location:
             return False, "Job location is required.", None
+        if len(location) > 100:
+            return False, "Job location must be 100 characters or fewer.", None
         if job_type not in VALID_JOB_TYPES:
             return False, "Invalid job type selected.", None
 
@@ -100,6 +110,20 @@ class JobController:
             except Exception:
                 pass
 
+            try:
+                self.db.execute(
+                    "INSERT INTO audit_logs (actor_id, action, target, details) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (int(employer_user_id), "job_posted", str(new_id), title),
+                )
+            except Exception:
+                logger.exception("Could not record published job %s", new_id)
+
+            try:
+                self._notify_matching_seekers(new_id)
+            except Exception:
+                logger.exception("Could not notify seekers about published job %s", new_id)
+
             return True, f"Published job '{title}'.", new_id
 
         existing = self.jobs.get_job_by_id(job_id)
@@ -132,6 +156,37 @@ class JobController:
             pass
 
         return True, f"Updated job '{title}'.", job_id
+
+    def _notify_matching_seekers(self, job_id: int) -> None:
+        job = self.jobs.get_job_by_id(job_id)
+        if not job:
+            return
+
+        threshold = int(current_app.config.get("JOB_MATCH_NOTIFICATION_THRESHOLD", 70))
+        seekers = self.db.fetch_all(
+            "SELECT id FROM users WHERE role = %s AND active = %s AND verified = %s",
+            ("seeker", 1, 1),
+        )
+        link = f"/jobs/{int(job_id)}"
+        for seeker in seekers:
+            user_id = int(seeker["id"])
+            candidate = self.profiles.get_candidate_profile(user_id)
+            if not candidate:
+                continue
+            candidate["skills"] = self.profiles.get_candidate_skills(user_id)
+            score = evaluate_match(candidate, job, mode="rules")["total"]
+            if score < threshold:
+                continue
+            if self.db.fetch_one(
+                "SELECT id FROM notifications WHERE user_id = %s AND link = %s LIMIT 1",
+                (user_id, link),
+            ):
+                continue
+            self.applications.create_notification(
+                user_id,
+                f"New job match ({score}%): {job['title']}",
+                link,
+            )
 
     def change_job_status(self, employer_user_id: int, job_id: int, status: str) -> Tuple[bool, str]:
         company = self.profiles.get_company_by_owner(employer_user_id)

@@ -256,15 +256,16 @@ class JobRouter:
             if company else []
         )
 
-        stats = ApplicationController(
-            self._db()
-        ).get_employer_dashboard_summary(user_id)
+        application_ctrl = ApplicationController(self._db())
+        stats = application_ctrl.get_employer_dashboard_summary(user_id)
+        recent_applications = application_ctrl.apps.list_recent_company_applications(user_id)
 
         return render_template(
             "employer/dashboard.html",
             company=company,
             jobs=jobs,
             stats=stats,
+            recent_applications=recent_applications,
             today=today_nepal(),
         )
 

@@ -431,6 +431,7 @@
                 {% for job in jobs %}
 
                     {% set match = match_scores.get(job.id) if match_scores else none %}
+                    {% set posted_date = job.created_at.strftime('%Y-%m-%d') if job.created_at.strftime is defined else (job.created_at|string)[:10] %}
 
                     <!-- WHOLE CARD IS CLICKABLE -->
 
@@ -487,6 +488,9 @@
                                 <span class="job-meta-dot">·</span>
 
                                 <span>{{ job.salary or 'Not disclosed' }}</span>
+                                <span class="job-meta-dot">·</span>
+
+                                <span>Posted {{ posted_date }}</span>
 
                             </div>
 

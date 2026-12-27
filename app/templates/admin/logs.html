@@ -1,7 +1,15 @@
 {% extends "admin/_layout.html" %}
 {% block admin_content %}
 <h1 class="admin-title">Audit logs ({{ total_logs }})</h1>
-<p><a class="btn btn-secondary btn-sm" href="{{ url_for('logs.export') }}">Export CSV</a></p>
+<form method="get" action="{{ url_for('logs.index') }}">
+  <label for="log-user">User email</label>
+  <input id="log-user" name="user" type="search" value="{{ filters.user }}">
+  <label for="log-date">Date</label>
+  <input id="log-date" name="date" type="date" value="{{ filters.date }}">
+  <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('logs.index') }}">Clear</a>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('logs.export', user=filters.user, date=filters.date) }}">Export CSV</a>
+</form>
 <table class="admin-table">
   <tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th></tr>
   {% for row in logs %}

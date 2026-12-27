@@ -94,6 +94,8 @@
       <div>
         <h1>Candidate Profile</h1>
         <p>Keep your education, experience, location, and preferences up to date.</p>
+        <p>Profile completeness: <strong>{{ profile_completion }}%</strong></p>
+        <progress value="{{ profile_completion }}" max="100" aria-label="Profile completeness"></progress>
       </div>
     </div>
 
@@ -212,7 +214,7 @@
 
     <section class="card">
       <h2>Private CV Upload</h2>
-      <p style="color:var(--text-muted);">Accepted formats: PDF, DOCX, or TXT up to {{ config.UPLOAD_MAX_MB }} MB. Stored privately — visible only to you and employers you apply to.</p>
+      <p style="color:var(--text-muted);">Accepted formats: PDF or DOCX up to {{ config.UPLOAD_MAX_MB }} MB. Stored privately — visible only to you and employers you apply to.</p>
 
       {% if profile and profile.cv_filename %}
         <div class="toast toast-success" style="margin-bottom:1rem;">
@@ -225,7 +227,7 @@
       <form method="post" action="{{ url_for('profile.upload_cv') }}" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;" data-loading-form>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="cv_file" class="sr-only">Choose CV file</label>
-        <input id="cv_file" name="cv_file" type="file" accept=".pdf,.docx,.txt" class="form-control" style="flex:1 1 240px;" required>
+        <input id="cv_file" name="cv_file" type="file" accept=".pdf,.docx" class="form-control" style="flex:1 1 240px;" required>
         <button type="submit" class="btn btn-amber" data-loading-text="Uploading...">Upload CV</button>
       </form>
     </section>
