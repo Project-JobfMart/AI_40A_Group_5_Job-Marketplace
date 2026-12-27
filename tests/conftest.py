@@ -19,6 +19,7 @@ class FakeDatabase:
             "skills": 0,
             "jobs": 0,
             "applications": 0,
+            "application_status_history": 0,
             "notifications": 0,
             "saved_jobs": 0,
             "job_reports": 0,
@@ -34,6 +35,7 @@ class FakeDatabase:
         self.jobs: List[Dict[str, Any]] = []
         self.job_skills: List[Dict[str, Any]] = []
         self.applications: List[Dict[str, Any]] = []
+        self.application_status_history: List[Dict[str, Any]] = []
         self.notifications: List[Dict[str, Any]] = []
         self.saved_jobs: List[Dict[str, Any]] = []
         self.skill_taxonomy: List[Dict[str, Any]] = []
@@ -52,12 +54,70 @@ class FakeDatabase:
     def fetch_all(self, query: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
         q = " ".join(query.split())
 
+        if "SELECT COUNT(*) AS total FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_id" in q:
+            param_index = 0
+            user_filter = None
+            date_filter = None
+            if "u.email LIKE %s" in q:
+                user_filter = params[param_index].strip("%").lower()
+                param_index += 1
+            if "DATE(l.created_at) = %s" in q:
+                date_filter = str(params[param_index])
+            count = 0
+            for log in self.audit_logs:
+                actor = next((u for u in self.users if u["id"] == log["actor_id"]), None)
+                email = actor["email"] if actor else None
+                if user_filter and (not email or user_filter not in email.lower()):
+                    continue
+                created_at = log.get("created_at")
+                if date_filter and (not created_at or str(created_at)[:10] != date_filter):
+                    continue
+                count += 1
+            return [{"total": count}]
+        if "FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_id" in q:
+            rows = []
+            param_index = 0
+            user_filter = None
+            date_filter = None
+            if "u.email LIKE %s" in q:
+                user_filter = params[param_index].strip("%").lower()
+                param_index += 1
+            if "DATE(l.created_at) = %s" in q:
+                date_filter = str(params[param_index])
+                param_index += 1
+            for log in self.audit_logs:
+                actor = next((u for u in self.users if u["id"] == log["actor_id"]), None)
+                email = actor["email"] if actor else None
+                if user_filter and (not email or user_filter not in email.lower()):
+                    continue
+                created_at = log.get("created_at")
+                if not created_at:
+                    continue
+                if date_filter and str(created_at)[:10] != date_filter:
+                    continue
+                rows.append({
+                    **log,
+                    "actor_email": email,
+                })
+            rows.sort(key=lambda row: (row["created_at"], row["id"]), reverse=True)
+            if "LIMIT %s" in q:
+                rows = rows[:int(params[-1])]
+            return rows
+        if "SELECT COUNT(*) AS total FROM audit_logs" in q:
+            return [{"total": len(self.audit_logs)}]
         if "SELECT id, name, email, role, verified, active FROM users WHERE id = %s" in q:
             return [u for u in self.users if u["id"] == params[0]]
         if "SELECT id, name, email, password_hash, role, verified, active, created_at FROM users WHERE email = %s" in q:
             return [u for u in self.users if u["email"] == params[0]]
         if "SELECT id, name, email, password_hash, role, verified, active, created_at FROM users WHERE id = %s" in q:
             return [u for u in self.users if u["id"] == params[0]]
+        if "SELECT id FROM users WHERE role = %s AND active = %s AND verified = %s" in q:
+            role, active, verified = params
+            return [
+                {"id": u["id"]}
+                for u in self.users
+                if u["role"] == role and u["active"] == active and u["verified"] == verified
+            ]
         if "FROM tokens WHERE purpose = %s AND token_hash = %s AND used_at IS NULL" in q:
             purpose, thash, now_str = params
             return [
@@ -113,6 +173,13 @@ class FakeDatabase:
                     if sk:
                         out.append({**sk, "required": js["required"]})
             return out
+        if "SELECT id FROM notifications WHERE user_id = %s AND link = %s" in q:
+            user_id, link = params
+            return [
+                {"id": notification["id"]}
+                for notification in self.notifications
+                if notification["user_id"] == user_id and notification["link"] == link
+            ][:1]
         if "FROM notifications WHERE user_id = %s" in q:
             return sorted(
                 (notification for notification in self.notifications if notification["user_id"] == params[0]),
@@ -159,6 +226,8 @@ class FakeDatabase:
                 "company_description": c.get("description", ""),
                 "company_location": c.get("location", ""),
                 "company_website": c.get("website", ""),
+                "company_industry": c.get("industry", ""),
+                "company_size": c.get("company_size", ""),
                 "employer_user_id": c.get("owner_id"),
                 "employer_id": c.get("owner_id"),
             }]
@@ -246,6 +315,39 @@ class FakeDatabase:
             return rows
         if "FROM applications WHERE job_id = %s AND user_id = %s" in q:
             return [a for a in self.applications if a["job_id"] == params[0] and a["user_id"] == params[1]]
+        if "WHERE c.owner_id = %s ORDER BY a.created_at DESC, a.id DESC LIMIT %s" in q:
+            employer_id, limit = params
+            rows = []
+            for application in self.applications:
+                job = next((item for item in self.jobs if item["id"] == application["job_id"]), None)
+                company = next(
+                    (item for item in self.companies if job and item["id"] == job["company_id"]),
+                    None,
+                )
+                candidate = next(
+                    (item for item in self.users if item["id"] == application["user_id"]),
+                    None,
+                )
+                if company and company["owner_id"] == employer_id and candidate:
+                    rows.append({
+                        "id": application["id"],
+                        "job_id": application["job_id"],
+                        "status": application["status"],
+                        "created_at": application["created_at"],
+                        "job_title": job["title"],
+                        "candidate_name": candidate["name"],
+                    })
+            rows.sort(key=lambda row: (row["created_at"], row["id"]), reverse=True)
+            return rows[:int(limit)]
+        if "SELECT status FROM applications WHERE id = %s" in q:
+            application = next((a for a in self.applications if a["id"] == params[0]), None)
+            return [{"status": application["status"]}] if application else []
+        if "FROM application_status_history WHERE application_id = %s" in q:
+            history = [
+                row for row in self.application_status_history
+                if row["application_id"] == params[0]
+            ]
+            return sorted(history, key=lambda row: (row["changed_at"], row["id"]))
         if "FROM applications a JOIN jobs j ON j.id = a.job_id" in q and "WHERE a.id = %s" in q:
             a = next((x for x in self.applications if x["id"] == params[0]), None)
             if not a:
@@ -625,13 +727,24 @@ class FakeDatabase:
                 "description": params[2],
                 "location": params[3],
                 "website": params[4],
+                "industry": params[5] if len(params) > 5 else "",
+                "company_size": params[6] if len(params) > 6 else "",
                 "created_at": now,
             })
             return cid
+        if q.startswith("UPDATE companies SET verified = 0"):
+            for c in self.companies:
+                if c["id"] == params[0]:
+                    c["verified"] = 0
+                    return 1
+            return 0
         if q.startswith("UPDATE companies"):
             for c in self.companies:
-                if c["owner_id"] == params[4]:
+                owner_param = 6 if len(params) > 6 else 4
+                if c["owner_id"] == params[owner_param]:
                     c.update({"name": params[0], "description": params[1], "location": params[2], "website": params[3]})
+                    if len(params) > 6:
+                        c.update({"industry": params[4], "company_size": params[5]})
                     return 1
             return 0
         if q.startswith("DELETE FROM job_skills"):
@@ -724,6 +837,15 @@ class FakeDatabase:
                 "updated_at": now,
             })
             return aid
+        if q.startswith("INSERT INTO application_status_history"):
+            history_id = self._next_id("application_status_history")
+            self.application_status_history.append({
+                "id": history_id,
+                "application_id": params[0],
+                "status": params[1],
+                "changed_at": now,
+            })
+            return history_id
         if q.startswith("UPDATE applications SET status"):
             for a in self.applications:
                 if a["id"] == params[1]:

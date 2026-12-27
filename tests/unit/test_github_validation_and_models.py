@@ -79,6 +79,11 @@ class TestGithubValidationAndOOPCore(unittest.TestCase):
         ok, ext = validate_cv_extension("resume.PDF")
         self.assertTrue(ok)
         self.assertEqual(ext, "pdf")
+        ok_docx, ext_docx = validate_cv_extension("resume.docx")
+        self.assertTrue(ok_docx)
+        self.assertEqual(ext_docx, "docx")
+        ok_txt, _ = validate_cv_extension("resume.txt")
+        self.assertFalse(ok_txt)
         ok_bad, _ = validate_cv_extension("malware.exe")
         self.assertFalse(ok_bad)
 
