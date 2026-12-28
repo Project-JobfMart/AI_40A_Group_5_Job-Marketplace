@@ -81,6 +81,11 @@ class JobRouter:
             view_func=self.api_employer_dashboard,
             methods=["GET"],
         )
+        bp.add_url_rule(
+            "/admin/evaluation/taxonomy",
+            view_func=self.import_skill_taxonomy,
+            methods=["POST"],
+        )
 
     def _browse_data(self):
         return JobController(self._db()).browse_jobs(
