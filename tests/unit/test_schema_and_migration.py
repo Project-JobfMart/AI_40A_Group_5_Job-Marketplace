@@ -45,6 +45,9 @@ class _FakeMigrationCursor:
         self.tables = set(tables)
         self.columns = {k: dict(v) for k, v in columns.items()}
         self.indexes = {k: set(v) for k, v in indexes.items()}
+        self.column_types = {
+            "job_reports": {"status": "enum('pending','investigating','resolved','dismissed')"}
+        }
         self.executed: List[str] = []
         self._results: List[dict] = []
 
@@ -55,11 +58,18 @@ class _FakeMigrationCursor:
             self._results = [{"TABLE_NAME": t} for t in self.tables]
         elif "INFORMATION_SCHEMA.COLUMNS" in upper:
             table = params[1]
-            cols = self.columns.get(table, {})
-            self._results = [
-                {"COLUMN_NAME": name, "IS_NULLABLE": nullable}
-                for name, nullable in cols.items()
-            ]
+            if "COLUMN_TYPE" in upper:
+                types = self.column_types.get(table, {})
+                self._results = [
+                    {"COLUMN_NAME": name, "COLUMN_TYPE": column_type}
+                    for name, column_type in types.items()
+                ]
+            else:
+                cols = self.columns.get(table, {})
+                self._results = [
+                    {"COLUMN_NAME": name, "IS_NULLABLE": nullable}
+                    for name, nullable in cols.items()
+                ]
         elif "INFORMATION_SCHEMA.STATISTICS" in upper:
             table = params[1]
             idxs = self.indexes.get(table, set())
@@ -219,3 +229,24 @@ class TestMigrateDb:
 
         assert any("SET `reporter_id` = `user_id`" in a for a in actions)
         assert any("MODIFY COLUMN `user_id` INT NULL" in a for a in actions)
+
+    def test_legacy_job_report_status_enum_is_migrated(self):
+        cursor = _FakeMigrationCursor(*_full_schema_state())
+        cursor.column_types["job_reports"]["status"] = "enum('open','dismissed','resolved')"
+
+        actions = migrate_db.run_migration(cursor, "flask_crud", dry_run=False)
+
+        assert any("ENUM('open','pending','investigating','resolved','dismissed')" in a for a in actions)
+        assert any("SET `status` = 'pending' WHERE `status` = 'open'" in a for a in actions)
+        assert any(
+            "ENUM('pending','investigating','resolved','dismissed')" in a
+            for a in actions
+        )
+        status_statements = [
+            statement
+            for statement in cursor.executed
+            if statement.startswith(
+                ("ALTER TABLE `job_reports` MODIFY COLUMN `status`", "UPDATE `job_reports` SET `status`")
+            )
+        ]
+        assert status_statements == actions

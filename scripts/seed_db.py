@@ -422,6 +422,7 @@ def seed(cursor) -> Dict[str, int]:
             INSERT INTO skills (name, category, taxonomy_code)
             VALUES (%s, %s, %s)
             ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
                 category = VALUES(category),
                 taxonomy_code = IF(taxonomy_code = '', VALUES(taxonomy_code), taxonomy_code)
             """,

@@ -124,6 +124,8 @@ flask --app run create-admin
 
 When pulling new schema changes against an existing MySQL 8, MariaDB, or TiDB Cloud database, run the idempotent migration script instead of re-importing `schema.sql`:
 
+The migration also upgrades legacy job-report statuses, converting `open` to `pending`.
+
 ```bash
 python scripts/migrate_db.py --dry-run   # preview changes without modifying data
 python scripts/migrate_db.py             # apply missing tables, columns, and indexes

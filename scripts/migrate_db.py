@@ -9,6 +9,7 @@ What this script does:
 - Checks information_schema.STATISTICS before creating any missing index.
 - Backfills legacy job_reports.reporter_id from job_reports.user_id when present
   and makes legacy user_id nullable.
+- Converts legacy job_reports.status values from `open` to `pending`.
 - Never runs DROP DATABASE, DROP TABLE, TRUNCATE, or DELETE.
 - Never overwrites existing column values.
 - Safe to execute repeatedly.
@@ -433,6 +434,18 @@ def _existing_columns(cursor, db_name: str, table: str) -> Dict[str, str]:
     return {row["COLUMN_NAME"].lower(): row["IS_NULLABLE"] for row in cursor.fetchall()}
 
 
+def _existing_column_types(cursor, db_name: str, table: str) -> Dict[str, str]:
+    cursor.execute(
+        """
+        SELECT COLUMN_NAME, COLUMN_TYPE
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s
+        """,
+        (db_name, table),
+    )
+    return {row["COLUMN_NAME"].lower(): row["COLUMN_TYPE"].lower() for row in cursor.fetchall()}
+
+
 def _existing_indexes(cursor, db_name: str, table: str) -> set:
     cursor.execute(
         """
@@ -498,6 +511,30 @@ def run_migration(cursor, db_name: str, dry_run: bool = False) -> List[str]:
                 actions.append(alter_sql)
                 if not dry_run:
                     cursor.execute(alter_sql)
+
+        status_type = _existing_column_types(cursor, db_name, "job_reports").get("status", "")
+        if status_type == "enum('open','dismissed','resolved')":
+            expand_status_sql = (
+                "ALTER TABLE `job_reports` MODIFY COLUMN `status` "
+                "ENUM('open','pending','investigating','resolved','dismissed') "
+                "NOT NULL DEFAULT 'pending'"
+            )
+            normalize_status_sql = (
+                "UPDATE `job_reports` SET `status` = 'pending' WHERE `status` = 'open'"
+            )
+            contract_status_sql = (
+                "ALTER TABLE `job_reports` MODIFY COLUMN `status` "
+                "ENUM('pending','investigating','resolved','dismissed') "
+                "NOT NULL DEFAULT 'pending'"
+            )
+            for statement in (
+                expand_status_sql,
+                normalize_status_sql,
+                contract_status_sql,
+            ):
+                actions.append(statement)
+                if not dry_run:
+                    cursor.execute(statement)
 
     # 4. Add missing indexes safely
     for table_name, index_name, cols_sql in ADD_INDEXES:
