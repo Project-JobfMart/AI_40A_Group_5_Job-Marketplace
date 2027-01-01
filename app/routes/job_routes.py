@@ -1,4 +1,5 @@
 """Job publishing, management, browsing, and filtering routes (Stories 10-12, 17-18)."""
+import logging
 from app.models.job_model import is_expired, today_nepal
 from flask import (
     Blueprint,
@@ -22,6 +23,8 @@ from app.models.taxonomy_model import TaxonomyModel
 from app.controllers.application_controller import ApplicationController
 from app.controllers.job_report_controller import JobReportController
 from app.models.job_report_model import JobReportModel, REPORT_REASONS
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -199,6 +202,7 @@ class JobRouter:
                     job_id, int(user["id"])
                 )
             except Exception:
+                logger.exception("Non-critical follow-up failed in job_detail")
                 existing_report = None
 
         return render_template(

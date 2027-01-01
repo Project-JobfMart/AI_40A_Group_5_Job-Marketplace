@@ -161,7 +161,7 @@ class AuthRouter:
             if ok and user:
                 flash(msg, "success")
                 next_url = request.args.get("next", "")
-                if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+                if next_url and next_url.startswith("/") and not next_url.startswith(("//", "/\\")):
                     return redirect(next_url)
                 return self._redirect_by_role(user["role"])
             flash(msg, "error")

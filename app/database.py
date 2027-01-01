@@ -3,6 +3,8 @@
 from contextlib import contextmanager
 from typing import Any, Dict, List, Optional, Tuple
 
+from flask import g, has_app_context
+
 try:
     import pymysql
     from pymysql.cursors import DictCursor
@@ -13,6 +15,8 @@ except ImportError:  # Allows pure unit tests with FakeDatabase without PyMySQL 
 
 class Database:
     """Lightweight, parameterized MySQL wrapper using PyMySQL."""
+
+    _CONNECTION_KEY = "_jobmart_database_connection"
 
     def __init__(
         self,
@@ -29,9 +33,12 @@ class Database:
         self.port = port
 
     def connect(self):
-        """Open a fresh PyMySQL connection using DictCursor."""
+        """Reuse the request connection or open a fresh connection."""
         if pymysql is None:
             raise RuntimeError("PyMySQL is required for live MySQL connections. Run: pip install -r requirements.txt")
+        if has_app_context() and hasattr(g, self._CONNECTION_KEY):
+            return getattr(g, self._CONNECTION_KEY)
+
         connection_args = dict(
             host=self.host,
             port=self.port,
@@ -42,26 +49,24 @@ class Database:
             cursorclass=DictCursor,
             autocommit=False,
         )
-        try:
-            return pymysql.connect(**connection_args)
-        except pymysql.MySQLError as exc:
-            is_root_login_denied = (
-                exc.args
-                and exc.args[0] == 1045
-                and self.host in {"localhost", "127.0.0.1"}
-                and self.user == "root"
-                and self.password
-            )
-            if not is_root_login_denied:
-                raise
+        connection = pymysql.connect(**connection_args)
+        if has_app_context():
+            setattr(g, self._CONNECTION_KEY, connection)
+        return connection
 
-            connection_args["password"] = ""
-            return pymysql.connect(**connection_args)
+    def close_connection(self) -> None:
+        """Close the connection associated with the current request."""
+        if not has_app_context() or not hasattr(g, self._CONNECTION_KEY):
+            return
+        connection = getattr(g, self._CONNECTION_KEY)
+        delattr(g, self._CONNECTION_KEY)
+        connection.close()
 
     @contextmanager
     def transaction(self):
         """Context manager that commits on success and rolls back on exception."""
         conn = self.connect()
+        owns_connection = not has_app_context()
         try:
             with conn.cursor() as cursor:
                 yield cursor
@@ -70,27 +75,32 @@ class Database:
             conn.rollback()
             raise
         finally:
-            conn.close()
+            if owns_connection:
+                conn.close()
 
     def fetch_one(self, query: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
         """Execute a parameterized SELECT and return a single row dict or None."""
         conn = self.connect()
+        owns_connection = not has_app_context()
         try:
             with conn.cursor() as cursor:
                 cursor.execute(query, params)
                 return cursor.fetchone()
         finally:
-            conn.close()
+            if owns_connection:
+                conn.close()
 
     def fetch_all(self, query: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
         """Execute a parameterized SELECT and return all matching row dicts."""
         conn = self.connect()
+        owns_connection = not has_app_context()
         try:
             with conn.cursor() as cursor:
                 cursor.execute(query, params)
                 return list(cursor.fetchall())
         finally:
-            conn.close()
+            if owns_connection:
+                conn.close()
 
     def execute(self, query: str, params: Tuple[Any, ...] = ()) -> int:
         """Execute INSERT/UPDATE/DELETE and return lastrowid (or affected rowcount)."""

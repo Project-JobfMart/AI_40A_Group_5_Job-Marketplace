@@ -29,6 +29,12 @@ def ctx(tmp_path):
         },
         db_override=db,
     )
+    db.execute(
+        "INSERT INTO users (name, email, password_hash, role, verified, active) "
+        "VALUES (%s, %s, %s, 'admin', 1, 1)",
+        ("JobMart Admin", "admin@jobmart.np", generate_password_hash("AdminPass123!")),
+    )
+    db.users[-1]["role"] = "admin"
     return app, db
 
 

@@ -268,30 +268,6 @@ def evaluate_match(
 def suggest_skill_guidance(
     candidate: Dict[str, Any],
     target_jobs: List[Dict[str, Any]],
-    mode: str = "rules",
-    semantic_scorer: Optional[SemanticSkillScorer] = None,
-) -> Dict[str, Any]:
-    suggestions: Dict[str, int] = {}
-    for job in target_jobs:
-        result = evaluate_match(
-            candidate,
-            job,
-            mode=mode,
-            semantic_scorer=semantic_scorer,
-        )
-        for item in result["explanation"]["missing_skills"]:
-            if item.get("required"):
-                name = item["skill"]
-                suggestions[name] = suggestions.get(name, 0) + 1
-    ranked = [
-        {"skill": name, "job_count": count}
-        for name, count in sorted(suggestions.items(), key=lambda item: (-item[1], item[0].lower()))
-    ]
-    return {"suggestions": ranked, "evaluated_jobs": len(target_jobs)}
-
-def suggest_skill_guidance(
-    candidate: Dict[str, Any],
-    target_jobs: List[Dict[str, Any]],
     weights: Optional[Dict[str, int]] = None,
     mode: str = "hybrid",
     taxonomy_lookup: Optional[Dict[str, List[Dict[str, Any]]]] = None,

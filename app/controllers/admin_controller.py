@@ -1,5 +1,6 @@
 """Admin business rules: dashboard and password."""
 
+import logging
 import re
 from typing import Any, Dict, Tuple
 
@@ -7,6 +8,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.controllers.alert_controller import AlertService
 from app.models.admin_model import AdminModel
+
+logger = logging.getLogger(__name__)
 
 
 class PasswordService:
@@ -137,7 +140,7 @@ class AdminController:
                     try:
                         AlertService(self.db).user_status_changed(user_id, active)
                     except Exception:
-                        pass
+                        logger.exception("Non-critical follow-up failed in toggle_user")
 
                     if not hasattr(self.db, "audit_logs"):
                         self.db.audit_logs = []
@@ -162,7 +165,7 @@ class AdminController:
             try:
                 AlertService(self.db).user_status_changed(user_id, active)
             except Exception:
-                pass
+                logger.exception("Non-critical follow-up failed in toggle_user")
 
             self.db.execute(
                 "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
@@ -190,7 +193,7 @@ class AdminController:
                     try:
                         AlertService(self.db).job_status_changed(job_id, status)
                     except Exception:
-                        pass
+                        logger.exception("Non-critical follow-up failed in moderate_job")
 
                     if not hasattr(self.db, "audit_logs"):
                         self.db.audit_logs = []
@@ -216,7 +219,7 @@ class AdminController:
             try:
                 AlertService(self.db).job_status_changed(job_id, status)
             except Exception:
-                pass
+                logger.exception("Non-critical follow-up failed in moderate_job")
 
             self.db.execute(
                 "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",
@@ -236,7 +239,7 @@ class AdminController:
         try:
             AlertService(self.db).verification_changed(company_id, verified)
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in set_company_verified")
 
         self.db.execute(
             "INSERT INTO audit_logs (actor_id, action, target, details) VALUES (%s, %s, %s, %s)",

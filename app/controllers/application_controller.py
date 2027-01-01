@@ -1,6 +1,7 @@
 
 """Application and status workflow controller (Stories 14-16)."""
 
+import logging
 from typing import Any, Dict, List, Optional, Tuple
 from flask import current_app, url_for
 
@@ -9,6 +10,8 @@ from app.models.application_model import ApplicationModel, VALID_STATUSES
 from app.models.job_model import JobModel, is_expired
 from app.models.profile_model import ProfileModel
 from app.services.mailer import Mailer
+
+logger = logging.getLogger(__name__)
 
 
 class ApplicationController:
@@ -100,7 +103,7 @@ class ApplicationController:
         try:
             AlertService(self.db).application_submitted(app_id, job_id)
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in apply_to_job")
 
         self.apps.create_notification(
             int(job["employer_user_id"]),

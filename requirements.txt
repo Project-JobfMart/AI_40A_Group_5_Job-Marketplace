@@ -6,5 +6,3 @@ Werkzeug==3.0.3
 pytest==8.2.2
 behave==1.2.6
 gunicorn==23.0.0
-sentence-transformers
-

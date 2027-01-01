@@ -108,7 +108,7 @@ class JobController:
             try:
                 AlertService(self.db).job_published(new_id)
             except Exception:
-                pass
+                logger.exception("Non-critical follow-up failed in create_or_update_job")
 
             try:
                 self.db.execute(
@@ -153,7 +153,7 @@ class JobController:
         try:
             AlertService(self.db).job_updated(job_id)
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in create_or_update_job")
 
         return True, f"Updated job '{title}'.", job_id
 
@@ -204,7 +204,7 @@ class JobController:
         try:
             AlertService(self.db).job_status_changed(job_id, status)
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in change_job_status")
 
         return True, f"Job marked as {status}."
 
@@ -221,7 +221,7 @@ class JobController:
         try:
             AlertService(self.db).job_status_changed(job_id, "removed")
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in delete_job")
 
         return True, "Job posting deleted."
 

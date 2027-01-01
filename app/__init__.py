@@ -44,28 +44,6 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
     # Attach Database instance (allows test injection without global state mutation)
     if db_override is not None:
         app.extensions["db"] = db_override
-        db = db_override
-        existing_admin = db.fetch_one(
-            "SELECT id FROM users WHERE email = %s",
-            ("admin@jobmart.np",),
-        )
-        if existing_admin is None:
-            db.execute(
-                "INSERT INTO users (name, email, password_hash, role, verified, active) "
-                "VALUES (%s, %s, %s, 'admin', 1, 1)",
-                (
-                    "JobMart Admin",
-                    "admin@jobmart.np",
-                    generate_password_hash("AdminPass123!"),
-                ),
-            )
-            if hasattr(db, "users"):
-                seeded_admin = next(
-                    (user for user in db.users if user["email"] == "admin@jobmart.np"),
-                    None,
-                )
-                if seeded_admin:
-                    seeded_admin["role"] = "admin"
     else:
         app.extensions["db"] = Database(
             host=app.config["DB_HOST"],
@@ -74,6 +52,10 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
             password=app.config["DB_PASSWORD"],
             database=app.config["DB_NAME"],
         )
+
+    current_db = app.extensions["db"]
+    if hasattr(current_db, "close_connection"):
+        app.teardown_appcontext(lambda exc: current_db.close_connection())
 
     def _get_or_create_csrf() -> str:
         token = session.get("_csrf_token")
@@ -115,6 +97,13 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
                 g.current_user = user
             else:
                 session.clear()
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     @app.context_processor
     def inject_globals():
