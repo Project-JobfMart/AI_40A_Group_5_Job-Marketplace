@@ -75,6 +75,10 @@ def create_app(test_config: Optional[dict] = None, db_override: Optional[object]
             database=app.config["DB_NAME"],
         )
 
+    current_db = app.extensions["db"]
+    if hasattr(current_db, "close_connection"):
+        app.teardown_appcontext(lambda exc: current_db.close_connection())
+
     def _get_or_create_csrf() -> str:
         token = session.get("_csrf_token")
         if not token:
