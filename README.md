@@ -58,7 +58,7 @@ By default, similarity is based on the text of the skill names. To use the `all-
 ENABLE_TRANSFORMER=1
 ```
 
-The model is downloaded the first time it is used.
+Install the extra package with `pip install -r requirements-semantic.txt`. The model is downloaded the first time it is used.
 
 ## 🧱 Architecture
 

@@ -106,7 +106,7 @@ class AuthController(BaseController):
         try:
             AlertService(self.db).user_registered(user_id, clean_name, clean_role)
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in register")
 
         raw_token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(

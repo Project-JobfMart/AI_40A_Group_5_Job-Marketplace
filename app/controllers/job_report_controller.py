@@ -1,13 +1,15 @@
 """Job seeker report submission and administrator report moderation."""
 
+import logging
 import math
 from urllib.parse import urlsplit
 
-from flask import g
 
 from app.controllers.admin_controller import AdminController
 from app.controllers.alert_controller import AlertService
 from app.models.job_report_model import JobReportModel, REPORT_REASONS, REPORT_STATUSES
+
+logger = logging.getLogger(__name__)
 
 
 class JobReportController:
@@ -82,7 +84,7 @@ class JobReportController:
                 reason,
             )
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in submit")
 
         return True, "Your report was submitted for administrator review.", report_id
 
@@ -144,7 +146,7 @@ class JobReportController:
                 ),
             )
         except Exception:
-            pass
+            logger.exception("Non-critical follow-up failed in update_status")
         return True, f"Report marked as {status}."
 
     def remove_reported_job(self, report_id: int, actor_id: int,
