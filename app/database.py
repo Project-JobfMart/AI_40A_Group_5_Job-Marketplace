@@ -17,6 +17,7 @@ class Database:
     """Lightweight, parameterized MySQL wrapper using PyMySQL."""
 
     _CONNECTION_KEY = "_jobmart_database_connection"
+    _TRANSACTION_DEPTH_KEY = "_jobmart_database_transaction_depth"
 
     def __init__(
         self,
@@ -67,14 +68,25 @@ class Database:
         """Context manager that commits on success and rolls back on exception."""
         conn = self.connect()
         owns_connection = not has_app_context()
+        nested = has_app_context() and getattr(g, self._TRANSACTION_DEPTH_KEY, 0) > 0
+        if has_app_context():
+            setattr(g, self._TRANSACTION_DEPTH_KEY, getattr(g, self._TRANSACTION_DEPTH_KEY, 0) + 1)
         try:
             with conn.cursor() as cursor:
                 yield cursor
-            conn.commit()
+            if not nested:
+                conn.commit()
         except Exception:
-            conn.rollback()
+            if not nested:
+                conn.rollback()
             raise
         finally:
+            if has_app_context():
+                depth = getattr(g, self._TRANSACTION_DEPTH_KEY, 1) - 1
+                if depth:
+                    setattr(g, self._TRANSACTION_DEPTH_KEY, depth)
+                else:
+                    delattr(g, self._TRANSACTION_DEPTH_KEY)
             if owns_connection:
                 conn.close()
 
