@@ -42,21 +42,7 @@ class Database:
             cursorclass=DictCursor,
             autocommit=False,
         )
-        try:
-            return pymysql.connect(**connection_args)
-        except pymysql.MySQLError as exc:
-            is_root_login_denied = (
-                exc.args
-                and exc.args[0] == 1045
-                and self.host in {"localhost", "127.0.0.1"}
-                and self.user == "root"
-                and self.password
-            )
-            if not is_root_login_denied:
-                raise
-
-            connection_args["password"] = ""
-            return pymysql.connect(**connection_args)
+        return pymysql.connect(**connection_args)
 
     @contextmanager
     def transaction(self):
